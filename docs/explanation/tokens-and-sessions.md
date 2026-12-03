@@ -1,6 +1,6 @@
 # Tokens, Grants and Sessions
 
-This page explains the objects Authora creates when someone signs in, how they relate, and why Authora's Access Tokens are opaque.
+This page explains the objects Authora creates when someone signs in, how they relate, and why Authora's Access Tokens are opaque by default.
 
 ## The objects
 
@@ -31,21 +31,28 @@ erDiagram
 
 A Grant remembers the Session it was approved in. Ending that Session on purpose (signing out, or one of the other ways in [Ending a Session](#ending-a-session)) revokes the Grant too, and tells the application if it asked to be told. A Session that simply expires leaves its Grants alone, and revoking a Grant never signs the User out of Authora.
 
-## Why Access Tokens are opaque
+## Opaque or JWT Access Tokens
 
-Many identity providers issue Access Tokens as signed JWTs, which APIs can check without asking the provider. Authora instead issues **opaque reference tokens**: 256 random bits with no content. An API learns what a token means only by asking Authora through the introspection endpoint.
+Many identity providers issue Access Tokens as signed JWTs, which APIs can check without asking the provider. Authora issues **opaque reference tokens** by default: 256 random bits with no content. An API learns what a token means only by asking Authora through the introspection endpoint.
 
-The trade-off is deliberate:
+Each API can choose instead to receive JWTs ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)), see [Validate JWT Access Tokens](../how-to/validate-jwt-access-tokens.md). The trade-off:
 
-| | Opaque (Authora) | Self-contained JWT |
+| | Opaque (default) | JWT (per API) |
 |---|---|---|
-| Revocation | Immediate: the next introspection says `active: false`. | Only when the token expires, unless every API checks a revocation list. |
+| Revocation | Immediate: the next introspection says `active: false`. | Only when the token expires, unless the API also introspects it. |
 | User deactivated, password changed, Client disabled | Immediate. | Only when the token expires. |
-| Content visible to the application or in logs | None. | Every claim, to anyone holding the token. |
-| Signing keys needed for Access Tokens | No. | Yes; a leaked key forges tokens for every API. |
+| Content visible to the application or in logs | None. | Every claim, to anyone holding the token (no identity claims such as `email`). |
+| Signing keys needed for Access Tokens | No. | Yes, the ID Token keys; a leaked key forges tokens for every JWT API. |
 | Cost | One request to Authora per check (cacheable for a short time). | Local check. |
 
-For a small, self-hosted deployment, immediate revocation and a smaller attack surface are worth an extra request. ID Tokens, which are meant to be read by the application once at sign-in, are signed JWTs as OpenID Connect requires.
+Because a JWT cannot be revoked offline, Authora limits where it issues them:
+
+- **Only for exactly one API.** A token whose audience is several APIs, Authora itself, or every API serving its Scopes (no `resource`) is always opaque. A JWT is readable by its holder and accepted by whoever trusts the keys, so it names exactly one audience.
+- **Never for Authora itself.** The admin API, UserInfo and the admin interface always get opaque tokens, so revoking access to Authora takes effect immediately.
+- **With a short lifetime.** Each JWT API has a maximum Access Token lifetime (15 minutes by default), which caps the lifetime the requesting Client is configured with. It bounds how long a revoked token keeps working.
+- **Still stored.** A JWT is stored as a hash like an opaque token, so revoking it, its Grant or the Session, and introspection work as for opaque tokens. An API that introspects a JWT sees the revocation at once.
+
+For a small, self-hosted deployment, immediate revocation and a smaller attack surface are usually worth an extra request, so opaque stays the default. JWTs suit APIs where that request is too expensive, and where a few minutes of revoked access are acceptable. ID Tokens, which are meant to be read by the application once at sign-in, are signed JWTs as OpenID Connect requires; their header `typ: JWT` differs from `at+jwt`, so an API that checks the type never accepts one as an Access Token.
 
 ## Only hashes are stored
 

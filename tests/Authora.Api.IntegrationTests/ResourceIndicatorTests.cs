@@ -366,7 +366,7 @@ public sealed class ResourceIndicatorTests(AuthoraApiFactory factory) : IClassFi
         Assert.True(client.GetProperty("requiresResourceIndicator").GetBoolean());
 
         var details = await GetAuditDetailsAsync(clientId, AuditEventTypes.Clients.Updated);
-        Assert.Contains($"resource parameter required, Resource Identifier '{identifier}'", details, StringComparison.Ordinal);
+        Assert.Contains($"resource parameter required, Access Token format Opaque, maximum JWT Access Token lifetime 900 s, Resource Identifier '{identifier}'", details, StringComparison.Ordinal);
 
         // Unique among all Clients.
         var otherId = await CreateServiceAsync();
@@ -408,7 +408,7 @@ public sealed class ResourceIndicatorTests(AuthoraApiFactory factory) : IClassFi
 
         var details = await GetAuditDetailsAsync(clientId, AuditEventTypes.Clients.Updated);
 
-        Assert.Contains($"resource parameter required, Resource Identifier '{identifier[..300]}…' (shortened)", details, StringComparison.Ordinal);
+        Assert.Contains($"resource parameter required, Access Token format Opaque, maximum JWT Access Token lifetime 900 s, Resource Identifier '{identifier[..300]}…' (shortened)", details, StringComparison.Ordinal);
         Assert.Contains($"Back-Channel Logout URI '{logoutUri[..300]}…' (shortened)", details, StringComparison.Ordinal);
     }
 

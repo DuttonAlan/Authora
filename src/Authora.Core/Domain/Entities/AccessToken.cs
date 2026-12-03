@@ -7,12 +7,15 @@ using Authora.Core.Domain.ValueObjects;
 namespace Authora.Core.Domain.Entities;
 
 /// <summary>
-///     Represents an Access Token. Access Tokens are opaque reference tokens: a random value without readable
-///     content, which resource servers validate through the introspection endpoint (RFC 7662).
+///     Represents an Access Token. Most Access Tokens are opaque reference tokens: a random value without readable
+///     content, which resource servers validate through the introspection endpoint (RFC 7662). A token meant for
+///     exactly one API with <see cref="Enums.AccessTokenFormat.Jwt"/> is a signed JWT (RFC 9068) instead, which is
+///     stored the same way.
 /// </summary>
 /// <remarks>
-///     Because every validation asks Authora, revoking the token or its <see cref="Entities.Grant"/>, disabling the
-///     Client or rotating the <see cref="User.SecurityStamp"/> takes effect immediately.
+///     Because every introspection asks Authora, revoking the token or its <see cref="Entities.Grant"/>, disabling the
+///     Client or rotating the <see cref="User.SecurityStamp"/> takes effect immediately. An API that checks a JWT
+///     offline only notices when the token expires.
 /// </remarks>
 public sealed class AccessToken
 {
@@ -85,6 +88,10 @@ public sealed class AccessToken
     /// <param name="audience">The Ids of the Clients the token is meant for, see <see cref="Audience"/>.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="lifetime">The lifetime of the token.</param>
+    /// <param name="id">
+    ///     The Id of the token, or <see langword="null"/> for a new one. Given for a JWT, whose <c>jti</c> is the Id and
+    ///     must be known before the token, and so its hash, exists.
+    /// </param>
     /// <returns>The created Access Token.</returns>
     /// <exception cref="ArgumentException">Thrown when a value is missing or invalid.</exception>
     public static AccessToken Create(
@@ -93,15 +100,22 @@ public sealed class AccessToken
         IEnumerable<string> scopes,
         IEnumerable<Guid> audience,
         DateTime now,
-        TimeSpan lifetime)
+        TimeSpan lifetime,
+        Guid? id = null)
     {
         ArgumentNullException.ThrowIfNull(tokenHash);
         ArgumentNullException.ThrowIfNull(audience);
         UtcGuard.EnsureUtc(now);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lifetime, TimeSpan.Zero);
 
+        if (id == Guid.Empty)
+        {
+            throw new ArgumentException("The Id of an Access Token must not be empty.", nameof(id));
+        }
+
         return new AccessToken
         {
+            Id = id ?? Guid.CreateVersion7(),
             GrantId = grantId,
             TokenHash = tokenHash,
             Scope = ScopeList.Format(scopes),

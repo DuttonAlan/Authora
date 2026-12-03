@@ -52,9 +52,12 @@ public sealed class UpdateClientService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // The Resource Identifier and RequiresResourceIndicator are checked against each other, and each request
+        // The Resource Identifier and the settings that require it are checked against each other, and each request
         // writes only what it changed. Locked before loading, so concurrent changes see each other's saved values.
-        var changesApiSettings = request.ResourceIdentifier is not null || request.RequiresResourceIndicator is not null;
+        var changesApiSettings = request.ResourceIdentifier is not null
+            || request.RequiresResourceIndicator is not null
+            || request.AccessTokenFormat is not null
+            || request.MaxAccessTokenLifetime is not null;
 
         await using var transaction = changesApiSettings
             ? await clientRepository.BeginApiSettingsChangeAsync(id, cancellationToken)
@@ -113,6 +116,16 @@ public sealed class UpdateClientService(
             client.SetRequiresResourceIndicator(requiresResourceIndicator);
         }
 
+        if (request.AccessTokenFormat is { } accessTokenFormat)
+        {
+            client.SetAccessTokenFormat(accessTokenFormat);
+        }
+
+        if (request.MaxAccessTokenLifetime is { } maxAccessTokenLifetime)
+        {
+            client.SetMaxAccessTokenLifetime(maxAccessTokenLifetime);
+        }
+
         auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.Updated, client.Id, GetUpdatedDetails(client)));
 
         // Only changed values are written; ModifiedAt is set when saving.
@@ -135,7 +148,9 @@ public sealed class UpdateClientService(
     {
         var resource = client.ResourceIdentifier is null
             ? "no Resource Identifier"
-            : $"resource parameter {(client.RequiresResourceIndicator ? "required" : "optional")}, Resource Identifier {Quote(client.ResourceIdentifier)}";
+            : $"resource parameter {(client.RequiresResourceIndicator ? "required" : "optional")}, "
+                + $"Access Token format {client.AccessTokenFormat}, maximum JWT Access Token lifetime {client.MaxAccessTokenLifetime} s, "
+                + $"Resource Identifier {Quote(client.ResourceIdentifier)}";
 
         var backchannelLogout = client.BackchannelLogoutUri is null
             ? "no Back-Channel Logout URI"

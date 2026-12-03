@@ -164,8 +164,20 @@ A **Confidential** Client obtains an Access Token for itself, without a User ([R
 - `id_token` only when exchanging a code whose Scopes include `openid`, and `openid` is still allowed for the Client. Refreshing returns no ID Token.
 - Scopes an administrator disallowed for the Client since the code was issued are dropped.
 - `scope` lists the Scopes of the Access Token, cut to its audience when resources were named. The ID Token is issued for the approved Scopes, so it is also issued when `openid` was cut from the Access Token.
+- `access_token` is opaque, or a JWT for an audience of exactly one API that chose JWTs, see [JWT Access Tokens](#jwt-access-tokens). `token_type` is `Bearer` for both. `expires_in` is the Client's `accessTokenTTL`, for a JWT at most the API's `maxAccessTokenLifetime`, and never beyond the end of the Grant.
 
 Error codes: `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `invalid_scope`, `invalid_target`.
+
+### JWT Access Tokens
+
+An API (`accessTokenFormat: Jwt` in the [admin API](admin-api.md#clients)) receives Access Tokens as JWTs ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)) when the token's audience is **exactly that API**, i.e. `resource` named only it, in the token request or, without one there, in the authorization request. Every other audience gets an opaque token: several resources, `{Issuer}/api` (so the admin API, UserInfo and the admin interface always get opaque tokens), and the audience of a token requested without `resource`, even if only one API serves its Scopes. A disabled API gets opaque tokens too, e.g. when a Grant that named it is refreshed, so disabling it ends access it would otherwise check offline. All grant types, including `refresh_token` (each refresh issues a new JWT) and `client_credentials`.
+
+- **Header:** `alg: RS256`, `typ: at+jwt`, and the `kid` of the current ID Token signing key, published in the [JWKS](openid-connect.md#signing-keys-and-jwks).
+- **Claims:** `iss` (the Issuer), `sub` (the User Id, or the Client Id for `client_credentials`), `aud` (the API's Resource Identifier, a string), `client_id`, `iat`, `exp`, `jti` (the Id of the stored token), `scope` (only the Scopes the API serves), and with a User `auth_time`, `acr` and `amr` of the sign-in the Grant was approved in (as in ID Tokens; `auth_time` is missing for Grants created before the migration `JwtAccessTokens`). No identity claims such as `email` or `name`.
+- **Lifetime:** the shorter of the Client's `accessTokenTTL` and the API's `maxAccessTokenLifetime` (900 seconds by default), and never beyond the end of the Grant.
+- **Storage:** stored as a hash like opaque tokens, so [revocation](#revocation), Grant revocation and [introspection](#introspection) work the same. An API that checks the token offline sees a revocation only when the token expires.
+
+See [Validate JWT Access Tokens](../how-to/validate-jwt-access-tokens.md) for the checks an API must make.
 
 ## Revocation
 

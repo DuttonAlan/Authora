@@ -20,8 +20,9 @@ namespace Authora.Core.Application.Oidc;
 /// </summary>
 /// <remarks>
 ///     ID Tokens are signed JWTs for the Client only (<c>aud</c> is its <c>client_id</c>). They are never stored and
-///     cannot be used as Access Tokens: APIs, the UserInfo endpoint and introspection only accept the opaque Access
-///     Tokens, which are looked up by their hash.
+///     cannot be used as Access Tokens: the UserInfo endpoint and introspection only accept stored Access Tokens,
+///     which are looked up by their hash, and JWT Access Tokens (RFC 9068) have the <c>typ</c> <c>at+jwt</c>, which
+///     APIs that check them offline must require, while ID Tokens have <c>JWT</c>.
 /// </remarks>
 /// <param name="signingKeyProvider">The provider of the signing key.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer.</param>

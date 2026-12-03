@@ -1,6 +1,6 @@
 # Protect an API with introspection
 
-This guide shows how an API (a *resource server*) accepts Access Tokens issued by Authora. Authora's Access Tokens are opaque: they carry no readable content, so the API asks Authora about each token through the introspection endpoint ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)).
+This guide shows how an API (a *resource server*) accepts Access Tokens issued by Authora. By default, Authora's Access Tokens are opaque: they carry no readable content, so the API asks Authora about each token through the introspection endpoint ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)). An API can instead receive signed JWTs that it checks offline, see [Choose a token format](#choose-a-token-format).
 
 The example protects an orders API that applications may read with the Scope `orders.read`.
 
@@ -39,6 +39,15 @@ In the **API** panel of the `Orders API` Client, set the **Resource Identifier**
 With **Require the resource parameter**, the API no longer sees tokens requested without `resource`, only those that name it. Turn it on once all applications send `resource`.
 
 This step is optional: without a Resource Identifier, the API sees every token requested without `resource` that has one of its Scopes.
+
+### Choose a token format
+
+Also in the **API** panel, **Access Token format** decides what the API receives:
+
+- **Opaque** (default): the API introspects every token (step 6). Revocation, sign-out and disabled Users or Clients take effect at its next check.
+- **JWT** ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)): the API checks signed tokens offline with Authora's public keys, without a request per token. A revoked token keeps working for the API until it expires, so **Maximum JWT Access Token lifetime** (15 minutes by default) caps the lifetime of these tokens. Authora issues a JWT only for a token requested with `resource` naming this API alone; all other tokens stay opaque. See [Validate JWT Access Tokens](validate-jwt-access-tokens.md) for the checks the API must make.
+
+The trade-off is explained in [Tokens, Grants and Sessions](../explanation/tokens-and-sessions.md#opaque-or-jwt-access-tokens). The rest of this guide uses opaque tokens.
 
 ## 5. Allow the Scope for the applications
 
@@ -143,4 +152,5 @@ Secrets expire after one year by default. Before that, open the `Orders API` Cli
 
 - [Introspection rules](../reference/oauth-endpoints.md#introspection)
 - [Resources and audiences](../reference/oauth-endpoints.md#resources)
-- [Tokens, Grants and Sessions](../explanation/tokens-and-sessions.md): why Access Tokens are opaque
+- [Validate JWT Access Tokens](validate-jwt-access-tokens.md)
+- [Tokens, Grants and Sessions](../explanation/tokens-and-sessions.md#opaque-or-jwt-access-tokens): why Access Tokens are opaque by default

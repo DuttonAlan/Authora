@@ -41,9 +41,9 @@ Outside development, Authora refuses to start with an HTTP Issuer, with `Allowed
 
 Passwords are hashed with PBKDF2-HMAC-SHA512 (210,000 iterations). Codes, tokens, Session tokens, the one-time tokens of email links and Client Secrets are random 256-bit values stored only as SHA-256 hashes. The secrets of authenticator apps and the Client Secrets of external identity providers cannot be hashed, so they are encrypted with the Data Protection keys, which are not in the database. Signing keys are files, never in the database. A stolen backup therefore gives an attacker neither working tokens nor the ability to forge ID Tokens.
 
-### Opaque Access Tokens
+### Opaque Access Tokens by default
 
-Access Tokens carry no data and are checked against the database on every use, so revocation, deactivating a User or disabling a Client takes effect at once. See [Tokens, Grants and Sessions](tokens-and-sessions.md#why-access-tokens-are-opaque).
+Access Tokens carry no data and are checked against the database on every use, so revocation, deactivating a User or disabling a Client takes effect at once. An API can opt into signed JWT Access Tokens, which it checks offline; they are only issued for tokens meant for exactly that API, never for Authora itself, and their lifetime is capped per API (15 minutes by default), because revocation reaches an offline check only when the token expires. See [Tokens, Grants and Sessions](tokens-and-sessions.md#opaque-or-jwt-access-tokens).
 
 ### PKCE for everyone, exact Redirect URIs
 

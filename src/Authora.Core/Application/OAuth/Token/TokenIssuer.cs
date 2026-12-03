@@ -4,18 +4,32 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.OAuth.Resources;
+using Authora.Core.Application.Oidc;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+
+using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.OAuth.Token;
 
 /// <summary>
 ///     Generates new Access and Refresh Tokens for a Grant. The tokens still have to be saved.
 /// </summary>
+/// <remarks>
+///     Chooses the format of the Access Token: a JWT (RFC 9068) if it is meant for exactly one API with
+///     <see cref="AccessTokenFormat.Jwt"/> (<see cref="TokenAudience.JwtResource"/>), otherwise an opaque random value.
+///     Both are stored only as their hash, so revocation and introspection work the same for both.
+/// </remarks>
 /// <param name="secretGenerator">The generator for the random tokens.</param>
 /// <param name="secretHasher">The hasher for the stored tokens.</param>
-public sealed class TokenIssuer(ISecretGenerator secretGenerator, ISecretHasher secretHasher)
+/// <param name="signingKeyProvider">The provider of the key that signs JWT Access Tokens, the same as for ID Tokens.</param>
+/// <param name="options">The OAuth settings with the Issuer.</param>
+public sealed class TokenIssuer(
+    ISecretGenerator secretGenerator,
+    ISecretHasher secretHasher,
+    ISigningKeyProvider signingKeyProvider,
+    IOptions<OAuthOptions> options)
 {
     /// <summary>
     ///     Generates a new Access Token and, if the Client may use Refresh Tokens, a new Refresh Token.
@@ -37,15 +51,30 @@ public sealed class TokenIssuer(ISecretGenerator secretGenerator, ISecretHasher 
             throw new InvalidOperationException($"The Grant {grant.Id} has expired, so no tokens can be issued for it.");
         }
 
-        var accessTokenLifetime = grant.LimitTokenLifetime(now, TimeSpan.FromSeconds(client.AccessTokenTTL));
-        var accessTokenValue = secretGenerator.Generate();
+        var jwtResource = audience.JwtResource;
+        var accessTokenLifetime = TimeSpan.FromSeconds(client.AccessTokenTTL);
+
+        // A JWT cannot be revoked for an API that checks it offline, so the API caps its lifetime.
+        if (jwtResource is not null && jwtResource.MaxAccessTokenLifetime < client.AccessTokenTTL)
+        {
+            accessTokenLifetime = TimeSpan.FromSeconds(jwtResource.MaxAccessTokenLifetime);
+        }
+
+        accessTokenLifetime = grant.LimitTokenLifetime(now, accessTokenLifetime);
+
+        var accessTokenId = Guid.CreateVersion7();
+        var accessTokenValue = jwtResource is null
+            ? secretGenerator.Generate()
+            : CreateJwt(accessTokenId, grant, jwtResource, audience.Scopes, now, now + accessTokenLifetime);
+
         var accessToken = AccessToken.Create(
             grant.Id,
             secretHasher.Hash(accessTokenValue),
             audience.Scopes,
             audience.Audience,
             now,
-            accessTokenLifetime);
+            accessTokenLifetime,
+            accessTokenId);
 
         string? refreshTokenValue = null;
         RefreshToken? refreshToken = null;
@@ -70,6 +99,55 @@ public sealed class TokenIssuer(ISecretGenerator secretGenerator, ISecretHasher 
 
         return new IssuedTokens(accessToken, refreshToken, response);
     }
+
+    /// <summary>
+    ///     RFC 9068, Section 2.2: a JWT Access Token with the claims an API needs to authorize the request. No identity
+    ///     claims (<c>email</c>, <c>name</c>): they belong in ID Tokens and UserInfo.
+    /// </summary>
+    private string CreateJwt(
+        Guid accessTokenId,
+        Grant grant,
+        Resource api,
+        IReadOnlyList<string> scopes,
+        DateTime now,
+        DateTime expiresAt)
+    {
+        var clientId = grant.ClientId.ToString("D");
+
+        var claims = new Dictionary<string, object>
+        {
+            ["iss"] = options.Value.Issuer,
+
+            // The User, or the Client itself for client_credentials (RFC 9068, Section 2.2).
+            ["sub"] = grant.UserId?.ToString("D") ?? clientId,
+            ["aud"] = api.Identifier,
+            ["client_id"] = clientId,
+            ["iat"] = ToUnixTime(now),
+            ["exp"] = ToUnixTime(expiresAt),
+            ["jti"] = accessTokenId.ToString("D"),
+            ["scope"] = ScopeList.Format(scopes)
+        };
+
+        if (grant.HasUser)
+        {
+            // Grants from before the methods were recorded count as a sign-in with the password only.
+            IReadOnlyList<string> methods = grant.AuthenticationMethods.Count > 0
+                ? grant.AuthenticationMethods
+                : [AuthenticationMethods.Password];
+
+            if (grant.AuthenticatedAt is { } authenticatedAt)
+            {
+                claims["auth_time"] = ToUnixTime(authenticatedAt);
+            }
+
+            claims["acr"] = AuthenticationContextClasses.Of(methods);
+            claims["amr"] = AuthenticationMethods.ToAmrClaim(methods);
+        }
+
+        return JsonWebToken.Create(claims, signingKeyProvider.SigningKey, JsonWebToken.AccessTokenType);
+    }
+
+    private static long ToUnixTime(DateTime value) => new DateTimeOffset(value, TimeSpan.Zero).ToUnixTimeSeconds();
 }
 
 /// <summary>

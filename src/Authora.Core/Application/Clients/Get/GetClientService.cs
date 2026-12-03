@@ -72,6 +72,8 @@ public sealed class GetClientService(
             client.BackchannelLogoutSessionRequired,
             client.ResourceIdentifier,
             client.RequiresResourceIndicator,
+            client.AccessTokenFormat,
+            client.MaxAccessTokenLifetime,
             scopes,
             servedScopes,
             secrets,

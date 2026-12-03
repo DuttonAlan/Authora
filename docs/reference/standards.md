@@ -9,6 +9,7 @@
 | [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009) Token Revocation | Access and Refresh Tokens. |
 | [RFC 7662](https://www.rfc-editor.org/rfc/rfc7662) Token Introspection | For the Client the token was issued to, and Confidential Clients in its audience that serve one of its Scopes; `aud` as an array of Resource Identifiers. |
 | [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707) Resource Indicators | `resource` (repeatable) at the authorization and token endpoints for all grant types, with downscoping and `invalid_target`. APIs are Confidential Clients with a Resource Identifier; Authora itself is `{Issuer}/api`. The Scopes of an Access Token are cut to its audience. Without `resource`, a token is meant for every Client that serves one of its Scopes, unless that API requires the parameter. |
+| [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068) JWT Profile for OAuth 2.0 Access Tokens | Opt-in per API: JWT Access Tokens (`typ: at+jwt`, `RS256`, signed with the ID Token keys) for tokens whose audience is exactly that API, with `iss`, `sub`, `aud`, `client_id`, `iat`, `exp`, `jti`, `scope` and, with a User, `auth_time`, `acr`, `amr`. Lifetime capped per API. All other tokens, and all tokens for Authora itself, stay opaque. No identity claims, `roles`, `groups` or `cnf` yet; no encrypted tokens. |
 | [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207) Authorization Server Issuer Identification | `iss` in every authorization response. |
 | [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) / [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html) | `/.well-known/openid-configuration` |
 | [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) | Authorization Code flow, ID Tokens (`RS256`), UserInfo, `nonce`, `prompt`, `max_age`, `auth_time`, `at_hash`, Scopes `openid`, `profile`, `email`. |
@@ -72,7 +73,7 @@ Authora deliberately keeps a small feature set. Not supported today:
 - The `claims` parameter, the `address` and `phone` Scopes, and Access Tokens in the body of UserInfo requests.
 - Dynamic Client registration.
 - Pairwise subject identifiers.
-- JWT Access Tokens; Access Tokens are opaque and checked through introspection.
+- JWT Access Tokens for several audiences, for Authora itself, or for tokens requested without `resource`: these are always opaque and checked through introspection.
 - Signing algorithms other than `RS256`.
 
 **Access model**

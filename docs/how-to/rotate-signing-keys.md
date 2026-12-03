@@ -1,8 +1,8 @@
 # Rotate signing keys
 
-Authora signs ID Tokens with an RSA key from a PEM file. This guide shows how to replace that key without a restart and without breaking ID Tokens already issued, and what to do if a key is compromised.
+Authora signs ID Tokens, Logout Tokens and [JWT Access Tokens](validate-jwt-access-tokens.md) with an RSA key from a PEM file. This guide shows how to replace that key without a restart and without breaking tokens already issued, and what to do if a key is compromised.
 
-Access and Refresh Tokens are opaque and not signed, so rotating keys never affects them.
+Opaque Access Tokens and Refresh Tokens are not signed, so rotating keys never affects them.
 
 ## How Authora picks up key changes
 
@@ -35,19 +35,19 @@ Replace files by writing a new file and renaming it over the old one (Kubernetes
    openssl pkey -in signing-key-2026-05.pem -pubout -out signing-key-2026-05.pub.pem
    ```
 
-4. **Wait** at least `KeyReloadInterval` plus `IdTokenLifetime` (default 5 minutes), so every ID Token the old key signed has expired.
+4. **Wait** at least `KeyReloadInterval` plus the longest lifetime of a token the old key signed, so all of them have expired: `IdTokenLifetime` (default 5 minutes), and, if any API receives JWT Access Tokens, the longest **Maximum JWT Access Token lifetime** of those APIs (default 15 minutes, at most 1 day).
 
 5. **Remove** the old key from `AdditionalKeyPaths`.
 
 Each change is recorded in the audit log as `system.signing-keys-changed` and logged as event 9002.
 
-Clients that cache the JWKS for longer than an hour, or verify ID Tokens later than `IdTokenLifetime` after they were issued, may reject tokens after step 5.
+Clients that cache the JWKS for longer than an hour, or verify ID Tokens later than `IdTokenLifetime` after they were issued, may reject tokens after step 5. So may APIs that check JWT Access Tokens, if step 4 was shorter than their maximum lifetime.
 
 ## Compromised key
 
 1. Create a new key and make it the `SigningKeyPath`.
 2. Remove the compromised key from both `SigningKeyPath` and `AdditionalKeyPaths` at once; skip the waiting periods.
-3. ID Tokens signed with the compromised key fail verification as soon as Clients refresh the JWKS, within at most one hour. Tell the operators of Clients that may still accept them in the meantime.
+3. ID Tokens and JWT Access Tokens signed with the compromised key fail verification as soon as Clients and APIs refresh the JWKS, within at most one hour. Tell the operators of Clients and APIs that may still accept them in the meantime. A forged JWT Access Token is not stored at Authora, so APIs that also introspect tokens reject it at once.
 4. If forged ID Tokens may have been accepted, sign all Users out: **Users** → User → **Sign out everywhere**, or `POST /api/users/{id}/revoke-sessions` for each User.
 
 ## Lost key

@@ -270,6 +270,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AccessTokenFormat")
+                        .HasColumnType("integer");
+
                     b.Property<int>("AccessTokenTTL")
                         .HasColumnType("integer");
 
@@ -291,6 +294,11 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsPkceOptional")
                         .HasColumnType("boolean");
+
+                    b.Property<int>("MaxAccessTokenLifetime")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(900);
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
@@ -469,6 +477,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AuthenticatedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("AuthenticationMethod")
                         .HasMaxLength(200)

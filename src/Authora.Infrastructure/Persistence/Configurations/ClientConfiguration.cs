@@ -71,6 +71,13 @@ public sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.Property(x => x.RequiresResourceIndicator)
             .IsRequired();
 
+        builder.Property(x => x.AccessTokenFormat)
+            .IsRequired();
+
+        builder.Property(x => x.MaxAccessTokenLifetime)
+            .IsRequired()
+            .HasDefaultValue(Client.DefaultMaxAccessTokenLifetime);
+
         builder.Ignore(x => x.IsApi);
 
         builder.Property(x => x.CreatedAt)
