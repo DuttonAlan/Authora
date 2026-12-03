@@ -26,6 +26,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 18001, 18011 – 18015 | Back-channel logout: Sessions ended explicitly, and the delivery of Logout Tokens, see below |
 | 19001 – 19007 | External identity providers: changes through the admin API, see below |
 | 20001 – 20006, 20008 – 20016, 20021 – 20022 | Sign-in, sign-up and linking through external identity providers, and the requests to them, see below |
+| 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
 
 ## Email
 
@@ -168,6 +169,20 @@ See [Add an external identity provider](../how-to/add-an-external-identity-provi
 | 20016 | Information | An administrator removed identity … of User … at identity provider … | |
 | 20021 | Warning | The discovery document or the key set of Issuer … could not be fetched or read | With the exception. Network, TLS, timeout or an invalid document. |
 | 20022 | Warning | The token endpoint of Issuer … could not be reached | With the exception. |
+
+## API Roles
+
+See [API Roles](admin-api.md#api-roles). Each event names the API Role, its API (`ClientId`) and, for assignments, the User or Group.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 21001 | Information | API Role … (…) of API … was created | `POST /api/clients/{id}/api-roles`. |
+| 21002 | Information | API Role … (…) of API … was updated | |
+| 21003 | Warning | API Role … (…) of API … was deleted with its assignments | Users and Groups lose it; deleting the API deletes its API Roles without this event. |
+| 21004 | Information | API Role … (…) of API … was assigned to User … | |
+| 21005 | Information | API Role … (…) of API … was removed from User … | |
+| 21006 | Information | API Role … (…) of API … was assigned to Group … (…) | |
+| 21007 | Information | API Role … (…) of API … was removed from Group … (…) | |
 
 ## Events worth alerting on
 

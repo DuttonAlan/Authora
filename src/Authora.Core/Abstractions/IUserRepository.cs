@@ -58,6 +58,14 @@ public interface IUserRepository
     public Task<User?> GetUserWithPermissionsById(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
+    ///     Get a User by Id, including its API Roles and its Groups with their API Roles, each with its API.
+    /// </summary>
+    /// <param name="id">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The tracked User, or null if the User does not exist.</returns>
+    public Task<User?> GetUserWithApiRolesById(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Get one page of Users ordered by their Email.
     /// </summary>
     /// <param name="state">Only return Users in this State, or null for all Users that are not deleted.</param>

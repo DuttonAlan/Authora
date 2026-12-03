@@ -25,7 +25,7 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 | `introspection_endpoint_auth_methods_supported` | `client_secret_basic`, `client_secret_post` |
 | `id_token_signing_alg_values_supported` | `RS256` |
 | `subject_types_supported` | `public` |
-| `scopes_supported` | `openid`, `profile`, `email` |
+| `scopes_supported` | `openid`, `profile`, `email`, `groups` |
 | `prompt_values_supported` | `none`, `login`, `consent`, `select_account` |
 | `acr_values_supported` | `urn:authora:acr:pwd`, `urn:authora:acr:mfa`, `phr` (passkeys) |
 | `request_parameter_supported`, `request_uri_parameter_supported`, `claims_parameter_supported` | `false` |
@@ -40,13 +40,26 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 | `openid` | `sub`: the User Id, the same for every Client |
 | `profile` | `name` (first and last name), `given_name`, `family_name` |
 | `email` | `email`, `email_verified`: `true` once the User confirmed the address with a verification link or an administrator marked it as verified; `false` otherwise, and again after the Email changes to a different address (see [Email verification](oauth-endpoints.md#email-verification)) |
+| `groups` | `groups`: the Names of the User's Groups that are released to applications, as an array, see [Groups](#groups) |
 
-`openid`, `profile` and `email` are System Scopes that Authora creates. Like every Scope, an administrator must allow them for a Client, and the User approves them on the consent screen (unless the Client is first-party or the User approved them before).
+`openid`, `profile`, `email` and `groups` are System Scopes that Authora creates. Like every Scope, an administrator must allow them for a Client, and the User approves them on the consent screen (unless the Client is first-party or the User approved them before).
 
 - ID Tokens and UserInfo return the same claims for the same Scopes.
 - Claims Authora has no value for (e.g. `picture`, `birthdate`) are never returned, not even as `null`.
-- Roles, Groups and Permissions are never released.
-- The names `openid`, `profile` and `email` are reserved. Authora refuses to start if a regular (non-system) Scope with one of these names exists.
+- Authora's admin Roles and Permissions are never released. APIs get their own [API Roles](admin-api.md#api-roles) as `roles` in Access Tokens meant for them, never in ID Tokens or UserInfo, see [Introspection](oauth-endpoints.md#introspection) and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens).
+- The names `openid`, `profile`, `email` and `groups` are reserved. Authora refuses to start if a regular (non-system) Scope with one of these names exists.
+
+### Groups
+
+The claim `groups` lists the Names (not the Display Names) of the User's Groups that an administrator marked as **Released to applications** (`isReleased` at `PUT /api/groups/{id}`), ordered by Name. Groups are not released by default, so Groups that only organize administration stay internal. The claim is omitted when the User is in no released Group.
+
+| Where | With the Scope `groups` | Read |
+|---|---|---|
+| ID Token | If `groups` was granted | When the token is issued |
+| UserInfo | If the Access Token has `groups` | At every call |
+| Introspection, JWT Access Tokens | If the Grant has `groups` (the token's `scope` may not list it, see [Introspection](oauth-endpoints.md#introspection)) | At every introspection; when a JWT is issued |
+
+A change to a membership or to *Released to applications* therefore reaches ID Tokens and JWT Access Tokens when they are renewed.
 
 ## Authorization request
 

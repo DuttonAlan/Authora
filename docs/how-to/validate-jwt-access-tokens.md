@@ -65,7 +65,8 @@ Its claims:
   "scope": "orders.read",
   "auth_time": 1792413580,
   "acr": "urn:authora:acr:pwd",
-  "amr": ["pwd"]
+  "amr": ["pwd"],
+  "roles": ["manager"]
 }
 ```
 
@@ -78,6 +79,8 @@ For each request, reject the token with `401` unless **all** of these hold:
 5. **Expiry:** `exp` is in the future. Allow at most a minute of clock skew.
 
 Then authorize as with introspection: reject with `403` if `scope` lacks the Scope the endpoint needs, and use `sub` for the User. If `sub` equals `client_id`, no User is involved: the Client obtained the token for itself with `client_credentials`, and `auth_time`, `acr` and `amr` are missing. `acr` and `amr` tell how the User signed in, e.g. to require `urn:authora:acr:mfa` for sensitive endpoints. `scope` contains only the Scopes the API serves.
+
+`roles` holds the User's [Roles of this API](protect-an-api.md#use-roles-of-the-api), and `groups` their released Groups if the application was granted the Scope `groups`; both are omitted when empty. Both are read **when the token is issued**: a Role removed afterwards stays in the token until it expires, which the API's maximum JWT lifetime bounds.
 
 The token carries no identity claims such as `email` or `name`; they are in the ID Token and at UserInfo, for the application.
 

@@ -26,7 +26,7 @@ public interface IGroupRepository
     public Task<Guid> CreateGroup(Group group, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Get a Group by Id, including its Roles.
+    ///     Get a Group by Id, including its Roles and its API Roles with their API.
     /// </summary>
     /// <param name="id">Id of the Group.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -93,6 +93,15 @@ public interface IGroupRepository
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>True if the User is a member of the Group.</returns>
     public Task<bool> IsMember(Guid groupId, Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Gets the Names of the released Groups (<see cref="Group.IsReleased"/>) of a User, ordered by Name. Empty
+    ///     for a User who cannot sign in (deactivated or deleted).
+    /// </summary>
+    /// <param name="userId">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The Names of the released Groups.</returns>
+    public Task<IReadOnlyList<string>> GetReleasedGroupNamesOfUser(Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Saves all changes made to tracked Groups.

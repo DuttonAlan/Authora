@@ -85,6 +85,7 @@ public static class ServiceCollectionExtensions
 
         // The actor comes from the host, e.g. the HTTP request, see IAuditActorAccessor.
         serviceCollection.AddScoped<IAuditLog, AuditLog>();
+        serviceCollection.AddTransient<IApiRoleRepository, ApiRoleRepository>();
         serviceCollection.AddTransient<IAuditEventRepository, AuditEventRepository>();
         serviceCollection.AddTransient<IAuditChainRepository, AuditChainRepository>();
         serviceCollection.AddTransient<AuditChainSealer>();

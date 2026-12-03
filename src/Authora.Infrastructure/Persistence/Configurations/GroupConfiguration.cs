@@ -55,5 +55,24 @@ public sealed class GroupConfiguration : IEntityTypeConfiguration<Group>
 
         builder.Navigation(x => x.Roles)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Property(x => x.IsReleased)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.HasMany(x => x.ApiRoles)
+            .WithMany()
+            .UsingEntity<Dictionary<string, object>>(
+                "GroupApiRole",
+                right => right.HasOne<ApiRole>().WithMany().HasForeignKey("ApiRoleId").OnDelete(DeleteBehavior.Cascade),
+                left => left.HasOne<Group>().WithMany().HasForeignKey("GroupId").OnDelete(DeleteBehavior.Cascade),
+                join =>
+                {
+                    join.ToTable("group_api_roles", Schemas.Identity);
+                    join.HasKey("GroupId", "ApiRoleId");
+                });
+
+        builder.Navigation(x => x.ApiRoles)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

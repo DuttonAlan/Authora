@@ -65,6 +65,42 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("access_tokens", "auth");
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.ApiRole", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("api_roles", "identity");
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.AuditChainLink", b =>
                 {
                     b.Property<long>("Sequence")
@@ -547,6 +583,11 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsReleased")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1123,6 +1164,21 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("consent_scopes", "auth");
                 });
 
+            modelBuilder.Entity("GroupApiRole", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApiRoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("GroupId", "ApiRoleId");
+
+                    b.HasIndex("ApiRoleId");
+
+                    b.ToTable("group_api_roles", "identity");
+                });
+
             modelBuilder.Entity("GroupMember", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1183,6 +1239,21 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("role_permissions", "identity");
                 });
 
+            modelBuilder.Entity("UserApiRole", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApiRoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "ApiRoleId");
+
+                    b.HasIndex("ApiRoleId");
+
+                    b.ToTable("user_api_roles", "identity");
+                });
+
             modelBuilder.Entity("UserRole", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1207,6 +1278,17 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Grant");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.ApiRole", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Client");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.AuthorizationCode", b =>
@@ -1450,6 +1532,21 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GroupApiRole", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.ApiRole", null)
+                        .WithMany()
+                        .HasForeignKey("ApiRoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Authora.Core.Domain.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GroupMember", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.Group", null)
@@ -1506,6 +1603,21 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasOne("Authora.Core.Domain.Entities.Role", null)
                         .WithMany()
                         .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("UserApiRole", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.ApiRole", null)
+                        .WithMany()
+                        .HasForeignKey("ApiRoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Authora.Core.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

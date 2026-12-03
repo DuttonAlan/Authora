@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Domain.Enums;
 
 namespace Authora.Core.Application.OAuth.Introspect;
@@ -74,7 +75,8 @@ public sealed class AccessTokenValidator(
             accessToken.CreatedAt,
             accessToken.ExpiresAt,
             grant.AuthenticationMethods,
-            accessToken.Audience);
+            accessToken.Audience,
+            ApplicationClaims.AreGroupsGranted(grant.Scopes, client));
     }
 }
 
@@ -98,6 +100,9 @@ public sealed class AccessTokenValidator(
 ///     The Ids of the Clients the token is meant for, and <see cref="Domain.AuthoraResource.Id"/> if it is meant for
 ///     Authora itself (RFC 8707).
 /// </param>
+/// <param name="GroupsGranted">
+///     Whether the Grant releases the User's Groups (<c>groups</c>), see <see cref="ApplicationClaims.AreGroupsGranted"/>.
+/// </param>
 public sealed record ValidatedAccessToken(
     Guid Id,
     Guid GrantId,
@@ -107,7 +112,8 @@ public sealed record ValidatedAccessToken(
     DateTime IssuedAt,
     DateTime ExpiresAt,
     IReadOnlyList<string> AuthenticationMethods,
-    IReadOnlyList<Guid> Audience)
+    IReadOnlyList<Guid> Audience,
+    bool GroupsGranted = false)
 {
     /// <summary>
     ///     The <c>sub</c> of the token: the User, or the Client if the token has no User.

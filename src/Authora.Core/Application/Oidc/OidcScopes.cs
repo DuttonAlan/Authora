@@ -31,12 +31,19 @@ public static class OidcScopes
     public const string Email = "email";
 
     /// <summary>
+    ///     Releases the Names of the User's Groups that are released to applications, see
+    ///     <see cref="Domain.Entities.Group.IsReleased"/>.
+    /// </summary>
+    public const string Groups = "groups";
+
+    /// <summary>
     ///     The Scopes with their Display Name and Description for the consent screen, in the order they are seeded.
     /// </summary>
     public static readonly IReadOnlyList<(string Name, string DisplayName, string Description)> All =
     [
         (OpenId, "Sign you in", "Learn your account Id, so the application can sign you in."),
         (Profile, "Your name", "See your first and last name."),
-        (Email, "Your email address", "See your email address.")
+        (Email, "Your email address", "See your email address."),
+        (Groups, "Your groups", "See the groups you belong to.")
     ];
 }

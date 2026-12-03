@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Domain;
@@ -38,9 +39,18 @@ public sealed class TokenIssuer(
     /// <param name="client">The Client the tokens are issued to. Its TTLs are used.</param>
     /// <param name="audience">The Scope Names and the audience of the Access Token, see <see cref="ResourceResolver"/>.</param>
     /// <param name="now">The current point in time (UTC).</param>
+    /// <param name="applicationClaims">
+    ///     The <c>roles</c> and <c>groups</c> of the User for a JWT Access Token, see <see cref="ApplicationClaimsReader"/>.
+    ///     Ignored for opaque tokens, which get them at introspection.
+    /// </param>
     /// <returns>The new tokens and the response for the Client.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the Grant has expired, which the caller checks first.</exception>
-    public IssuedTokens Issue(Grant grant, Client client, TokenAudience audience, DateTime now)
+    public IssuedTokens Issue(
+        Grant grant,
+        Client client,
+        TokenAudience audience,
+        DateTime now,
+        ApplicationClaims? applicationClaims = null)
     {
         ArgumentNullException.ThrowIfNull(grant);
         ArgumentNullException.ThrowIfNull(client);
@@ -65,7 +75,14 @@ public sealed class TokenIssuer(
         var accessTokenId = Guid.CreateVersion7();
         var accessTokenValue = jwtResource is null
             ? secretGenerator.Generate()
-            : CreateJwt(accessTokenId, grant, jwtResource, audience.Scopes, now, now + accessTokenLifetime);
+            : CreateJwt(
+                accessTokenId,
+                grant,
+                jwtResource,
+                audience.Scopes,
+                applicationClaims ?? ApplicationClaims.None,
+                now,
+                now + accessTokenLifetime);
 
         var accessToken = AccessToken.Create(
             grant.Id,
@@ -102,13 +119,15 @@ public sealed class TokenIssuer(
 
     /// <summary>
     ///     RFC 9068, Section 2.2: a JWT Access Token with the claims an API needs to authorize the request. No identity
-    ///     claims (<c>email</c>, <c>name</c>): they belong in ID Tokens and UserInfo.
+    ///     claims (<c>email</c>, <c>name</c>): they belong in ID Tokens and UserInfo. The User's API Roles for the
+    ///     API (<c>roles</c>) and released Groups (<c>groups</c>) as they were when the token was issued.
     /// </summary>
     private string CreateJwt(
         Guid accessTokenId,
         Grant grant,
         Resource api,
         IReadOnlyList<string> scopes,
+        ApplicationClaims applicationClaims,
         DateTime now,
         DateTime expiresAt)
     {
@@ -142,6 +161,8 @@ public sealed class TokenIssuer(
 
             claims["acr"] = AuthenticationContextClasses.Of(methods);
             claims["amr"] = AuthenticationMethods.ToAmrClaim(methods);
+
+            applicationClaims.AddTo(claims);
         }
 
         return JsonWebToken.Create(claims, signingKeyProvider.SigningKey, JsonWebToken.AccessTokenType);

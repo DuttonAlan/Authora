@@ -5,6 +5,7 @@
 import { api, query } from '../api.js';
 import { badge, button, details, entityHeader, form, formatDate, h, hint, initials, pageHeader, pager, panel, relativeTime, table } from '../dom.js';
 import { icon } from '../icons.js';
+import { apiColumn, apiRolePicker, loadApis } from './api-roles.js';
 import { auditLink, confirmed, run } from './common.js';
 
 const pageSize = 25;
@@ -109,7 +110,7 @@ function createPanel(context) {
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function detail(context, id) {
-    const [user, roles, groups, permissions, consents, mfa, identities, allRoles] = await Promise.all([
+    const [user, roles, groups, permissions, consents, mfa, identities, allRoles, apiRoles, apis] = await Promise.all([
         api('GET', `/users/${id}`),
         api('GET', `/users/${id}/roles`),
         api('GET', `/users/${id}/groups`),
@@ -117,7 +118,9 @@ export async function detail(context, id) {
         api('GET', `/users/${id}/consents`),
         api('GET', `/users/${id}/mfa`),
         api('GET', `/users/${id}/external-identities`),
-        context.can('roles.read') && context.can('users.assign-roles') ? api('GET', '/roles') : Promise.resolve([])
+        context.can('roles.read') && context.can('users.assign-roles') ? api('GET', '/roles') : Promise.resolve([]),
+        api('GET', `/users/${id}/api-roles`),
+        loadApis(context, context.can('users.assign-roles'))
     ]);
 
     const deleted = user.state === 'Deleted';
@@ -156,6 +159,7 @@ export async function detail(context, id) {
             ], 'Save', values => run(() => api('PUT', `/users/${id}`, values), 'The User was saved.', context)),
             emailVerificationActions(context, user)) : null),
         rolesPanel(context, user, roles, allRoles, deleted),
+        apiRolesPanel(context, user, apiRoles, apis, deleted),
         panel('Groups',
             hint('Memberships are managed on the page of the Group.'),
             table([
@@ -356,6 +360,25 @@ function rolesPanel(context, user, roles, allRoles, deleted) {
                 roleSelect,
                 button('Assign Role', () => run(() => api('PUT', `/users/${user.id}/roles/${roleSelect.value}`), 'The Role was assigned.', context), 'primary'))
             : null);
+}
+
+function apiRolesPanel(context, user, apiRoles, apis, deleted) {
+    const canAssign = context.can('users.assign-roles') && !deleted;
+    const assigned = new Set(apiRoles.filter(apiRole => apiRole.isDirect).map(apiRole => apiRole.id));
+
+    return panel('API Roles',
+        hint('Roles that APIs define for themselves. Tokens meant for an API carry the User\'s Roles of that API in the roles claim.'),
+        table([
+            { label: 'Role', render: apiRole => h('span', { class: 'badge-row' }, apiRole.displayName, h('code', { text: apiRole.name })) },
+            apiColumn(context),
+            { label: 'From', render: apiRole => h('span', { class: 'badge-row' }, apiRole.isDirect ? badge('Direct', 'ok') : null, apiRole.groups.map(group => badge(group.displayName))) },
+            {
+                label: '', class: 'actions-cell', render: apiRole => canAssign && apiRole.isDirect
+                    ? button('Remove', () => run(() => api('DELETE', `/users/${user.id}/api-roles/${apiRole.id}`), 'The Role was removed.', context), 'small')
+                    : null
+            }
+        ], apiRoles, { empty: 'The User has no Roles of APIs.' }),
+        canAssign ? apiRolePicker(context, apis, assigned, `/users/${user.id}/api-roles`) : null);
 }
 
 function consentsPanel(context, user, consents) {

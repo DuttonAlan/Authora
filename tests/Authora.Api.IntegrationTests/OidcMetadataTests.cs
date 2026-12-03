@@ -50,7 +50,7 @@ public sealed class OidcMetadataTests(AuthoraApiFactory factory) : IClassFixture
         Assert.Equal(["RS256"], Strings(document, "id_token_signing_alg_values_supported"));
         Assert.Equal(["S256"], Strings(document, "code_challenge_methods_supported"));
         Assert.Equal(["public"], Strings(document, "subject_types_supported"));
-        Assert.Equal(["openid", "profile", "email"], Strings(document, "scopes_supported"));
+        Assert.Equal(["openid", "profile", "email", "groups"], Strings(document, "scopes_supported"));
 
         // request_uri_parameter_supported defaults to true, so it must be sent as false.
         Assert.False(document.GetProperty("request_uri_parameter_supported").GetBoolean());

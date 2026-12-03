@@ -36,7 +36,7 @@ Named resources narrow a token; they never widen it. Consent is still about Scop
 
 A Confidential Client can also act for itself, without any user, if an administrator allows it the Grant Type *Client Credentials*: a backend service then gets a token with the Scopes it is allowed, and its Grant has no User. Such tokens never carry a user's identity (no `openid`, no UserInfo) and never reach the admin API. See [Protect an API](../how-to/protect-an-api.md#call-the-api-from-a-backend-service).
 
-So for applications, Authora decides **who the user is** and **which Scopes the application holds**. What the user may do inside the application, e.g. which orders they may see, is the application's decision, based on the User Id.
+So for applications, Authora decides **who the user is** and **which Scopes the application holds**. What the user may do inside the application, e.g. which orders they may see, is the application's decision, based on the User Id, or on the API Roles and Groups Authora releases to it, see [API Roles and released Groups](#api-roles-and-released-groups-authorization-for-applications).
 
 ## Roles, Groups and Permissions: access to Authora
 
@@ -46,12 +46,25 @@ A *Role* bundles Permissions. A User gets Roles directly or as a member of a *Gr
 
 The System Role `admin` always holds every Permission and cannot be changed, deleted or given to a Group. Authora refuses to remove the last User who can sign in with it, so nobody can lock everyone out.
 
-**Roles, Groups and Permissions are never put into tokens and never passed to applications.** They only decide what a User may do through the admin API, which checks them on every request. This avoids two problems:
+**Authora's admin Roles and Permissions are never put into tokens and never passed to applications.** They only decide what a User may do through the admin API, which checks them on every request. Releasing them would put administrative rights in the same list as application rights, tell every application who the administrators are, and keep rights in tokens after they are removed.
 
-- tokens that keep rights the User has since lost, and
-- applications that mistake Authora's administrative Roles for their own authorization model.
+### API Roles and released Groups: authorization for applications
 
-If your application needs roles of its own, keep them in the application, keyed by the User Id. Releasing application roles through Authora is not supported today.
+Applications that want Authora to manage their own roles get two things that are separate from the admin model:
+
+- **API Roles.** An API (a Client with a Resource Identifier) defines its own Roles, e.g. `manager` and `viewer` for the Orders API, on its page in the admin interface or with `POST /api/clients/{id}/api-roles`. They are assigned to Users and Groups like admin Roles, and a User's effective API Roles are the direct ones plus those of their Groups. They are released as the claim `roles` **only in Access Tokens meant for that API**: the Orders API never learns which Billing API Roles a User has. API Roles hold no Permissions, so assigning one needs only `users.assign-roles` or `groups.assign-roles` (and, for a User, the usual rule below that the caller holds the User's Permissions).
+- **Released Groups.** A Group marked *Released to applications* has its Name in the claim `groups` for Clients granted the System Scope `groups`, which is allowed per Client and approved on the consent screen like `profile` or `email`. Groups that only organize administration stay internal, because releasing is off by default.
+
+When the claims are read matters:
+
+| Where | `roles` | `groups` |
+|---|---|---|
+| Introspection of an opaque Access Token | Live, for the calling API if it is in the audience | Live, if the Grant has `groups` |
+| JWT Access Token | When the token is issued | When the token is issued, if the Grant has `groups` |
+| ID Token | Never | When the token is issued, if `groups` was granted |
+| UserInfo | Never | Live, if the Access Token has `groups` |
+
+So a change to an assignment reaches APIs that introspect at once, and JWTs and ID Tokens when they are renewed. Tokens a Client obtains for itself (`client_credentials`) have no User and carry neither claim, and a deactivated or deleted User has none. The exact claims are in [OpenID Connect](../reference/openid-connect.md#groups) and [OAuth endpoints](../reference/oauth-endpoints.md#introspection).
 
 ### Nobody grants more than they hold
 

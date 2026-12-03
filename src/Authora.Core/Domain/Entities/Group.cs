@@ -37,6 +37,8 @@ public sealed class Group
 
     private readonly List<Role> _roles = [];
 
+    private readonly List<ApiRole> _apiRoles = [];
+
     /// <summary>
     ///     Used by EF Core to materialize a Group from the database.
     /// </summary>
@@ -69,6 +71,18 @@ public sealed class Group
     ///     Roles every member of the Group has.
     /// </summary>
     public IReadOnlyCollection<Role> Roles => _roles;
+
+    /// <summary>
+    ///     API Roles every member of the Group has, released in tokens for their API.
+    /// </summary>
+    public IReadOnlyCollection<ApiRole> ApiRoles => _apiRoles;
+
+    /// <summary>
+    ///     Whether the Group is released to applications: its Name appears in the <c>groups</c> claim of its members
+    ///     for Clients granted the Scope <c>groups</c>. <see langword="false"/> by default, so a Group that only
+    ///     organizes administration stays internal. Set via <see cref="SetReleased(bool)"/>.
+    /// </summary>
+    public bool IsReleased { get; private set; }
 
     /// <summary>
     ///     Point in time (UTC) when the Group was created.
@@ -200,5 +214,40 @@ public sealed class Group
     public void RemoveRole(Guid roleId)
     {
         _roles.RemoveAll(x => x.Id == roleId);
+    }
+
+    /// <summary>
+    ///     Sets whether the Group is released to applications in the <c>groups</c> claim.
+    /// </summary>
+    /// <param name="isReleased">True to release the Group.</param>
+    public void SetReleased(bool isReleased)
+    {
+        IsReleased = isReleased;
+    }
+
+    /// <summary>
+    ///     Assigns an API Role to the Group, so every member has it. Does nothing if it is already assigned.
+    /// </summary>
+    /// <remarks>
+    ///     <see cref="ApiRoles"/> must be loaded, otherwise the duplicate check cannot work.
+    /// </remarks>
+    /// <param name="apiRole">The API Role to assign.</param>
+    public void AssignApiRole(ApiRole apiRole)
+    {
+        ArgumentNullException.ThrowIfNull(apiRole);
+
+        if (!_apiRoles.Any(x => x.Id == apiRole.Id))
+        {
+            _apiRoles.Add(apiRole);
+        }
+    }
+
+    /// <summary>
+    ///     Removes an API Role from the Group. Does nothing if it is not assigned.
+    /// </summary>
+    /// <param name="apiRoleId">The Id of the API Role to remove.</param>
+    public void RemoveApiRole(Guid apiRoleId)
+    {
+        _apiRoles.RemoveAll(x => x.Id == apiRoleId);
     }
 }

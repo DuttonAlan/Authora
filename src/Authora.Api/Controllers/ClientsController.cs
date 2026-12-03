@@ -5,6 +5,11 @@
 using System.ComponentModel.DataAnnotations;
 
 using Authora.Api.Authorization;
+using Authora.Core.Application.ApiRoles;
+using Authora.Core.Application.ApiRoles.Create;
+using Authora.Core.Application.ApiRoles.Delete;
+using Authora.Core.Application.ApiRoles.GetAll;
+using Authora.Core.Application.ApiRoles.Update;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Clients;
 using Authora.Core.Application.Clients.AddRedirectUri;
@@ -40,12 +45,15 @@ namespace Authora.Api.Controllers;
 /// <param name="addPostLogoutRedirectUriService">The Service to register a Post-logout Redirect URI.</param>
 /// <param name="addRedirectUriService">The Service to register a Redirect URI.</param>
 /// <param name="allowScopeService">The Service to allow a Scope.</param>
+/// <param name="createApiRoleService">The Service to create an API Role of the API.</param>
 /// <param name="createClientSecretService">The Service to create a Secret.</param>
+/// <param name="deleteApiRoleService">The Service to delete an API Role of the API.</param>
 /// <param name="deleteClientService">The Service to delete the Client.</param>
 /// <param name="disableClientService">The Service to disable the Client.</param>
 /// <param name="disallowScopeService">The Service to disallow a Scope.</param>
 /// <param name="enableClientService">The Service to enable the Client.</param>
 /// <param name="getAllClientsService">The Service to get all Clients.</param>
+/// <param name="getApiRolesService">The Service to get the API Roles of the API.</param>
 /// <param name="getClientService">The Service to get the Client.</param>
 /// <param name="registerClientService">The Service to register the Client.</param>
 /// <param name="removePostLogoutRedirectUriService">The Service to remove a Post-logout Redirect URI.</param>
@@ -56,6 +64,7 @@ namespace Authora.Api.Controllers;
 /// <param name="setMfaRequiredService">The Service to require multi-factor authentication for the Client or no longer require it.</param>
 /// <param name="setPkceOptionalService">The Service to make PKCE optional for the Client or require it again.</param>
 /// <param name="stopServingScopeService">The Service to stop serving a Scope.</param>
+/// <param name="updateApiRoleService">The Service to update an API Role of the API.</param>
 /// <param name="updateClientService">The Service to update the Client.</param>
 [ApiController]
 [Authorize(AuthorizationPolicies.AdminApi)]
@@ -65,12 +74,15 @@ public sealed class ClientsController(
     AddPostLogoutRedirectUriService addPostLogoutRedirectUriService,
     AddRedirectUriService addRedirectUriService,
     AllowScopeService allowScopeService,
+    CreateApiRoleService createApiRoleService,
     CreateClientSecretService createClientSecretService,
+    DeleteApiRoleService deleteApiRoleService,
     DeleteClientService deleteClientService,
     DisableClientService disableClientService,
     DisallowScopeService disallowScopeService,
     EnableClientService enableClientService,
     GetAllClientsService getAllClientsService,
+    GetApiRolesService getApiRolesService,
     GetClientService getClientService,
     RegisterClientService registerClientService,
     RemovePostLogoutRedirectUriService removePostLogoutRedirectUriService,
@@ -81,6 +93,7 @@ public sealed class ClientsController(
     SetMfaRequiredService setMfaRequiredService,
     SetPkceOptionalService setPkceOptionalService,
     StopServingScopeService stopServingScopeService,
+    UpdateApiRoleService updateApiRoleService,
     UpdateClientService updateClientService) : ControllerBase
 {
     /// <summary>
@@ -698,6 +711,130 @@ public sealed class ClientsController(
         CancellationToken cancellationToken)
     {
         await stopServingScopeService.ExecuteAsync(id, scopeId, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Gets the API Roles of the Client, ordered by their Name.
+    /// </summary>
+    /// <remarks>
+    ///     API Roles are the Roles an API defines for its own authorization. They are released as <c>roles</c> only in
+    ///     Access Tokens meant for this API, never Authora's admin Roles or Permissions.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-5c963f66afa6">Id of the Client.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>200 OK with the API Roles of the Client.</returns>
+    /// <response code="200">Responds with the API Roles of the Client, or an empty list if it has none.</response>
+    /// <response code="404">Responds with problem details if no Client with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpGet("{id:guid}/api-roles")]
+    [ProducesResponseType<IReadOnlyList<ApiRoleResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Clients.Read)]
+    public async Task<IActionResult> GetApiRoles(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var apiRoles = await getApiRolesService.ExecuteAsync(id, cancellationToken);
+
+        return Ok(apiRoles);
+    }
+
+    /// <summary>
+    ///     Creates an API Role of the Client, which must be an API (have a Resource Identifier).
+    /// </summary>
+    /// <remarks>
+    ///     The Name is released in the <c>roles</c> claim and cannot be changed later. Leading and trailing whitespace
+    ///     is trimmed from the Display Name and the Description. Assign the API Role to Users and Groups with
+    ///     <c>PUT /api/users/{id}/api-roles/{apiRoleId}</c> and <c>PUT /api/groups/{id}/api-roles/{apiRoleId}</c>.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-5c963f66afa6">Id of the Client.</param>
+    /// <param name="request">The request to create the API Role.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>201 Created with the API Role.</returns>
+    /// <response code="201">Responds with the created API Role.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
+    /// <response code="404">Responds with problem details if no Client with the given Id exists.</response>
+    /// <response code="409">Responds with problem details if the Client has no Resource Identifier, or the Name is already used by another API Role of the Client.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpPost("{id:guid}/api-roles")]
+    [Consumes("application/json")]
+    [ProducesResponseType<ApiRoleResponse>(StatusCodes.Status201Created, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Clients.Update)]
+    public async Task<IActionResult> CreateApiRole(
+        Guid id,
+        CreateApiRoleRequest request,
+        CancellationToken cancellationToken)
+    {
+        var apiRole = await createApiRoleService.ExecuteAsync(id, request, cancellationToken);
+
+        return CreatedAtAction(nameof(GetApiRoles), new { id }, apiRole);
+    }
+
+    /// <summary>
+    ///     Updates an API Role of the Client.
+    /// </summary>
+    /// <remarks>
+    ///     This is a partial update: only fields that are set in the request are changed. An empty Description
+    ///     removes it. The Name cannot be changed, because the API checks it.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-5c963f66afa6">Id of the Client.</param>
+    /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
+    /// <param name="request">The request to update the API Role.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the API Role is updated.</returns>
+    /// <response code="204">Responds with no content once the API Role was updated.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
+    /// <response code="404">Responds with problem details if the Client has no API Role with the given Id.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpPut("{id:guid}/api-roles/{apiRoleId:guid}")]
+    [Consumes("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Clients.Update)]
+    public async Task<IActionResult> UpdateApiRole(
+        Guid id,
+        Guid apiRoleId,
+        UpdateApiRoleRequest request,
+        CancellationToken cancellationToken)
+    {
+        await updateApiRoleService.ExecuteAsync(id, apiRoleId, request, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Deletes an API Role of the Client.
+    /// </summary>
+    /// <remarks>
+    ///     Its assignments to Users and Groups are deleted with it. Opaque Access Tokens lose it at their next
+    ///     introspection; JWT Access Tokens keep it until they expire.
+    ///     This operation is idempotent: deleting an API Role that does not exist also succeeds.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-5c963f66afa6">Id of the Client.</param>
+    /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content.</returns>
+    /// <response code="204">Responds with no content once the API Role was deleted, or if the Client has no API Role with the given Id.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpDelete("{id:guid}/api-roles/{apiRoleId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Clients.Update)]
+    public async Task<IActionResult> DeleteApiRole(
+        Guid id,
+        Guid apiRoleId,
+        CancellationToken cancellationToken)
+    {
+        await deleteApiRoleService.ExecuteAsync(id, apiRoleId, cancellationToken);
 
         return NoContent();
     }

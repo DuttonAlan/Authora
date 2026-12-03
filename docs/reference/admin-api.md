@@ -35,6 +35,9 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 | `GET /api/users/{id}/roles` | `users.read` | Directly assigned Roles and Roles from Groups. |
 | `PUT /api/users/{id}/roles/{roleId}` | `users.assign-roles` | Assign a Role. |
 | `DELETE /api/users/{id}/roles/{roleId}` | `users.assign-roles` | Remove a Role. |
+| `GET /api/users/{id}/api-roles` | `users.read` | [API Roles](#api-roles) assigned directly and through Groups, with their API (`clientId`, `clientName`), `isDirect` and `groups`. |
+| `PUT /api/users/{id}/api-roles/{apiRoleId}` | `users.assign-roles` | Assign an API Role. |
+| `DELETE /api/users/{id}/api-roles/{apiRoleId}` | `users.assign-roles` | Remove a directly assigned API Role; one from a Group stays. |
 | `GET /api/users/{id}/permissions` | `users.read` | Effective Permissions and their source. |
 | `GET /api/users/{id}/groups` | `users.read` | Groups the User is a member of. |
 | `GET /api/users/{id}/consents` | `users.read` | Consents: the third-party Clients the User approved, with `clientId`, `clientName`, the approved `scopes` (`id`, `name`, `displayName`), `createdAt` and `modifiedAt` (Scopes last added). |
@@ -52,12 +55,14 @@ Every endpoint above that ends Sessions revokes them explicitly, with the Grants
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/groups` | `groups.read` | List. |
-| `GET /api/groups/{id}` | `groups.read` | Details. |
+| `GET /api/groups/{id}` | `groups.read` | Details, with Roles, `isReleased` and API Roles (`apiRoles`). |
 | `POST /api/groups` | `groups.create` | Create, with `name` (`a-z`, `0-9`, `.`, `_`, `-`), `displayName`, `description`. |
-| `PUT /api/groups/{id}` | `groups.update` | Change. |
+| `PUT /api/groups/{id}` | `groups.update` | Change `name`, `displayName`, `description` or `isReleased` (release the Group's Name in the [`groups` claim](openid-connect.md#groups)). |
 | `DELETE /api/groups/{id}` | `groups.delete` | Delete. |
 | `PUT /api/groups/{id}/roles/{roleId}` | `groups.assign-roles` | Assign a Role (not `admin`). |
 | `DELETE /api/groups/{id}/roles/{roleId}` | `groups.assign-roles` | Remove a Role. |
+| `PUT /api/groups/{id}/api-roles/{apiRoleId}` | `groups.assign-roles` | Assign an [API Role](#api-roles) to every member. |
+| `DELETE /api/groups/{id}/api-roles/{apiRoleId}` | `groups.assign-roles` | Remove an API Role. |
 | `GET /api/groups/{id}/members` | `groups.read` | Members. |
 | `PUT /api/groups/{id}/members/{userId}` | `groups.manage-members` | Add a member. |
 | `DELETE /api/groups/{id}/members/{userId}` | `groups.manage-members` | Remove a member. |
@@ -89,11 +94,11 @@ Every endpoint above that ends Sessions revokes them explicitly, with the Grants
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/clients` | `clients.read` | List. |
+| `GET /api/clients` | `clients.read` | List, with `resourceIdentifier` for APIs. |
 | `GET /api/clients/{id}` | `clients.read` | Details, including Redirect URIs, Post-logout Redirect URIs, Scopes, Secrets (without values), `isFirstParty`, `isPkceOptional`, `requiresMfa`, `backchannelLogoutUri`, `backchannelLogoutSessionRequired`, `resourceIdentifier`, `requiresResourceIndicator`, `accessTokenFormat` and `maxAccessTokenLifetime`. |
 | `POST /api/clients` | `clients.create` | Register, with `name`, `type` (`Public` or `Confidential`), and optionally `grantTypes` (`authorization_code`, `refresh_token`, `client_credentials`; default the first two, see below), `accessTokenTTL`, `refreshTokenTTL` (seconds), `redirectUris`, `postLogoutRedirectUris`, `scopeIds`. For a Confidential Client, the response contains its first Secret, once. |
 | `PUT /api/clients/{id}` | `clients.update` | Change name, Grant Types, token lifetimes, the back-channel logout or the API settings; omitted or `null` members stay unchanged. `client_credentials` cannot be newly allowed while first-party (`409`); keeping or removing it can. `backchannelLogoutUri`: absolute, without fragment or user information, HTTPS (`400` otherwise), or `""` to remove it; see [Back-channel logout](openid-connect.md#back-channel-logout). `backchannelLogoutSessionRequired` only records whether the Client needs `sid`, which Authora always sends. `resourceIdentifier` makes a Confidential Client an API ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)), named by other Clients with `resource`: absolute, HTTPS (HTTP only with `Authora:OAuth:AllowHttpResourceIdentifiers`), without query, fragment or user information, not `{Issuer}/api` (`400` otherwise, also for a Public Client), unique (`409`), or `""` to remove it, which also resets `requiresResourceIndicator`, `accessTokenFormat` and `maxAccessTokenLifetime`. Like serving a Scope, it decides which tokens the Client sees at introspection. `requiresResourceIndicator`: tokens are meant for the API only if `resource` named it; needs a Resource Identifier (`400`). See [Resources](oauth-endpoints.md#resources). `accessTokenFormat`: `Opaque` (default) or `Jwt` ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)) for tokens meant for exactly this API; `Jwt` needs a Resource Identifier (`400`). `maxAccessTokenLifetime`: seconds, 1 to 86400, default 900; caps the lifetime of JWT Access Tokens for the API; needs a Resource Identifier (`400`). See [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens). |
-| `DELETE /api/clients/{id}` | `clients.delete` | Delete, with all its codes and Grants. |
+| `DELETE /api/clients/{id}` | `clients.delete` | Delete, with all its codes, Grants and API Roles. |
 | `POST /api/clients/{id}/enable` | `clients.update` | Enable. |
 | `POST /api/clients/{id}/disable` | `clients.update` | Disable; revokes all its Grants. |
 | `PUT /api/clients/{id}/first-party` | `clients.manage-first-party` | Mark as first-party: no consent screen. **Equivalent to administrator**, see [Permissions](#permissions). |
@@ -110,10 +115,18 @@ Every endpoint above that ends Sessions revokes them explicitly, with the Grants
 | `DELETE /api/clients/{id}/scopes/{scopeId}` | `clients.update` | Disallow a Scope. |
 | `PUT /api/clients/{id}/served-scopes/{scopeId}` | `clients.update` | Let this Confidential Client introspect tokens with the Scope that are meant for it. Only tokens issued afterwards are meant for it. |
 | `DELETE /api/clients/{id}/served-scopes/{scopeId}` | `clients.update` | Stop serving the Scope. |
+| `GET /api/clients/{id}/api-roles` | `clients.read` | The [API Roles](#api-roles) of the Client, ordered by Name. |
+| `POST /api/clients/{id}/api-roles` | `clients.update` | Create an API Role, with `name` (unique per API, printable ASCII without spaces, `"` and `\`, like a Scope Name; cannot be changed), `displayName`, `description`. `409` if the Client has no Resource Identifier or the Name is taken. Returns `201` with the API Role. |
+| `PUT /api/clients/{id}/api-roles/{apiRoleId}` | `clients.update` | Change `displayName` or `description`. |
+| `DELETE /api/clients/{id}/api-roles/{apiRoleId}` | `clients.update` | Delete an API Role and its assignments. |
 | `POST /api/clients/{id}/secrets` | `clients.manage-secrets` | Create a Secret, optionally with `expiresAt` (default 1 year, at most 2 years). The value is returned once. |
 | `POST /api/clients/{id}/secrets/{secretId}/revoke` | `clients.manage-secrets` | Revoke a Secret. |
 
 Grant Types: `refresh_token` requires `authorization_code`. `client_credentials` lets the Client obtain Access Tokens for itself, without a User (see [`grant_type=client_credentials`](oauth-endpoints.md#grant-type-client-credentials)); it is never allowed by default, and only for Confidential Clients (`400` otherwise).
+
+### API Roles
+
+An API (a Client with a Resource Identifier) defines its own Roles for its authorization, e.g. `manager` and `viewer`. They are assigned to Users and Groups, and a User's effective API Roles are the direct ones plus those of their Groups. They are released as `roles` only in Access Tokens whose audience is that API: live at [introspection](oauth-endpoints.md#introspection), when issued in [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens). They are never in ID Tokens or UserInfo, never in tokens without a User, and a deactivated or deleted User has none. API Roles are unrelated to Authora's own Roles and hold no Permissions. Deleting the API deletes its API Roles.
 
 ## Identity providers
 
@@ -169,6 +182,7 @@ A caller who is not an administrator (has no `admin` Role) can never give out mo
 | `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. |
+| `PUT /api/users/{id}/api-roles/{apiRoleId}`, `DELETE /api/users/{id}/api-roles/{apiRoleId}` | the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare; the same goes for assigning them to Groups. |
 | `PUT /api/users/{id}`, `DELETE /api/users/{id}`, `POST /api/users/{id}/deactivate`, `/activate`, `/unlock`, `/revoke-sessions`, `/password-reset`, `PUT /api/users/{id}/password`, `DELETE /api/users/{id}/mfa`, `DELETE /api/users/{id}/passkeys/{passkeyId}`, `DELETE /api/users/{id}/consents/{clientId}`, `DELETE /api/users/{id}/roles/{roleId}` | the User has no `admin` Role and every effective Permission of the User is also held by the caller. |
 
 A caller may act on themselves and on Users with the same rights. An administrator is never restricted by this rule.

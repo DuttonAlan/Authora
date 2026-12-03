@@ -27,7 +27,8 @@ public sealed class GetAllGroupsService(IGroupRepository groupRepository)
                 group.Id,
                 group.Name,
                 group.DisplayName,
-                group.Description))
+                group.Description,
+                group.IsReleased))
             .ToList();
     }
 }

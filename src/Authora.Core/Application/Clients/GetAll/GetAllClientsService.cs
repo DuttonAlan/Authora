@@ -23,7 +23,7 @@ public sealed class GetAllClientsService(IClientRepository clientRepository)
         var clients = await clientRepository.GetClients(cancellationToken);
 
         return clients
-            .Select(client => new GetAllClientsResponse(client.Id, client.Name, client.Type, client.Status))
+            .Select(client => new GetAllClientsResponse(client.Id, client.Name, client.Type, client.Status, client.ResourceIdentifier))
             .ToList();
     }
 }

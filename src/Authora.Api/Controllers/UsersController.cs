@@ -13,17 +13,20 @@ using Authora.Core.Application.Mfa.GetStatus;
 using Authora.Core.Application.Paging;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.Activate;
+using Authora.Core.Application.Users.AssignApiRole;
 using Authora.Core.Application.Users.AssignRole;
 using Authora.Core.Application.Users.Create;
 using Authora.Core.Application.Users.Deactivate;
 using Authora.Core.Application.Users.Delete;
 using Authora.Core.Application.Users.Get;
 using Authora.Core.Application.Users.GetAll;
+using Authora.Core.Application.Users.GetApiRoles;
 using Authora.Core.Application.Users.GetExternalIdentities;
 using Authora.Core.Application.Users.GetGroups;
 using Authora.Core.Application.Users.GetPermissions;
 using Authora.Core.Application.Users.GetRoles;
 using Authora.Core.Application.Users.MarkEmailVerified;
+using Authora.Core.Application.Users.RemoveApiRole;
 using Authora.Core.Application.Users.RemoveExternalIdentity;
 using Authora.Core.Application.Users.RemovePasskey;
 using Authora.Core.Application.Users.RemoveRole;
@@ -46,6 +49,7 @@ namespace Authora.Api.Controllers;
 /// </summary>
 /// <param name="activateUserService">The Service to activate the User.</param>
 /// <param name="assignRoleService">The Service to assign a Role to the User.</param>
+/// <param name="assignUserApiRoleService">The Service to assign an API Role to the User.</param>
 /// <param name="createUserService">The Service to create the User.</param>
 /// <param name="deactivateUserService">The Service to deactivate the User.</param>
 /// <param name="deleteUserService">The Service to delete the User.</param>
@@ -55,10 +59,12 @@ namespace Authora.Api.Controllers;
 /// <param name="getMfaStatusService">The Service to get the multi-factor authentication of the User.</param>
 /// <param name="getUserConsentsService">The Service to get the Consents of the User.</param>
 /// <param name="getUserGroupsService">The Service to get the Groups of the User.</param>
+/// <param name="getUserApiRolesService">The Service to get the API Roles of the User.</param>
 /// <param name="getUserRolesService">The Service to get the Roles of the User.</param>
 /// <param name="getUserService">The Service to get the User.</param>
 /// <param name="markEmailVerifiedService">The Service to mark the Email of the User as verified.</param>
 /// <param name="removeRoleService">The Service to remove a Role from the User.</param>
+/// <param name="removeUserApiRoleService">The Service to remove an API Role from the User.</param>
 /// <param name="removeUserExternalIdentityService">The Service to remove a linked account of the User.</param>
 /// <param name="removeUserPasskeyService">The Service to remove a passkey of the User.</param>
 /// <param name="revokeConsentService">The Service to revoke a Consent of the User.</param>
@@ -76,6 +82,7 @@ namespace Authora.Api.Controllers;
 public sealed class UsersController(
     ActivateUserService activateUserService,
     AssignRoleService assignRoleService,
+    AssignUserApiRoleService assignUserApiRoleService,
     CreateUserService createUserService,
     DeactivateUserService deactivateUserService,
     DeleteUserService deleteUserService,
@@ -85,10 +92,12 @@ public sealed class UsersController(
     GetMfaStatusService getMfaStatusService,
     GetUserConsentsService getUserConsentsService,
     GetUserGroupsService getUserGroupsService,
+    GetUserApiRolesService getUserApiRolesService,
     GetUserRolesService getUserRolesService,
     GetUserService getUserService,
     MarkEmailVerifiedService markEmailVerifiedService,
     RemoveRoleService removeRoleService,
+    RemoveUserApiRoleService removeUserApiRoleService,
     RemoveUserExternalIdentityService removeUserExternalIdentityService,
     RemoveUserPasskeyService removeUserPasskeyService,
     RevokeConsentService revokeConsentService,
@@ -619,6 +628,101 @@ public sealed class UsersController(
         CancellationToken cancellationToken)
     {
         await removeRoleService.ExecuteAsync(id, roleId, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Gets the effective API Roles of the User based on the given Id.
+    /// </summary>
+    /// <remarks>
+    ///     Returns the API Roles assigned to the User directly and those of the Groups of the User, with their API.
+    ///     For each, <c>isDirect</c> and <c>groups</c> tell where the User has it from. Access Tokens for an API carry
+    ///     that API's API Roles of the User as <c>roles</c>, as long as the User can sign in.
+    /// </remarks>
+    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>200 OK with the API Roles of the User.</returns>
+    /// <response code="200">Responds with the API Roles of the User ordered by their API and Name, or an empty list if the User has none.</response>
+    /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpGet("{id:guid}/api-roles")]
+    [ProducesResponseType<IReadOnlyList<EffectiveApiRoleResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Users.Read)]
+    public async Task<IActionResult> GetApiRoles(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var apiRoles = await getUserApiRolesService.ExecuteAsync(id, cancellationToken);
+
+        return Ok(apiRoles);
+    }
+
+    /// <summary>
+    ///     Assigns an API Role to the User.
+    /// </summary>
+    /// <remarks>
+    ///     API Roles hold no Permissions of Authora, so any caller with the Permission may assign them, as long as the
+    ///     caller holds all Permissions of the User. This operation is idempotent: assigning an API Role that is
+    ///     already assigned also succeeds.
+    /// </remarks>
+    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the API Role is assigned.</returns>
+    /// <response code="204">Responds with no content once the API Role was assigned.</response>
+    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <response code="404">Responds with problem details if no User or no API Role with the given Id exists.</response>
+    /// <response code="409">Responds with problem details if the User is deleted.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpPut("{id:guid}/api-roles/{apiRoleId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Users.AssignRoles)]
+    public async Task<IActionResult> AssignApiRole(
+        Guid id,
+        Guid apiRoleId,
+        CancellationToken cancellationToken)
+    {
+        await assignUserApiRoleService.ExecuteAsync(id, apiRoleId, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Removes an API Role assigned directly to the User.
+    /// </summary>
+    /// <remarks>
+    ///     An API Role the User has through a Group stays. This operation is idempotent: removing an API Role that is
+    ///     not assigned directly also succeeds.
+    /// </remarks>
+    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the API Role is removed.</returns>
+    /// <response code="204">Responds with no content once the API Role was removed, or if it was not assigned directly.</response>
+    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
+    /// <response code="409">Responds with problem details if the User is deleted.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpDelete("{id:guid}/api-roles/{apiRoleId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Users.AssignRoles)]
+    public async Task<IActionResult> RemoveApiRole(
+        Guid id,
+        Guid apiRoleId,
+        CancellationToken cancellationToken)
+    {
+        await removeUserApiRoleService.ExecuteAsync(id, apiRoleId, cancellationToken);
 
         return NoContent();
     }

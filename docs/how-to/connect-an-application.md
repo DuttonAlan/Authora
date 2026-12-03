@@ -38,7 +38,7 @@ Things libraries sometimes assume that Authora does not do:
 - **No `offline_access` Scope.** A Client gets a Refresh Token whenever its Grant Types include `Refresh Token`.
 - **Refresh does not return a new ID Token.** Keep the claims from sign-in, or call UserInfo.
 - **`email_verified` can be `false`.** It is `true` only once the User confirmed the address with a link or an administrator marked it as verified, and becomes `false` again when the Email changes. Identify Users by `sub`, which never changes; if you link accounts by Email, only do so while `email_verified` is `true`.
-- **No Roles or Permissions in tokens.** Authora's Roles and Permissions only control access to Authora's own admin API; see [the access model](../explanation/access-model.md).
+- **No admin Roles or Permissions in tokens.** Authora's own Roles and Permissions only control access to Authora's admin API. For your application, request the Scope `groups` to get the User's released Groups, and let your API define [API Roles](manage-users-and-access.md#give-users-roles-in-an-api), which it receives as `roles`; see [the access model](../explanation/access-model.md#api-roles-and-released-groups-authorization-for-applications).
 
 ## Example: ASP.NET Core
 

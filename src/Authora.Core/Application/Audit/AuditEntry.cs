@@ -88,6 +88,16 @@ public sealed record AuditEntry(
         => new(type, AuditTargetTypes.Client, clientId.ToString(), details);
 
     /// <summary>
+    ///     Creates an entry about an API Role.
+    /// </summary>
+    /// <param name="type">What happened.</param>
+    /// <param name="apiRoleId">The Id of the API Role.</param>
+    /// <param name="details">A short description, or null.</param>
+    /// <returns>The entry.</returns>
+    public static AuditEntry ForApiRole(string type, Guid apiRoleId, string? details = null)
+        => new(type, AuditTargetTypes.ApiRole, apiRoleId.ToString(), details);
+
+    /// <summary>
     ///     Creates an entry about an external identity provider.
     /// </summary>
     /// <param name="type">What happened.</param>

@@ -13,4 +13,5 @@ namespace Authora.Core.Application.Clients.GetAll;
 /// <param name="Name" example="Shop Web App">Display Name of the Client.</param>
 /// <param name="Type" example="Confidential">Type of the Client.</param>
 /// <param name="Status" example="Enabled">Status of the Client. Disabled Clients cannot obtain new tokens.</param>
-public sealed record GetAllClientsResponse(Guid Id, string Name, ClientType Type, ClientStatus Status);
+/// <param name="ResourceIdentifier" example="https://api.example.com">Resource Identifier of the Client if it is an API, otherwise null.</param>
+public sealed record GetAllClientsResponse(Guid Id, string Name, ClientType Type, ClientStatus Status, string? ResourceIdentifier = null);

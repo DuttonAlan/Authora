@@ -295,6 +295,12 @@ public static class AuditEventTypes
 
         /// <summary>A Role was removed from a User.</summary>
         public const string RoleRemoved = "user.role-removed";
+
+        /// <summary>An API Role was assigned to a User. The Details name the API Role and its API.</summary>
+        public const string ApiRoleAssigned = "user.api-role-assigned";
+
+        /// <summary>An API Role was removed from a User. The Details name the API Role and its API.</summary>
+        public const string ApiRoleRemoved = "user.api-role-removed";
     }
 
     /// <summary>
@@ -326,7 +332,7 @@ public static class AuditEventTypes
         /// <summary>A Group was created.</summary>
         public const string Created = "group.created";
 
-        /// <summary>A Group was changed.</summary>
+        /// <summary>A Group was changed. The Details include whether it is released to applications.</summary>
         public const string Updated = "group.updated";
 
         /// <summary>A Group was deleted.</summary>
@@ -343,6 +349,28 @@ public static class AuditEventTypes
 
         /// <summary>A Role was removed from a Group.</summary>
         public const string RoleRemoved = "group.role-removed";
+
+        /// <summary>An API Role was assigned to a Group. The Details name the API Role and its API.</summary>
+        public const string ApiRoleAssigned = "group.api-role-assigned";
+
+        /// <summary>An API Role was removed from a Group. The Details name the API Role and its API.</summary>
+        public const string ApiRoleRemoved = "group.api-role-removed";
+    }
+
+    /// <summary>
+    ///     Changes to API Roles, the Roles an API defines for its own authorization. The Target is the API Role; the
+    ///     Details name it and its API.
+    /// </summary>
+    public static class ApiRoles
+    {
+        /// <summary>An API Role was created.</summary>
+        public const string Created = "api-role.created";
+
+        /// <summary>The Display Name or Description of an API Role was changed.</summary>
+        public const string Updated = "api-role.updated";
+
+        /// <summary>An API Role was deleted, and with it its assignments to Users and Groups.</summary>
+        public const string Deleted = "api-role.deleted";
     }
 
     /// <summary>

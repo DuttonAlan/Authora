@@ -3,8 +3,9 @@
 // See the LICENSE file in the project root for license information.
 
 import { api, query } from '../api.js';
-import { button, details, entityHeader, form, formatDate, h, hint, initials, pageHeader, pager, panel, replace, table } from '../dom.js';
+import { badge, button, details, entityHeader, form, formatDate, h, hint, initials, pageHeader, pager, panel, replace, table } from '../dom.js';
 import { icon } from '../icons.js';
+import { apiColumn, apiRolePicker, loadApis } from './api-roles.js';
 import { auditLink, confirmed, emptyToNull, run } from './common.js';
 import { stateBadge, userCell } from './users.js';
 
@@ -25,7 +26,8 @@ export async function list(context) {
         h('section', { class: 'panel flush' }, table([
             { label: 'Group', render: group => h('span', { class: 'strong', text: group.displayName }) },
             { label: 'Name', render: group => h('code', { text: group.name }) },
-            { label: 'Description', class: 'secondary', render: group => group.description ?? '' }
+            { label: 'Description', class: 'secondary', render: group => group.description ?? '' },
+            { label: 'Released', render: group => group.isReleased ? badge('Released', 'ok') : '' }
         ], groups, { href: group => `#/groups/${group.id}`, empty: 'No Groups exist yet.' })));
 }
 
@@ -54,10 +56,11 @@ function createPanel(context) {
 export async function detail(context, id) {
     const page = Number(context.parameters.get('page') ?? '1');
 
-    const [group, members, allRoles] = await Promise.all([
+    const [group, members, allRoles, apis] = await Promise.all([
         api('GET', `/groups/${id}`),
         api('GET', `/groups/${id}/members${query({ page, pageSize })}`),
-        context.can('roles.read') && context.can('groups.assign-roles') ? api('GET', '/roles') : Promise.resolve([])
+        context.can('roles.read') && context.can('groups.assign-roles') ? api('GET', '/roles') : Promise.resolve([]),
+        loadApis(context, context.can('groups.assign-roles'))
     ]);
 
     return h('div', { class: 'stack' },
@@ -73,6 +76,7 @@ export async function detail(context, id) {
             panel('Group', details([
                 ['Name', h('code', { text: group.name })],
                 ['Members', members.total.toLocaleString()],
+                ['Released to applications', group.isReleased ? badge('Yes', 'ok') : 'No'],
                 ['Created', formatDate(group.createdAt)],
                 ['Modified', formatDate(group.modifiedAt)]
             ]),
@@ -87,12 +91,20 @@ export async function detail(context, id) {
             context.can('groups.update') ? panel('Edit', form([
                 { name: 'name', label: 'Name', required: true, value: group.name, maxLength: 100 },
                 { name: 'displayName', label: 'Display name', required: true, value: group.displayName, maxLength: 100 },
-                { name: 'description', label: 'Description', type: 'textarea', value: group.description ?? '', maxLength: 500 }
+                { name: 'description', label: 'Description', type: 'textarea', value: group.description ?? '', maxLength: 500 },
+                {
+                    name: 'isReleased',
+                    label: 'Release to applications',
+                    type: 'checkbox',
+                    value: group.isReleased,
+                    help: 'Clients granted the Scope groups receive the Name of this Group in the groups claim of its members.'
+                }
             ], 'Save', values => run(() => api('PUT', `/groups/${id}`, {
                 ...values,
                 description: values.description.trim()
             }), 'The Group was saved.', context))) : null),
         rolesPanel(context, group, allRoles),
+        apiRolesPanel(context, group, apis),
         membersPanel(context, group, members, page));
 }
 
@@ -120,6 +132,24 @@ function rolesPanel(context, group, allRoles) {
                 roleSelect,
                 button('Assign Role', () => run(() => api('PUT', `/groups/${group.id}/roles/${roleSelect.value}`), 'The Role was assigned.', context), 'primary'))
             : null);
+}
+
+function apiRolesPanel(context, group, apis) {
+    const canAssign = context.can('groups.assign-roles');
+
+    return panel('API Roles',
+        hint('Every member gets these Roles of APIs. Tokens meant for an API carry its Roles in the roles claim.'),
+        table([
+            { label: 'Role', render: apiRole => apiRole.displayName },
+            { label: 'Name', render: apiRole => h('code', { text: apiRole.name }) },
+            apiColumn(context),
+            {
+                label: '', class: 'actions-cell', render: apiRole => canAssign
+                    ? button('Remove', () => run(() => api('DELETE', `/groups/${group.id}/api-roles/${apiRole.id}`), 'The Role was removed.', context), 'small')
+                    : null
+            }
+        ], group.apiRoles, { empty: 'The Group has no Roles of APIs.' }),
+        canAssign ? apiRolePicker(context, apis, new Set(group.apiRoles.map(apiRole => apiRole.id)), `/groups/${group.id}/api-roles`) : null);
 }
 
 function membersPanel(context, group, members, page) {

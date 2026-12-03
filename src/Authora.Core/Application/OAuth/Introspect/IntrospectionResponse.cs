@@ -23,6 +23,14 @@ namespace Authora.Core.Application.OAuth.Introspect;
 ///     <c>{Issuer}/api</c> for Authora, or the Client Id of a Client without Resource Identifier. Always an array;
 ///     omitted for Refresh Tokens and when empty.
 /// </param>
+/// <param name="Roles">
+///     The User's API Roles for the calling API (<c>roles</c>), read when the token is introspected. Only for an
+///     Access Token of a User whose audience contains the caller, an API; omitted otherwise and when empty.
+/// </param>
+/// <param name="Groups">
+///     The User's released Groups (<c>groups</c>), read when the token is introspected. Only for an Access Token of a
+///     Grant with the Scope <c>groups</c>; omitted otherwise and when empty.
+/// </param>
 public sealed record IntrospectionResponse(
     [property: JsonPropertyName("active")] bool Active,
     [property: JsonPropertyName("scope"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Scope = null,
@@ -32,7 +40,9 @@ public sealed record IntrospectionResponse(
     [property: JsonPropertyName("exp"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? ExpiresAt = null,
     [property: JsonPropertyName("iat"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? IssuedAt = null,
     [property: JsonPropertyName("iss"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Issuer = null,
-    [property: JsonPropertyName("aud"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Audience = null)
+    [property: JsonPropertyName("aud"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Audience = null,
+    [property: JsonPropertyName("roles"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Roles = null,
+    [property: JsonPropertyName("groups"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Groups = null)
 {
     /// <summary>
     ///     The response for a token that is unknown, expired, revoked or may not be introspected by the caller.

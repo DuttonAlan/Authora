@@ -7,6 +7,7 @@ using System.ComponentModel.DataAnnotations;
 using Authora.Api.Authorization;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Groups.AddMember;
+using Authora.Core.Application.Groups.AssignApiRole;
 using Authora.Core.Application.Groups.AssignRole;
 using Authora.Core.Application.Groups.Create;
 using Authora.Core.Application.Groups.Delete;
@@ -14,6 +15,7 @@ using Authora.Core.Application.Groups.Get;
 using Authora.Core.Application.Groups.GetAll;
 using Authora.Core.Application.Groups.GetMembers;
 using Authora.Core.Application.Groups.RemoveMember;
+using Authora.Core.Application.Groups.RemoveApiRole;
 using Authora.Core.Application.Groups.RemoveRole;
 using Authora.Core.Application.Groups.Update;
 using Authora.Core.Application.Paging;
@@ -27,6 +29,7 @@ namespace Authora.Api.Controllers;
 ///     Provides the Endpoints to do Group related operations.
 /// </summary>
 /// <param name="addGroupMemberService">The Service to add a User to the Group.</param>
+/// <param name="assignGroupApiRoleService">The Service to assign an API Role to the Group.</param>
 /// <param name="assignGroupRoleService">The Service to assign a Role to the Group.</param>
 /// <param name="createGroupService">The Service to create the Group.</param>
 /// <param name="deleteGroupService">The Service to delete the Group.</param>
@@ -34,6 +37,7 @@ namespace Authora.Api.Controllers;
 /// <param name="getGroupMembersService">The Service to get the members of the Group.</param>
 /// <param name="getGroupService">The Service to get the Group.</param>
 /// <param name="removeGroupMemberService">The Service to remove a User from the Group.</param>
+/// <param name="removeGroupApiRoleService">The Service to remove an API Role from the Group.</param>
 /// <param name="removeGroupRoleService">The Service to remove a Role from the Group.</param>
 /// <param name="updateGroupService">The Service to update the Group.</param>
 [ApiController]
@@ -42,6 +46,7 @@ namespace Authora.Api.Controllers;
 [Tags("Groups")]
 public sealed class GroupsController(
     AddGroupMemberService addGroupMemberService,
+    AssignGroupApiRoleService assignGroupApiRoleService,
     AssignGroupRoleService assignGroupRoleService,
     CreateGroupService createGroupService,
     DeleteGroupService deleteGroupService,
@@ -49,6 +54,7 @@ public sealed class GroupsController(
     GetGroupMembersService getGroupMembersService,
     GetGroupService getGroupService,
     RemoveGroupMemberService removeGroupMemberService,
+    RemoveGroupApiRoleService removeGroupApiRoleService,
     RemoveGroupRoleService removeGroupRoleService,
     UpdateGroupService updateGroupService) : ControllerBase
 {
@@ -165,6 +171,8 @@ public sealed class GroupsController(
     /// <remarks>
     ///     This is a partial update: only fields that are set in the request are changed,
     ///     fields that are null or missing are left unchanged. An empty Description removes it.
+    ///     <c>isReleased</c> releases the Group's Name in the <c>groups</c> claim to Clients granted the Scope
+    ///     <c>groups</c>; ID Tokens and JWT Access Tokens show the change once they are renewed.
     ///     Leading and trailing whitespace is trimmed from the Display Name and the Description.
     ///     The Name must not contain whitespace.
     /// </remarks>
@@ -256,6 +264,64 @@ public sealed class GroupsController(
         CancellationToken cancellationToken)
     {
         await removeGroupRoleService.ExecuteAsync(id, roleId, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Assigns an API Role to the Group, so every member has it.
+    /// </summary>
+    /// <remarks>
+    ///     API Roles hold no Permissions of Authora, so any caller with the Permission may assign them.
+    ///     This operation is idempotent: assigning an API Role that is already assigned also succeeds.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4b1e2a7c9d01">Id of the Group.</param>
+    /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the API Role is assigned.</returns>
+    /// <response code="204">Responds with no content once the API Role was assigned.</response>
+    /// <response code="404">Responds with problem details if no Group or no API Role with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpPut("{id:guid}/api-roles/{apiRoleId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Groups.AssignRoles)]
+    public async Task<IActionResult> AssignApiRole(
+        Guid id,
+        Guid apiRoleId,
+        CancellationToken cancellationToken)
+    {
+        await assignGroupApiRoleService.ExecuteAsync(id, apiRoleId, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Removes an API Role from the Group.
+    /// </summary>
+    /// <remarks>
+    ///     The members lose it, unless they have it directly or through another Group.
+    ///     This operation is idempotent: removing an API Role that is not assigned also succeeds.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4b1e2a7c9d01">Id of the Group.</param>
+    /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the API Role is removed.</returns>
+    /// <response code="204">Responds with no content once the API Role was removed, or if it was not assigned.</response>
+    /// <response code="404">Responds with problem details if no Group with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpDelete("{id:guid}/api-roles/{apiRoleId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Groups.AssignRoles)]
+    public async Task<IActionResult> RemoveApiRole(
+        Guid id,
+        Guid apiRoleId,
+        CancellationToken cancellationToken)
+    {
+        await removeGroupApiRoleService.ExecuteAsync(id, apiRoleId, cancellationToken);
 
         return NoContent();
     }

@@ -17,8 +17,9 @@ namespace Authora.Core.Application.Oidc;
 ///         (e.g. <c>picture</c> or <c>birthdate</c>) are never returned, not even as <c>null</c>.
 ///     </para>
 ///     <para>
-///         Roles and Permissions are never released: they only control access to the admin API, which loads
-///         them on every request.
+///         Authora's admin Roles and Permissions are never released: they only control access to the admin API,
+///         which loads them on every request. Applications get released Groups instead (<see cref="Groups"/>), and
+///         APIs their own API Roles in Access Tokens, see <see cref="OAuth.Claims.ApplicationClaims"/>.
 ///     </para>
 /// </remarks>
 public static class IdentityClaims
@@ -56,16 +57,22 @@ public static class IdentityClaims
     public const string EmailVerified = "email_verified";
 
     /// <summary>
+    ///     The Names of the User's Groups that are released to applications (<see cref="Group.IsReleased"/>), as an
+    ///     array. Released with <see cref="OidcScopes.Groups"/>, and omitted when the User is in no such Group.
+    /// </summary>
+    public const string Groups = "groups";
+
+    /// <summary>
     ///     All identity claims Authora can release, for the discovery document.
     /// </summary>
-    public static readonly IReadOnlyList<string> All = [Subject, Name, GivenName, FamilyName, Email, EmailVerified];
+    public static readonly IReadOnlyList<string> All = [Subject, Name, GivenName, FamilyName, Email, EmailVerified, Groups];
 
     /// <summary>
     ///     Returns the claims of a User that the Scopes release. <see cref="Subject"/> is always included.
     /// </summary>
-    /// <param name="user">The User.</param>
+    /// <param name="user">The User, with its Groups loaded.</param>
     /// <param name="scopes">The Scope Names of the token.</param>
-    /// <returns>The claims by name, with string or boolean values.</returns>
+    /// <returns>The claims by name, with string, boolean or string array values.</returns>
     public static Dictionary<string, object> Get(User user, IReadOnlyCollection<string> scopes)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -89,6 +96,16 @@ public static class IdentityClaims
             claims[EmailVerified] = user.IsEmailVerified;
         }
 
+        if (scopes.Contains(OidcScopes.Groups))
+        {
+            var groups = GetReleasedGroupNames(user);
+
+            if (groups.Count > 0)
+            {
+                claims[Groups] = groups;
+            }
+        }
+
         return claims;
     }
 
@@ -99,4 +116,16 @@ public static class IdentityClaims
     /// <param name="userId">The Id of the User.</param>
     /// <returns>The <c>sub</c> value.</returns>
     public static string FormatSubject(Guid userId) => userId.ToString("D");
+
+    /// <summary>
+    ///     The Names of the released Groups of a User, ordered by Name. <see cref="User.Groups"/> must be loaded.
+    /// </summary>
+    private static List<string> GetReleasedGroupNames(User user)
+    {
+        return user.Groups
+            .Where(group => group.IsReleased)
+            .Select(group => group.Name)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
 }
