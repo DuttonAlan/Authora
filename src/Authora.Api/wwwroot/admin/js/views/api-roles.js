@@ -52,27 +52,62 @@ export function apiRolePicker(context, apis, assignedIds, path) {
         return null;
     }
 
+    // The API whose Roles the Role list shows, or null while they load or after loading failed. Assigning checks it,
+    // so a Role of a previously chosen API can never be assigned.
+    let loadedApiId = null;
+
     const roleSelect = h('select', { 'aria-label': 'Role of the API', disabled: true });
-    const assign = button('Assign Role', () => run(() => api('PUT', `${path}/${roleSelect.value}`), 'The Role was assigned.', context), 'primary');
+    const assign = button('Assign Role', () => {
+        if (loadedApiId === null || loadedApiId !== apiSelect.value || roleSelect.value === '') {
+            return undefined;
+        }
+
+        return run(() => api('PUT', `${path}/${roleSelect.value}`), 'The Role was assigned.', context);
+    }, 'primary');
     assign.disabled = true;
 
-    const apiSelect = h('select', {
-        'aria-label': 'API',
-        onChange: () => load().catch(error => toast(error.message, 'error'))
-    }, apis.map(client => h('option', { value: client.id }, client.name)));
+    const apiSelect = h('select', { 'aria-label': 'API', onChange: () => load() },
+        apis.map(client => h('option', { value: client.id }, client.name)));
 
     async function load() {
-        const apiRoles = (await api('GET', `/clients/${apiSelect.value}/api-roles`)).filter(apiRole => !assignedIds.has(apiRole.id));
+        const apiId = apiSelect.value;
 
-        replace(roleSelect, apiRoles.length > 0
-            ? apiRoles.map(apiRole => h('option', { value: apiRole.id }, `${apiRole.displayName} (${apiRole.name})`))
+        // Nothing of the previous API stays selectable while the Roles of this one load.
+        loadedApiId = null;
+        replace(roleSelect, h('option', { value: '' }, 'Loading…'));
+        roleSelect.disabled = true;
+        assign.disabled = true;
+
+        let apiRoles;
+
+        try {
+            apiRoles = await api('GET', `/clients/${apiId}/api-roles`);
+        } catch (error) {
+            if (apiSelect.value === apiId) {
+                replace(roleSelect, h('option', { value: '' }, 'Roles could not be loaded'));
+                toast(error.message, 'error');
+            }
+
+            return;
+        }
+
+        // A response for an API that is no longer chosen, e.g. one that finished after a later request.
+        if (apiSelect.value !== apiId) {
+            return;
+        }
+
+        const available = apiRoles.filter(apiRole => apiRole.clientId === apiId && !assignedIds.has(apiRole.id));
+
+        replace(roleSelect, available.length > 0
+            ? available.map(apiRole => h('option', { value: apiRole.id }, `${apiRole.displayName} (${apiRole.name})`))
             : h('option', { value: '' }, 'No Role left to assign'));
 
-        roleSelect.disabled = apiRoles.length === 0;
-        assign.disabled = apiRoles.length === 0;
+        loadedApiId = apiId;
+        roleSelect.disabled = available.length === 0;
+        assign.disabled = available.length === 0;
     }
 
-    load().catch(error => toast(error.message, 'error'));
+    load();
 
     return h('div', { class: 'inline add-row' }, apiSelect, roleSelect, assign);
 }
