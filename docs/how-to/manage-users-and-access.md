@@ -2,7 +2,7 @@
 
 This guide covers the everyday tasks in the admin interface: adding users, giving them administrative rights through Roles and Groups, and locking them out. Each task names the Permission it needs; the `admin` Role has all of them.
 
-> Roles, Groups and Permissions control what a User may do **in Authora's admin API and interface**. They are not passed on to your applications. See [the access model](../explanation/access-model.md).
+> Roles, Groups and Permissions control what a User may do **in Authora's admin API and interface**. Roles and Permissions are never passed on to your applications; for those, use [API Roles](#give-users-roles-in-an-api) and [released Groups](#release-groups-to-applications). See [the access model](../explanation/access-model.md).
 
 ## Add a User
 
@@ -64,6 +64,24 @@ A Group gives all its members the Roles assigned to the Group.
 A User's page shows their effective Permissions and where each one comes from: a direct Role or a Group.
 
 Changes take effect with the next request: the admin API loads the User's Permissions on every call and never caches them, so nobody has to sign in again.
+
+## Give users roles in an API
+
+An API (a Client with a Resource Identifier, see [Protect an API](protect-an-api.md#4-give-the-api-a-resource-identifier)) can define its own Roles, which Authora releases as the claim `roles` in Access Tokens meant for that API. They have nothing to do with Authora's admin Roles.
+
+1. Open the API's Client → **Roles** → **New Role** (`clients.update`), e.g. the Name `manager` (what the API sees, cannot be changed later) and the display name `Order manager`.
+2. Assign it on a User's page under **API Roles**: choose the API, then the Role (`users.assign-roles`). Or assign it to a Group on the Group's page, so every member has it (`groups.assign-roles`).
+
+The User's page lists all their API Roles and whether each is direct or from a Group. An API that introspects tokens sees a change at its next check; an API with JWT Access Tokens sees it in the User's next token, so at the latest after the JWT lifetime. Deleting a Role, or the API, removes all its assignments.
+
+## Release Groups to applications
+
+Applications can also learn which Groups a User is in, e.g. to show a team's dashboard. Only Groups you release are passed on:
+
+1. Open the Group → **Edit** → check **Release to applications** → **Save** (`groups.update`).
+2. Allow the System Scope `groups` for the application's Client (`clients.update`). The application requests it like `profile`, and the User approves it on the consent screen.
+
+The application then gets the claim `groups` with the Names of the User's released Groups in the ID Token and at UserInfo, and APIs get it at introspection and in JWT Access Tokens of such Grants. Groups that are not released never appear.
 
 ## Lock someone out
 

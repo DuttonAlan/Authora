@@ -160,7 +160,7 @@ public sealed class ClientRepository(AuthoraContext context) : IClientRepository
     /// <inheritdoc/>
     public async Task DeleteClient(Client client, CancellationToken cancellationToken = default)
     {
-        // Secrets, Redirect URIs and client_scopes are removed with the Client (cascade delete).
+        // Secrets, Redirect URIs, client_scopes and API Roles with their assignments are removed with the Client (cascade delete).
         context.Clients.Remove(client);
         await context.SaveChangesAsync(cancellationToken);
     }

@@ -91,5 +91,20 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Navigation(x => x.Groups)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(x => x.ApiRoles)
+            .WithMany()
+            .UsingEntity<Dictionary<string, object>>(
+                "UserApiRole",
+                right => right.HasOne<ApiRole>().WithMany().HasForeignKey("ApiRoleId").OnDelete(DeleteBehavior.Cascade),
+                left => left.HasOne<User>().WithMany().HasForeignKey("UserId").OnDelete(DeleteBehavior.Cascade),
+                join =>
+                {
+                    join.ToTable("user_api_roles", Schemas.Identity);
+                    join.HasKey("UserId", "ApiRoleId");
+                });
+
+        builder.Navigation(x => x.ApiRoles)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

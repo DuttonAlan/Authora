@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.ApiRoles;
 
 namespace Authora.Core.Application.Groups.Get;
 
@@ -34,6 +35,13 @@ public sealed class GetGroupService(IGroupRepository groupRepository)
             .Select(role => new GroupRoleResponse(role.Id, role.Name, role.DisplayName))
             .ToList();
 
+        var apiRoles = group.ApiRoles
+            .Select(AssignedApiRoleResponse.From)
+            .OrderBy(apiRole => apiRole.ClientName, StringComparer.Ordinal)
+            .ThenBy(apiRole => apiRole.ClientId)
+            .ThenBy(apiRole => apiRole.Name, StringComparer.Ordinal)
+            .ToList();
+
         return new GetGroupResponse(
             group.Id,
             group.Name,
@@ -41,6 +49,8 @@ public sealed class GetGroupService(IGroupRepository groupRepository)
             group.Description,
             group.CreatedAt,
             group.ModifiedAt,
-            roles);
+            roles,
+            group.IsReleased,
+            apiRoles);
     }
 }

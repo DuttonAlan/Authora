@@ -94,11 +94,12 @@ An active token:
   "exp": 1792417234,
   "iat": 1792413634,
   "iss": "https://auth.example.com",
-  "aud": ["https://orders.example.com"]
+  "aud": ["https://orders.example.com"],
+  "roles": ["manager"]
 }
 ```
 
-Anything else returns only `{"active": false}`, without a reason. `aud` lists the APIs the token is meant for (an API without Resource Identifier appears by its Client Id).
+Anything else returns only `{"active": false}`, without a reason. `aud` lists the APIs the token is meant for (an API without Resource Identifier appears by its Client Id). `roles` lists the User's [Roles of this API](#use-roles-of-the-api), and `groups` their released Groups if the application was granted the Scope `groups`; both are omitted when empty.
 
 Then, in the API:
 
@@ -107,6 +108,10 @@ Then, in the API:
 3. Use `sub` (the User Id) to decide what this user may see; `client_id` tells you which application calls. If `sub` equals `client_id`, no user is involved: a service called with a token it obtained for itself (see [Call the API from a backend service](#call-the-api-from-a-backend-service)). Do not treat such a token as any user's.
 
 `scope` only contains the Scopes your API serves, even if the token has more.
+
+### Use Roles of the API
+
+Instead of keeping its own role table, the API can let Authora manage its roles: on the API's Client page, open **Roles** → **New Role**, e.g. `manager` and `viewer`, and assign them to Users or Groups (see [Manage users and access](manage-users-and-access.md#give-users-roles-in-an-api)). Introspection then returns the User's Roles of **this** API as `roles`, read at each check, so a removed Role takes effect at once. Check it after the Scope, e.g. allow cancelling orders only with `manager`. Another API never sees these Roles, and Authora's own admin Roles never appear.
 
 Many frameworks have a ready-made OAuth 2.0 introspection handler; configure it with the introspection endpoint, the Client Id and the Secret.
 

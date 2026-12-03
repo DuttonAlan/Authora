@@ -60,7 +60,15 @@ public sealed class UpdateGroupService(
             group.SetDescription(request.Description);
         }
 
-        auditLog.Record(AuditEntry.ForGroup(AuditEventTypes.Groups.Updated, group.Id, $"Name '{group.Name}'"));
+        if (request.IsReleased is { } isReleased)
+        {
+            group.SetReleased(isReleased);
+        }
+
+        auditLog.Record(AuditEntry.ForGroup(
+            AuditEventTypes.Groups.Updated,
+            group.Id,
+            $"Name '{group.Name}', IsReleased {(group.IsReleased ? "true" : "false")}"));
 
         // Only changed values are written; ModifiedAt is set when saving.
         await groupRepository.SaveChangesAsync(cancellationToken);

@@ -34,6 +34,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<Group> Groups => Set<Group>();
 
     /// <summary>
+    ///     The API Roles Table.
+    /// </summary>
+    public DbSet<ApiRole> ApiRoles => Set<ApiRole>();
+
+    /// <summary>
     ///     The Permissions Table.
     /// </summary>
     public DbSet<Permission> Permissions => Set<Permission>();

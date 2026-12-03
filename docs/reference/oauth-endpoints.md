@@ -173,7 +173,7 @@ Error codes: `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized
 An API (`accessTokenFormat: Jwt` in the [admin API](admin-api.md#clients)) receives Access Tokens as JWTs ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)) when the token's audience is **exactly that API**, i.e. `resource` named only it, in the token request or, without one there, in the authorization request. Every other audience gets an opaque token: several resources, `{Issuer}/api` (so the admin API, UserInfo and the admin interface always get opaque tokens), and the audience of a token requested without `resource`, even if only one API serves its Scopes. A disabled API gets opaque tokens too, e.g. when a Grant that named it is refreshed, so disabling it ends access it would otherwise check offline. All grant types, including `refresh_token` (each refresh issues a new JWT) and `client_credentials`.
 
 - **Header:** `alg: RS256`, `typ: at+jwt`, and the `kid` of the current ID Token signing key, published in the [JWKS](openid-connect.md#signing-keys-and-jwks).
-- **Claims:** `iss` (the Issuer), `sub` (the User Id, or the Client Id for `client_credentials`), `aud` (the API's Resource Identifier, a string), `client_id`, `iat`, `exp`, `jti` (the Id of the stored token), `scope` (only the Scopes the API serves), and with a User `auth_time`, `acr` and `amr` of the sign-in the Grant was approved in (as in ID Tokens; `auth_time` is missing for Grants created before the migration `JwtAccessTokens`). No identity claims such as `email` or `name`.
+- **Claims:** `iss` (the Issuer), `sub` (the User Id, or the Client Id for `client_credentials`), `aud` (the API's Resource Identifier, a string), `client_id`, `iat`, `exp`, `jti` (the Id of the stored token), `scope` (only the Scopes the API serves), and with a User `auth_time`, `acr` and `amr` of the sign-in the Grant was approved in (as in ID Tokens; `auth_time` is missing for Grants created before the migration `JwtAccessTokens`). With a User also `roles` (the User's [API Roles](admin-api.md#api-roles) of this API) and, if the Grant has the Scope `groups`, `groups` (the User's released Groups), both arrays read when the token is issued and omitted when empty: a change reaches the API with the next token. No identity claims such as `email` or `name`, and never Authora's admin Roles or Permissions.
 - **Lifetime:** the shorter of the Client's `accessTokenTTL` and the API's `maxAccessTokenLifetime` (900 seconds by default), and never beyond the end of the Grant.
 - **Storage:** stored as a hash like opaque tokens, so [revocation](#revocation), Grant revocation and [introspection](#introspection) work the same. An API that checks the token offline sees a revocation only when the token expires.
 
@@ -197,6 +197,13 @@ See [Validate JWT Access Tokens](../how-to/validate-jwt-access-tokens.md) for th
 | Refresh Token | Only the Client it was issued to. |
 
 Active response members: `active`, `scope`, `client_id`, `sub` (the User Id, or the Client Id for a token the Client obtained for itself with `client_credentials`, then equal to `client_id`), `token_type`, `exp`, `iat`, `iss`, and for Access Tokens `aud`: always an array of the audience's Resource Identifiers (`{Issuer}/api` for Authora, the Client Id for a Client without Resource Identifier), omitted if empty. Every other case returns only `{"active": false}`.
+
+Active Access Tokens of a User can also carry two claims for the authorization of applications, read **when the token is introspected**, so a change to an assignment takes effect at the next call; both are arrays and omitted when empty:
+
+- `roles`: the User's [API Roles](admin-api.md#api-roles) of the calling Client, only if it is an API (has a Resource Identifier) in the token's audience. Another API in the audience never sees them, and Authora's admin Roles and Permissions are never included.
+- `groups`: the Names of the User's Groups that are released to applications, if the token's Grant has the Scope `groups` and the Client is still allowed it. A token meant only for an API does not list `groups` in its `scope`, because APIs never serve System Scopes, but carries the claim all the same.
+
+Tokens without a User (`client_credentials`) and Refresh Tokens carry neither.
 
 The audience is stored when the token is issued: an API that starts serving a Scope, or gets a Resource Identifier, does not see tokens issued before. The admin API and UserInfo accept only tokens with `{Issuer}/api` in their audience (`401 invalid_token` otherwise).
 

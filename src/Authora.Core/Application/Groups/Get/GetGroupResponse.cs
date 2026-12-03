@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Application.ApiRoles;
+
 namespace Authora.Core.Application.Groups.Get;
 
 /// <summary>
@@ -14,6 +16,8 @@ namespace Authora.Core.Application.Groups.Get;
 /// <param name="CreatedAt">Point in time (UTC) when the Group was created.</param>
 /// <param name="ModifiedAt">Point in time (UTC) when the Group was last modified, or null if it was never modified.</param>
 /// <param name="Roles">Roles every member of the Group has, ordered by their Name.</param>
+/// <param name="IsReleased">Whether the Group is released to applications in the groups claim.</param>
+/// <param name="ApiRoles">API Roles every member of the Group has, ordered by their API and Name.</param>
 public sealed record GetGroupResponse(
     Guid Id,
     string Name,
@@ -21,4 +25,6 @@ public sealed record GetGroupResponse(
     string? Description,
     DateTime CreatedAt,
     DateTime? ModifiedAt,
-    IReadOnlyList<GroupRoleResponse> Roles);
+    IReadOnlyList<GroupRoleResponse> Roles,
+    bool IsReleased,
+    IReadOnlyList<AssignedApiRoleResponse> ApiRoles);

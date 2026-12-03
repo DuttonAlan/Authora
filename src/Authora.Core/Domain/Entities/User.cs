@@ -40,6 +40,8 @@ public sealed class User
 
     private readonly List<Group> _groups = [];
 
+    private readonly List<ApiRole> _apiRoles = [];
+
     /// <summary>
     ///     Used by EF Core to materialize a User from the database.
     /// </summary>
@@ -145,6 +147,11 @@ public sealed class User
     ///     Groups the User is a member of. The User also has all Roles of these Groups.
     /// </summary>
     public IReadOnlyCollection<Group> Groups => _groups;
+
+    /// <summary>
+    ///     API Roles assigned directly to the User. The User also has the API Roles of their Groups.
+    /// </summary>
+    public IReadOnlyCollection<ApiRole> ApiRoles => _apiRoles;
 
     /// <summary>
     ///     Whether the User may sign in and use tokens: the User is <see cref="UserState.Active"/> or
@@ -340,6 +347,46 @@ public sealed class User
         return _roles
             .Concat(_groups.SelectMany(group => group.Roles))
             .DistinctBy(role => role.Id);
+    }
+
+    /// <summary>
+    ///     Assigns an API Role to the User. Does nothing if it is already assigned.
+    /// </summary>
+    /// <remarks>
+    ///     <see cref="ApiRoles"/> must be loaded, otherwise the duplicate check cannot work.
+    /// </remarks>
+    /// <param name="apiRole">The API Role to assign.</param>
+    public void AssignApiRole(ApiRole apiRole)
+    {
+        ArgumentNullException.ThrowIfNull(apiRole);
+
+        if (!_apiRoles.Any(x => x.Id == apiRole.Id))
+        {
+            _apiRoles.Add(apiRole);
+        }
+    }
+
+    /// <summary>
+    ///     Removes an API Role from the User. Does nothing if it is not assigned.
+    /// </summary>
+    /// <param name="apiRoleId">The Id of the API Role to remove.</param>
+    public void RemoveApiRole(Guid apiRoleId)
+    {
+        _apiRoles.RemoveAll(x => x.Id == apiRoleId);
+    }
+
+    /// <summary>
+    ///     Gets all API Roles of the User: the directly assigned ones and those of their Groups, each once.
+    /// </summary>
+    /// <remarks>
+    ///     <see cref="ApiRoles"/>, <see cref="Groups"/> and the API Roles of the Groups must be loaded.
+    /// </remarks>
+    /// <returns>The effective API Roles of the User.</returns>
+    public IEnumerable<ApiRole> GetEffectiveApiRoles()
+    {
+        return _apiRoles
+            .Concat(_groups.SelectMany(group => group.ApiRoles))
+            .DistinctBy(apiRole => apiRole.Id);
     }
 
     /// <summary>

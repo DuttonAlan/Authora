@@ -4,7 +4,7 @@
 
 import { api } from '../api.js';
 import { badge, button, copyable, details, entityHeader, form, formatDate, h, hint, initials, onceOnlyValue, pageHeader, panel, table } from '../dom.js';
-import { auditLink, confirmed, run } from './common.js';
+import { auditLink, confirmed, emptyToNull, run } from './common.js';
 
 const grantTypes = [
     { value: 'authorization_code', label: 'Authorization Code' },
@@ -132,10 +132,12 @@ function duration(seconds) {
  * @returns {Promise<HTMLElement>} The page.
  */
 export async function detail(context, id) {
-    const [client, scopes] = await Promise.all([
+    const [client, scopes, apiRoles] = await Promise.all([
         api('GET', `/clients/${id}`),
-        context.can('scopes.read') && context.can('clients.update') ? api('GET', '/scopes') : Promise.resolve(null)
+        context.can('scopes.read') && context.can('clients.update') ? api('GET', '/scopes') : Promise.resolve(null),
+        api('GET', `/clients/${id}/api-roles`)
     ]);
+
 
     const secret = issuedSecret?.clientId === id ? issuedSecret.secret : null;
     issuedSecret = null;
@@ -196,6 +198,7 @@ export async function detail(context, id) {
         postLogoutRedirectUrisPanel(context, client, canUpdate),
         scopesPanel(context, client, scopes, canUpdate),
         client.type === 'Confidential' ? apiPanel(context, client, canUpdate) : null,
+        client.resourceIdentifier || apiRoles.length > 0 ? apiRolesPanel(context, client, apiRoles, canUpdate) : null,
         client.type === 'Confidential' ? secretsPanel(context, client) : null);
 }
 
@@ -269,6 +272,39 @@ function apiPanel(context, client, canUpdate) {
                 maxAccessTokenLifetime: isApi ? values.maxAccessTokenLifetime : null
             }), 'The API settings were saved.', context);
         })));
+}
+
+// The Roles an API defines for its own authorization. Tokens meant for the API carry the User's API Roles as "roles";
+// Authora's own Roles and Permissions are never released.
+function apiRolesPanel(context, client, apiRoles, canUpdate) {
+    return panel('Roles',
+        hint('Assign these Roles to Users and Groups. Access Tokens meant for this API carry the User\'s Roles of this API in the roles claim: opaque tokens at introspection, JWTs when they are issued.'),
+        table([
+            { label: 'Role', render: apiRole => h('span', { class: 'strong', text: apiRole.displayName }) },
+            { label: 'Name', render: apiRole => h('code', { text: apiRole.name }) },
+            { label: 'Description', class: 'secondary', render: apiRole => apiRole.description ?? '' },
+            {
+                label: '', class: 'actions-cell', render: apiRole => canUpdate
+                    ? button('Delete', async () => {
+                        if (await confirmed('Delete', `Delete the Role ${apiRole.name}? Users and Groups lose it.`)) {
+                            run(() => api('DELETE', `/clients/${client.id}/api-roles/${apiRole.id}`), 'The Role was deleted.', context);
+                        }
+                    }, 'small destructive')
+                    : null
+            }
+        ], apiRoles, { empty: 'The API defines no Roles.' }),
+        canUpdate && client.resourceIdentifier
+            ? h('div', { class: 'subsection' },
+                h('h3', { text: 'New Role' }),
+                form([
+                    { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'As the API sees it in the roles claim, e.g. manager. Cannot be changed later.' },
+                    { name: 'displayName', label: 'Display name', required: true, maxLength: 100 },
+                    { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
+                ], 'Create Role', values => run(
+                    () => api('POST', `/clients/${client.id}/api-roles`, { ...values, description: emptyToNull(values.description) }),
+                    'The Role was created.',
+                    context)))
+            : null);
 }
 
 function clientActions(context, client) {

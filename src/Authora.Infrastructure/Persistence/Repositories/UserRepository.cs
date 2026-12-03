@@ -71,6 +71,19 @@ public sealed class UserRepository(AuthoraContext context) : IUserRepository
     }
 
     /// <inheritdoc/>
+    public async Task<User?> GetUserWithApiRolesById(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await context.Users
+            .AsSplitQuery()
+            .Include(user => user.ApiRoles)
+            .ThenInclude(apiRole => apiRole.Client)
+            .Include(user => user.Groups)
+            .ThenInclude(group => group.ApiRoles)
+            .ThenInclude(apiRole => apiRole.Client)
+            .FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<PagedResponse<User>> GetUsers(
         UserState? state,
         string? search,

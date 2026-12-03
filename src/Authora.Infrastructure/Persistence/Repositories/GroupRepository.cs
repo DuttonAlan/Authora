@@ -29,7 +29,10 @@ public sealed class GroupRepository(AuthoraContext context) : IGroupRepository
     public async Task<Group?> GetGroupById(Guid id, CancellationToken cancellationToken = default)
     {
         return await context.Groups
+            .AsSplitQuery()
             .Include(group => group.Roles)
+            .Include(group => group.ApiRoles)
+            .ThenInclude(apiRole => apiRole.Client)
             .FirstOrDefaultAsync(group => group.Id == id, cancellationToken);
     }
 
@@ -99,6 +102,21 @@ public sealed class GroupRepository(AuthoraContext context) : IGroupRepository
     {
         return await context.Users
             .AnyAsync(user => user.Id == userId && user.Groups.Any(group => group.Id == groupId), cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<string>> GetReleasedGroupNamesOfUser(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var names = await context.Users
+            .Where(user => user.Id == userId)
+            .Where(user => user.State == UserState.Active || user.State == UserState.Inactive)
+            .SelectMany(user => user.Groups)
+            .Where(group => group.IsReleased)
+            .Select(group => group.Name)
+            .ToListAsync(cancellationToken);
+
+        // Ordered here: the database may sort by its collation, the claim by ordinal comparison.
+        return names.Order(StringComparer.Ordinal).ToList();
     }
 
     /// <inheritdoc/>

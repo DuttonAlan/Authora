@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Application.OAuth.ClientAuthentication;
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.Oidc;
@@ -30,6 +31,7 @@ namespace Authora.Core.Application.OAuth.Token;
 /// <param name="sessionRepository">An Instance of a ISessionRepository to check that the Session of a code is still active.</param>
 /// <param name="resourceResolver">Decides the audience and the Scopes of new Access Tokens.</param>
 /// <param name="tokenIssuer">The issuer for new tokens.</param>
+/// <param name="applicationClaimsReader">Reads the <c>roles</c> and <c>groups</c> of the User for JWT Access Tokens.</param>
 /// <param name="idTokenIssuer">The issuer for ID Tokens.</param>
 /// <param name="secretHasher">The hasher to look up codes and tokens.</param>
 /// <param name="timeProvider">The TimeProvider for expiry checks and new tokens.</param>
@@ -47,6 +49,7 @@ public sealed class IssueTokenService(
     ISessionRepository sessionRepository,
     ResourceResolver resourceResolver,
     TokenIssuer tokenIssuer,
+    ApplicationClaimsReader applicationClaimsReader,
     IdTokenIssuer idTokenIssuer,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
@@ -343,7 +346,8 @@ public sealed class IssueTokenService(
             cancellationToken);
 
         var grant = Grant.Create(authorizationCode, now, options.Value.GrantLifetime);
-        var tokens = tokenIssuer.Issue(grant, client, audience, now);
+        var applicationClaims = await ReadJwtClaimsAsync(grant, client, audience, cancellationToken);
+        var tokens = tokenIssuer.Issue(grant, client, audience, now, applicationClaims);
 
         await tokenRepository.CreateGrant(grant, tokens.AccessToken, tokens.RefreshToken, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -482,13 +486,37 @@ public sealed class IssueTokenService(
             throw invalidToken;
         }
 
-        var tokens = tokenIssuer.Issue(grant, client, audience, now);
+        var applicationClaims = await ReadJwtClaimsAsync(grant, client, audience, cancellationToken);
+        var tokens = tokenIssuer.Issue(grant, client, audience, now, applicationClaims);
 
         await tokenRepository.AddTokens(tokens.AccessToken, tokens.RefreshToken, cancellationToken);
 
         logger.TokensRefreshed(grant.Id, client.Id, FormatAudience(audience.Audience));
 
         return tokens.Response;
+    }
+
+    /// <summary>
+    ///     The <c>roles</c> and <c>groups</c> of the User for a JWT Access Token, read now, so the token carries the
+    ///     assignments as they are when it is issued. Null for an opaque token, which gets them live at introspection,
+    ///     and for a Grant without User.
+    /// </summary>
+    private async Task<ApplicationClaims?> ReadJwtClaimsAsync(
+        Grant grant,
+        Client client,
+        TokenAudience audience,
+        CancellationToken cancellationToken)
+    {
+        if (audience.JwtResource is not { } api || grant.UserId is null)
+        {
+            return null;
+        }
+
+        return await applicationClaimsReader.ReadAsync(
+            grant.UserId,
+            api.Id,
+            ApplicationClaims.AreGroupsGranted(grant.Scopes, client),
+            cancellationToken);
     }
 
     /// <summary>

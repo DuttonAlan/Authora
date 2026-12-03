@@ -11,8 +11,10 @@ namespace Authora.Core.Application.Groups.GetAll;
 /// <param name="Name" example="support-team">Unique technical Name of the Group.</param>
 /// <param name="DisplayName" example="Support Team">Human-readable Name of the Group.</param>
 /// <param name="Description" example="Everyone who answers customer requests.">Description of the Group, or null if it has none.</param>
+/// <param name="IsReleased">Whether the Group is released to applications in the groups claim.</param>
 public sealed record GetAllGroupsResponse(
     Guid Id,
     string Name,
     string DisplayName,
-    string? Description);
+    string? Description,
+    bool IsReleased);

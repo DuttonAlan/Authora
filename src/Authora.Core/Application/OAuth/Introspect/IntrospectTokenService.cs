@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Application.OAuth.ClientAuthentication;
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Domain.Entities;
@@ -27,6 +28,7 @@ namespace Authora.Core.Application.OAuth.Introspect;
 /// <param name="clientAuthenticator">The authenticator for the calling Client.</param>
 /// <param name="accessTokenValidator">The validator for Access Tokens.</param>
 /// <param name="resourceResolver">Returns the Resource Identifiers of the audience, for <c>aud</c>.</param>
+/// <param name="applicationClaimsReader">Reads the <c>roles</c> and <c>groups</c> of the User, live.</param>
 /// <param name="tokenRepository">An Instance of a ITokenRepository to load Refresh Tokens.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to check the User of a Refresh Token.</param>
 /// <param name="secretHasher">The hasher to look up tokens.</param>
@@ -36,6 +38,7 @@ public sealed class IntrospectTokenService(
     ClientAuthenticator clientAuthenticator,
     AccessTokenValidator accessTokenValidator,
     ResourceResolver resourceResolver,
+    ApplicationClaimsReader applicationClaimsReader,
     ITokenRepository tokenRepository,
     IUserRepository userRepository,
     ISecretHasher secretHasher,
@@ -113,6 +116,14 @@ public sealed class IntrospectTokenService(
 
         var audience = await resourceResolver.GetIdentifiersAsync(accessToken.Audience, cancellationToken);
 
+        // Read now, so a changed assignment takes effect at the next introspection. Only an API in the audience
+        // learns its own API Roles of the User, never those of other APIs.
+        var applicationClaims = await applicationClaimsReader.ReadAsync(
+            accessToken.UserId,
+            caller.IsApi && accessToken.Audience.Contains(caller.Id) ? caller.Id : null,
+            accessToken.GroupsGranted,
+            cancellationToken);
+
         return new IntrospectionResponse(
             Active: true,
             Scope: string.Join(' ', visibleScopes),
@@ -122,7 +133,9 @@ public sealed class IntrospectTokenService(
             ExpiresAt: ToUnixTime(accessToken.ExpiresAt),
             IssuedAt: ToUnixTime(accessToken.IssuedAt),
             Issuer: options.Value.Issuer,
-            Audience: audience.Count == 0 ? null : audience);
+            Audience: audience.Count == 0 ? null : audience,
+            Roles: applicationClaims.RoleNames.Count == 0 ? null : applicationClaims.RoleNames,
+            Groups: applicationClaims.GroupNames.Count == 0 ? null : applicationClaims.GroupNames);
     }
 
     private async Task<IntrospectionResponse?> IntrospectRefreshTokenAsync(Guid callerId, string token, CancellationToken cancellationToken)
