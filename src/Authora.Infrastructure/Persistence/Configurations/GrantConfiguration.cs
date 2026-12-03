@@ -43,6 +43,9 @@ public sealed class GrantConfiguration : IEntityTypeConfiguration<Grant>
 
         builder.Ignore(x => x.AuthenticationMethods);
 
+        // Optional: Grants of the Client itself, and Grants from before it was recorded, have none.
+        builder.Property(x => x.AuthenticatedAt);
+
         // Used to revoke the Grants of a reused Authorization Code and of a disabled Client.
         builder.HasIndex(x => x.AuthorizationCodeId);
         builder.HasIndex(x => x.ClientId);

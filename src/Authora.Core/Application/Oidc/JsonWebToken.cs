@@ -26,6 +26,11 @@ internal static class JsonWebToken
     public const string LogoutTokenType = "logout+jwt";
 
     /// <summary>
+    ///     The <c>typ</c> header of JWT Access Tokens (RFC 9068, Section 2.1).
+    /// </summary>
+    public const string AccessTokenType = "at+jwt";
+
+    /// <summary>
     ///     Creates a JWT signed with <see cref="SigningKey.Algorithm"/>.
     /// </summary>
     /// <param name="claims">The claims of the payload, with string, number or boolean values.</param>

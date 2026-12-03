@@ -50,6 +50,11 @@ public sealed class Client
     public const int MaxAccessTokenTTL = 86400;
 
     /// <summary>
+    ///     Default of <see cref="MaxAccessTokenLifetime"/> in seconds (15 minutes).
+    /// </summary>
+    public const int DefaultMaxAccessTokenLifetime = 900;
+
+    /// <summary>
     ///     Upper limit of the Refresh Token lifetime in seconds (90 days).
     /// </summary>
     public const int MaxRefreshTokenTTL = 7776000;
@@ -204,6 +209,22 @@ public sealed class Client
     ///     <see cref="SetRequiresResourceIndicator(bool)"/>.
     /// </summary>
     public bool RequiresResourceIndicator { get; private set; }
+
+    /// <summary>
+    ///     The format of the Access Tokens the API receives. Defaults to <see cref="AccessTokenFormat.Opaque"/>. A JWT
+    ///     (RFC 9068) is only issued when the token is meant for exactly this API, i.e. the <c>resource</c> parameter
+    ///     named only it; every other token stays opaque. Requires a <see cref="ResourceIdentifier"/>. Set via
+    ///     <see cref="SetAccessTokenFormat(AccessTokenFormat)"/>.
+    /// </summary>
+    public AccessTokenFormat AccessTokenFormat { get; private set; } = AccessTokenFormat.Opaque;
+
+    /// <summary>
+    ///     The longest lifetime in seconds of a JWT Access Token for the API, which caps the
+    ///     <see cref="AccessTokenTTL"/> of the requesting Client: a JWT cannot be revoked for an API that checks it
+    ///     offline. Defaults to <see cref="DefaultMaxAccessTokenLifetime"/>; at most <see cref="MaxAccessTokenTTL"/>.
+    ///     Only applies to <see cref="AccessTokenFormat.Jwt"/>. Set via <see cref="SetMaxAccessTokenLifetime(int)"/>.
+    /// </summary>
+    public int MaxAccessTokenLifetime { get; private set; } = DefaultMaxAccessTokenLifetime;
 
     /// <summary>
     ///     Whether the Client is an API, i.e. has a <see cref="ResourceIdentifier"/>.
@@ -460,7 +481,8 @@ public sealed class Client
 
     /// <summary>
     ///     Sets the Resource Identifier (RFC 8707), which makes the Client an API, or removes it. Removing it also
-    ///     removes <see cref="RequiresResourceIndicator"/>.
+    ///     resets <see cref="RequiresResourceIndicator"/>, <see cref="AccessTokenFormat"/> and
+    ///     <see cref="MaxAccessTokenLifetime"/>.
     /// </summary>
     /// <remarks>
     ///     Neither uniqueness nor the identifier reserved for Authora's own admin API can be checked here; the caller
@@ -478,6 +500,8 @@ public sealed class Client
         {
             ResourceIdentifier = null;
             RequiresResourceIndicator = false;
+            AccessTokenFormat = AccessTokenFormat.Opaque;
+            MaxAccessTokenLifetime = DefaultMaxAccessTokenLifetime;
             return;
         }
 
@@ -543,6 +567,61 @@ public sealed class Client
         }
 
         RequiresResourceIndicator = requiresResourceIndicator;
+    }
+
+    /// <summary>
+    ///     Sets the format of the Access Tokens the API receives.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <exception cref="DomainValidationException">
+    ///     Thrown when the format is unknown, or JWTs should be issued for a Client without Resource Identifier.
+    /// </exception>
+    public void SetAccessTokenFormat(AccessTokenFormat format)
+    {
+        if (!Enum.IsDefined(format))
+        {
+            throw new DomainValidationException($"Access Token format '{format}' is unknown.", nameof(format));
+        }
+
+        if (format != AccessTokenFormat.Opaque && ResourceIdentifier is null)
+        {
+            throw new DomainValidationException(
+                "Only a Client with a Resource Identifier can receive JWT Access Tokens.",
+                nameof(format));
+        }
+
+        AccessTokenFormat = format;
+    }
+
+    /// <summary>
+    ///     Sets the longest lifetime of JWT Access Tokens for the API.
+    /// </summary>
+    /// <param name="seconds">The lifetime in seconds, at most <see cref="MaxAccessTokenTTL"/>.</param>
+    /// <exception cref="DomainValidationException">
+    ///     Thrown when the lifetime is not positive or too long, or the Client has no Resource Identifier.
+    /// </exception>
+    public void SetMaxAccessTokenLifetime(int seconds)
+    {
+        if (seconds <= 0)
+        {
+            throw new DomainValidationException("Maximum Access Token lifetime must be greater than 0.", nameof(seconds));
+        }
+
+        if (seconds > MaxAccessTokenTTL)
+        {
+            throw new DomainValidationException(
+                $"Maximum Access Token lifetime must be at most {MaxAccessTokenTTL} seconds.",
+                nameof(seconds));
+        }
+
+        if (ResourceIdentifier is null)
+        {
+            throw new DomainValidationException(
+                "Only a Client with a Resource Identifier can have a maximum Access Token lifetime.",
+                nameof(seconds));
+        }
+
+        MaxAccessTokenLifetime = seconds;
     }
 
     /// <summary>

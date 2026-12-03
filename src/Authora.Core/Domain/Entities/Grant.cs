@@ -89,6 +89,13 @@ public sealed class Grant
     public string? AuthenticationMethod { get; private set; }
 
     /// <summary>
+    ///     Point in time (UTC) when the User signed in for the request the Grant was approved in, for <c>auth_time</c>
+    ///     in JWT Access Tokens. <see langword="null"/> for a Grant of the Client itself, and for Grants from before it
+    ///     was recorded.
+    /// </summary>
+    public DateTime? AuthenticatedAt { get; private set; }
+
+    /// <summary>
     ///     Point in time (UTC) when the Grant was created.
     /// </summary>
     public DateTime CreatedAt { get; private set; }
@@ -151,6 +158,7 @@ public sealed class Grant
             AuthorizationCodeId = authorizationCode.Id,
             SessionId = authorizationCode.SessionId,
             AuthenticationMethod = authorizationCode.AuthenticationMethod,
+            AuthenticatedAt = authorizationCode.AuthenticatedAt,
             CreatedAt = now,
             ExpiresAt = now + lifetime
         };

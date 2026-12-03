@@ -5,6 +5,7 @@
 using System.ComponentModel.DataAnnotations;
 
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 
 namespace Authora.Core.Application.Clients.Update;
 
@@ -19,6 +20,8 @@ namespace Authora.Core.Application.Clients.Update;
 /// <param name="BackchannelLogoutSessionRequired" example="false">Whether the Client requires the sid claim in Logout Tokens, or null to leave it unchanged. Authora always sends sid.</param>
 /// <param name="ResourceIdentifier" example="https://api.example.com">New Resource Identifier (RFC 8707), which makes the Client an API (absolute URI, HTTPS, without query or fragment, unique, not {Issuer}/api; Confidential Clients only), an empty string to remove it, or null to leave it unchanged. Removing it also removes RequiresResourceIndicator.</param>
 /// <param name="RequiresResourceIndicator" example="false">Whether Access Tokens are only meant for the API if the resource parameter named it, or null to leave it unchanged. Requires a Resource Identifier.</param>
+/// <param name="AccessTokenFormat" example="Jwt">Format of the Access Tokens the API receives (Opaque or Jwt, RFC 9068), or null to leave it unchanged. Jwt requires a Resource Identifier, and applies only to tokens meant for exactly this API. Removing the Resource Identifier resets it to Opaque.</param>
+/// <param name="MaxAccessTokenLifetime" example="900">Longest lifetime in seconds of a JWT Access Token for the API (at most 86400), which caps the Access Token lifetime of the requesting Client, or null to leave it unchanged. Requires a Resource Identifier. Removing the Resource Identifier resets it to 900.</param>
 public sealed record UpdateClientRequest(
     [StringLength(Client.NameMaxLength, MinimumLength = 1)] string? Name,
     IReadOnlyList<string>? GrantTypes,
@@ -27,4 +30,6 @@ public sealed record UpdateClientRequest(
     [StringLength(Client.BackchannelLogoutUriMaxLength)] string? BackchannelLogoutUri = null,
     bool? BackchannelLogoutSessionRequired = null,
     [StringLength(Client.ResourceIdentifierMaxLength)] string? ResourceIdentifier = null,
-    bool? RequiresResourceIndicator = null);
+    bool? RequiresResourceIndicator = null,
+    AccessTokenFormat? AccessTokenFormat = null,
+    [Range(1, Client.MaxAccessTokenTTL)] int? MaxAccessTokenLifetime = null);

@@ -25,6 +25,8 @@ namespace Authora.Core.Application.Clients.Get;
 /// <param name="BackchannelLogoutSessionRequired" example="false">Whether the Client requires the sid claim in Logout Tokens. Authora always sends it.</param>
 /// <param name="ResourceIdentifier" example="https://api.example.com">Resource Identifier (RFC 8707) that makes the Client an API, named by other Clients with the resource parameter, or null.</param>
 /// <param name="RequiresResourceIndicator" example="false">Whether Access Tokens are only meant for the API if the resource parameter named it.</param>
+/// <param name="AccessTokenFormat" example="Opaque">Format of the Access Tokens the API receives: Opaque, or Jwt (RFC 9068) for tokens meant for exactly this API.</param>
+/// <param name="MaxAccessTokenLifetime" example="900">Longest lifetime in seconds of a JWT Access Token for the API. Caps the Access Token lifetime of the requesting Client; only applies when AccessTokenFormat is Jwt.</param>
 /// <param name="Scopes">Scopes the Client is allowed to request.</param>
 /// <param name="ServedScopes">Scopes the Client serves as a resource server. It can introspect Access Tokens of other Clients only if it is in their audience, and sees only these Scopes of them.</param>
 /// <param name="Secrets">Secrets of the Client, including expired and revoked ones. Only metadata, never the Secret itself.</param>
@@ -47,6 +49,8 @@ public sealed record GetClientResponse(
     bool BackchannelLogoutSessionRequired,
     string? ResourceIdentifier,
     bool RequiresResourceIndicator,
+    AccessTokenFormat AccessTokenFormat,
+    int MaxAccessTokenLifetime,
     IReadOnlyList<ClientScopeResponse> Scopes,
     IReadOnlyList<ClientScopeResponse> ServedScopes,
     IReadOnlyList<ClientSecretResponse> Secrets,

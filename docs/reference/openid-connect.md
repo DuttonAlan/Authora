@@ -120,7 +120,7 @@ ID Tokens are never stored and are never accepted as Access Tokens.
 
 ## Signing keys and JWKS
 
-ID Tokens are signed with an RSA key (at least 2048 bits) from the PEM file at `Authora:Oidc:SigningKeyPath`. Keys are never stored in the database.
+ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens) are signed with an RSA key (at least 2048 bits) from the PEM file at `Authora:Oidc:SigningKeyPath`. Keys are never stored in the database.
 
 - The JWKS contains the signing key and the keys of `Authora:Oidc:AdditionalKeyPaths`, with only `kty`, `use`, `alg`, `kid`, `n` and `e`.
 - The `kid` of each key is its JWK Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), so it is the same on every instance and after restarts.

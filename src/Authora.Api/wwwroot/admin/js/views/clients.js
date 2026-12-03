@@ -206,6 +206,11 @@ function apiPanel(context, client, canUpdate) {
         ['Resource Identifier', client.resourceIdentifier ? copyable(client.resourceIdentifier, 'Resource Identifier') : 'None: not an API'],
         ['resource parameter', client.resourceIdentifier
             ? (client.requiresResourceIndicator ? 'Required: only tokens that name the API' : 'Optional: also tokens for its served Scopes')
+            : '–'],
+        ['Access Token format', client.resourceIdentifier
+            ? (client.accessTokenFormat === 'Jwt'
+                ? h('span', { class: 'badge-row' }, badge('JWT'), `at most ${duration(client.maxAccessTokenLifetime)}`)
+                : 'Opaque: checked by introspection')
             : '–']
     ]);
 
@@ -232,12 +237,38 @@ function apiPanel(context, client, canUpdate) {
                 type: 'checkbox',
                 value: client.requiresResourceIndicator,
                 help: 'Tokens requested without resource are then no longer meant for this API, even if it serves one of their Scopes.'
+            },
+            {
+                name: 'accessTokenFormat',
+                label: 'Access Token format',
+                type: 'select',
+                value: client.accessTokenFormat,
+                options: [
+                    { value: 'Opaque', label: 'Opaque – the API introspects every token' },
+                    { value: 'Jwt', label: 'JWT (RFC 9068) – the API checks tokens offline with the JWKS' }
+                ],
+                help: 'A JWT is only issued for tokens requested with resource naming just this API; all others stay opaque. A JWT stays valid for the API until it expires, even after revocation.'
+            },
+            {
+                name: 'maxAccessTokenLifetime',
+                label: 'Maximum JWT Access Token lifetime (seconds)',
+                type: 'number',
+                min: 1,
+                max: 86400,
+                value: client.maxAccessTokenLifetime,
+                help: 'Caps the Access Token lifetime of the requesting Client for JWTs. Defaults to 900 (15 minutes).'
             }
-        ], 'Save', values => run(() => api('PUT', `/clients/${client.id}`, {
-            resourceIdentifier: values.resourceIdentifier.trim(),
-            // Without a Resource Identifier the setting is removed with it, so it is not sent.
-            requiresResourceIndicator: values.resourceIdentifier.trim() ? values.requiresResourceIndicator : null
-        }), 'The API settings were saved.', context))));
+        ], 'Save', values => {
+            // Without a Resource Identifier the settings are removed with it, so they are not sent.
+            const isApi = values.resourceIdentifier.trim() !== '';
+
+            return run(() => api('PUT', `/clients/${client.id}`, {
+                resourceIdentifier: values.resourceIdentifier.trim(),
+                requiresResourceIndicator: isApi ? values.requiresResourceIndicator : null,
+                accessTokenFormat: isApi ? values.accessTokenFormat : null,
+                maxAccessTokenLifetime: isApi ? values.maxAccessTokenLifetime : null
+            }), 'The API settings were saved.', context);
+        })));
 }
 
 function clientActions(context, client) {

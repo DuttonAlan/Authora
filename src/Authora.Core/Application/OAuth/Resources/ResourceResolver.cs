@@ -191,7 +191,8 @@ public sealed class ResourceResolver(
             return Restrict(client, scopes, resources);
         }
 
-        return new TokenAudience(scopes, await GetDefaultAudienceAsync(client, scopes, cancellationToken));
+        // No resources: the token is always opaque, even if only one API serves its Scopes, because that can change.
+        return new TokenAudience(scopes, await GetDefaultAudienceAsync(client, scopes, cancellationToken), []);
     }
 
     /// <summary>
@@ -287,7 +288,7 @@ public sealed class ResourceResolver(
                 "None of the Scopes is served by the resources.");
         }
 
-        return new TokenAudience(served, resources.Select(resource => resource.Id).ToList());
+        return new TokenAudience(served, resources.Select(resource => resource.Id).ToList(), resources);
     }
 
     private void EnsureEachServesAny(Client client, IReadOnlyList<Resource> resources, IReadOnlyList<string> scopes)
@@ -318,7 +319,9 @@ public sealed class ResourceResolver(
         return new Resource(
             api.Id,
             api.ResourceIdentifier ?? api.Id.ToString(),
-            api.ServedScopes.Where(scope => !scope.IsSystem).Select(scope => scope.Name).ToHashSet(StringComparer.Ordinal));
+            api.ServedScopes.Where(scope => !scope.IsSystem).Select(scope => scope.Name).ToHashSet(StringComparer.Ordinal),
+            api.AccessTokenFormat,
+            api.MaxAccessTokenLifetime);
     }
 
     private OAuthException Reject(Client client, string resource, string description)

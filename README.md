@@ -23,7 +23,7 @@ Your applications let users sign in through Authora instead of each building the
 - 🔑 **Applications**: register public and confidential Clients with exact Redirect URIs, allowed Scopes and expiring Secrets
 - 🖥️ **Admin interface** at `/admin`, which never exposes tokens to the browser
 - 📜 **Tamper-evident audit log** of sign-ins and every administrative change
-- 🛡️ **Secure by default**: opaque Access Tokens that are revoked instantly, only hashes stored, strict headers and cookies, and refusal to start with an insecure configuration
+- 🛡️ **Secure by default**: opaque Access Tokens that are revoked instantly (JWT Access Tokens per API, opt-in), only hashes stored, strict headers and cookies, and refusal to start with an insecure configuration
 - 🏠 **Self-hosted**: one container and one PostgreSQL database
 
 ## Quick start
