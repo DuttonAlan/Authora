@@ -171,6 +171,41 @@ public sealed class JwtAccessTokenTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.True((await IntrospectAsync(ordersId, refreshedAccessToken)).GetProperty("active").GetBoolean());
     }
 
+    [Fact]
+    public async Task Refresh_AfterTheApiWasDisabled_IssuesNoJwt()
+    {
+        var read = await CreateScopeAsync();
+        var (orders, ordersId) = await CreateApiAsync([read], AccessTokenFormat.Jwt);
+        var (clientId, redirectUri) = await CreateFirstPartyClientAsync("openid", read);
+        var sessionToken = await factory.CreateSessionAsync(await factory.CreateUserAsync());
+
+        var code = await GetCodeAsync(clientId, redirectUri, $"openid {read}", [orders], sessionToken);
+        var tokens = await AuthorizationCodeFlow.ExchangeAsync(_client, clientId, redirectUri, code);
+        Assert.True(IsJwt(tokens.GetProperty("access_token").GetString()!));
+
+        // Disabling the API revokes only the Grants issued to it, not this application's Grant that names it.
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+            var api = await context.Clients.SingleAsync(client => client.Id == ordersId, TestContext.Current.CancellationToken);
+            api.Disable();
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        // Without resource, the Grant's resources are used: the disabled API would accept a new JWT offline.
+        using var refreshed = await RequestTokenAsync(
+        [
+            new("grant_type", "refresh_token"),
+            new("client_id", clientId.ToString()),
+            new("refresh_token", tokens.GetProperty("refresh_token").GetString()!)
+        ]);
+
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+
+        var refreshedTokens = await refreshed.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.False(IsJwt(refreshedTokens.GetProperty("access_token").GetString()!));
+    }
+
     [Theory]
     [InlineData(3600, 300, 300)]
     [InlineData(120, 900, 120)]

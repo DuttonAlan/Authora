@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -316,11 +317,15 @@ public sealed class ResourceResolver(
 
     private static Resource ToResource(Client api)
     {
+        // The resources of a Grant are loaded without checking their status. A disabled API cannot introspect, but
+        // would accept a new JWT offline, so it only ever gets opaque tokens: disabling it cuts off its access at once.
+        var format = api.Status == ClientStatus.Enabled ? api.AccessTokenFormat : AccessTokenFormat.Opaque;
+
         return new Resource(
             api.Id,
             api.ResourceIdentifier ?? api.Id.ToString(),
             api.ServedScopes.Where(scope => !scope.IsSystem).Select(scope => scope.Name).ToHashSet(StringComparer.Ordinal),
-            api.AccessTokenFormat,
+            format,
             api.MaxAccessTokenLifetime);
     }
 
