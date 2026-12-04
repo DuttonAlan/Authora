@@ -397,11 +397,37 @@ public sealed class PushedAuthorizationRequestTests(AuthoraApiFactory factory) :
             AssertSentTo(signIn, "/account/login", "returnUrl");
         }
 
-        // Signed in again after the request started: not sent to the sign-in page again and again.
-        var newSession = await factory.CreateSessionAsync(userId);
+        // Signed in again after the request started (in the next whole second, as the Session records whole seconds):
+        // not sent to the sign-in page again and again.
+        var startedAt = await GetInteractionStartedAtAsync(clientId);
+        var newSession = await factory.CreateSessionAsync(userId, signedInAt: TruncateToSeconds(startedAt).AddSeconds(1));
         using var response = await AuthorizationCodeFlow.AllowAsync(_client, reference, reference, newSession);
 
         AssertCode(response, redirectUri, "test-state");
+    }
+
+    [Fact]
+    public async Task PromptLogin_SessionFromTheSameSecondBeforeTheStart_MustSignIn()
+    {
+        var userId = await factory.CreateUserAsync();
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
+        var parameters = AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid");
+        parameters["prompt"] = "login";
+        var reference = Reference(clientId, await PushRequestUriAsync(parameters));
+
+        using (var signIn = await AuthorizationCodeFlow.GetAsync(_client, reference, sessionToken: null))
+        {
+            AssertSentTo(signIn, "/account/login", "returnUrl");
+        }
+
+        // Signed in at the start of the second in which the request started, so possibly before it: not a sign-in
+        // for this request, although the rounded times are equal.
+        var startedAt = await GetInteractionStartedAtAsync(clientId);
+        var sameSecond = await factory.CreateSessionAsync(userId, signedInAt: TruncateToSeconds(startedAt));
+
+        using var response = await AuthorizationCodeFlow.GetAsync(_client, reference, sameSecond);
+
+        AssertSentTo(response, "/account/login", "returnUrl");
     }
 
     [Fact]
@@ -692,6 +718,20 @@ public sealed class PushedAuthorizationRequestTests(AuthoraApiFactory factory) :
         };
 
         return await _client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static DateTime TruncateToSeconds(DateTime value)
+    {
+        return value.AddTicks(-(value.Ticks % TimeSpan.TicksPerSecond));
+    }
+
+    private async Task<DateTime> GetInteractionStartedAtAsync(Guid clientId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+        var pushed = await context.PushedAuthorizationRequests.SingleAsync(request => request.ClientId == clientId, TestContext.Current.CancellationToken);
+
+        return pushed.InteractionStartedAt!.Value;
     }
 
     private async Task ExpireAsync(Guid clientId)

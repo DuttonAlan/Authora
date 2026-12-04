@@ -98,9 +98,16 @@ public sealed record ValidatedAuthorizationRequest(
     /// <returns>True if the User must sign in again.</returns>
     public bool RequiresSignIn(DateTime authenticatedAt, DateTime now)
     {
-        // The Session records whole seconds.
-        if (InteractionStartedAt is { } startedAt
-            && authenticatedAt >= startedAt.AddTicks(-(startedAt.Ticks % TimeSpan.TicksPerSecond)))
+        static DateTime RoundUpToSeconds(DateTime value)
+        {
+            var fraction = value.Ticks % TimeSpan.TicksPerSecond;
+
+            return fraction == 0 ? value : value.AddTicks(TimeSpan.TicksPerSecond - fraction);
+        }
+
+        // The Session records the sign-in rounded down to whole seconds, so the start is rounded up: a sign-in from
+        // earlier in the same second must not pass. A sign-in in that second after the start is asked for once more.
+        if (InteractionStartedAt is { } startedAt && authenticatedAt >= RoundUpToSeconds(startedAt))
         {
             return false;
         }
