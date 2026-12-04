@@ -40,6 +40,10 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("GrantId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("JwkThumbprint")
+                        .HasMaxLength(43)
+                        .HasColumnType("character varying(43)");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -217,6 +221,10 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DpopJkt")
+                        .HasMaxLength(43)
+                        .HasColumnType("character varying(43)");
+
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -346,6 +354,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("RefreshTokenTTL")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("RequiresDpop")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("RequiresMfa")
                         .HasColumnType("boolean");
@@ -874,6 +885,10 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("GrantId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("JwkThumbprint")
+                        .HasMaxLength(43)
+                        .HasColumnType("character varying(43)");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1094,6 +1109,29 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("totp_authenticators", "identity");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.UsedDpopProof", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProofHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("ProofHash")
+                        .IsUnique();
+
+                    b.ToTable("dpop_proofs", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.User", b =>

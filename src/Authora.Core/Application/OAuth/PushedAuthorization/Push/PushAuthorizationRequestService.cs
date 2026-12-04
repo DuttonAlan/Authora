@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.ClientAuthentication;
+using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Domain.Entities;
 
 using Microsoft.Extensions.Logging;
@@ -22,6 +23,7 @@ namespace Authora.Core.Application.OAuth.PushedAuthorization.Push;
 ///     never the credentials of the Client, and the <c>request_uri</c> only as a hash.
 /// </remarks>
 /// <param name="clientAuthenticator">Authenticates the Client like at the token endpoint.</param>
+/// <param name="dpopProofValidator">Checks a DPoP proof sent with the request, whose key the code is bound to.</param>
 /// <param name="validateAuthorizationRequestService">The Service to validate the parameters.</param>
 /// <param name="pushedAuthorizationRequestRepository">An Instance of a IPushedAuthorizationRequestRepository to store the request.</param>
 /// <param name="secretGenerator">The generator for the random part of the <c>request_uri</c>.</param>
@@ -31,6 +33,7 @@ namespace Authora.Core.Application.OAuth.PushedAuthorization.Push;
 /// <param name="logger">The Logger to record stored and rejected requests.</param>
 public sealed class PushAuthorizationRequestService(
     ClientAuthenticator clientAuthenticator,
+    DpopProofValidator dpopProofValidator,
     ValidateAuthorizationRequestService validateAuthorizationRequestService,
     IPushedAuthorizationRequestRepository pushedAuthorizationRequestRepository,
     ISecretGenerator secretGenerator,
@@ -44,6 +47,10 @@ public sealed class PushAuthorizationRequestService(
     /// </summary>
     /// <param name="credentials">The credentials the Client sent.</param>
     /// <param name="request">The parameters of the authorization request, including <c>request_uri</c> if sent.</param>
+    /// <param name="dpopProofs">
+    ///     The values of the <c>DPoP</c> header; empty if it was not sent. With a proof, the Authorization Code is
+    ///     bound to its key, as if <c>dpop_jkt</c> had been sent (RFC 9449, Section 10.1).
+    /// </param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The <c>request_uri</c> and its lifetime.</returns>
     /// <exception cref="OAuthException">
@@ -53,10 +60,12 @@ public sealed class PushAuthorizationRequestService(
     public async Task<PushedAuthorizationResponse> ExecuteAsync(
         ClientCredentials credentials,
         AuthorizationRequest request,
+        IReadOnlyList<string> dpopProofs,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(credentials);
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(dpopProofs);
 
         var client = await clientAuthenticator.AuthenticateAsync(credentials, cancellationToken);
 
@@ -67,6 +76,25 @@ public sealed class PushAuthorizationRequestService(
         if (request.RequestUri is not null || request.DuplicateParameters.Contains(AuthorizationRequest.RequestUriParameter))
         {
             throw Reject(client, OAuthErrors.InvalidRequest, "The request_uri parameter must not be pushed.");
+        }
+
+        var dpopKey = await dpopProofValidator.ValidateAsync(
+            dpopProofs,
+            DpopProofValidator.PostMethod,
+            DpopProofValidator.PushedAuthorizationRequestEndpointPath,
+            accessToken: null,
+            client.Id,
+            cancellationToken);
+
+        if (dpopKey is not null && !request.DuplicateParameters.Contains(AuthorizationRequest.DpopJktParameter))
+        {
+            // RFC 9449, Section 10.1: both name the key the code is bound to, so they must agree.
+            if (request.DpopJkt is not null && !string.Equals(request.DpopJkt, dpopKey, StringComparison.Ordinal))
+            {
+                throw Reject(client, OAuthErrors.InvalidDpopProof, "The dpop_jkt does not match the key of the DPoP proof.");
+            }
+
+            request = request with { DpopJkt = dpopKey };
         }
 
         var parameters = request.ToParameters();

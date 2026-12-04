@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Api.Authentication;
 using Authora.Api.OAuth;
 using Authora.Api.Oidc;
 using Authora.Core.Abstractions;
@@ -14,7 +15,6 @@ using Authora.Core.Application.Oidc.UserInfo;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
-using Microsoft.Net.Http.Headers;
 
 namespace Authora.Api.Controllers;
 
@@ -37,8 +37,6 @@ public sealed class OidcController(
     ///     long before it signs, see <see cref="OidcOptions.AdditionalKeyPaths"/>.
     /// </summary>
     public const int MetadataCacheDurationSeconds = 3600;
-
-    private const string BearerPrefix = "Bearer ";
 
     /// <summary>
     ///     The discovery document (OpenID Connect Discovery 1.0, Section 4), at the path the specification requires.
@@ -69,47 +67,39 @@ public sealed class OidcController(
 
     /// <summary>
     ///     The UserInfo endpoint (OpenID Connect Core 1.0, Section 5.3). Returns the claims of the User of the Access
-    ///     Token sent as <c>Authorization: Bearer</c> (RFC 6750, Section 2.1).
+    ///     Token sent as <c>Authorization: Bearer</c> (RFC 6750, Section 2.1), or as <c>Authorization: DPoP</c> with a
+    ///     proof of the key it is bound to (RFC 9449, Section 7).
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>200 OK with the claims, 401 for a missing or inactive token, or 403 without the Scope <c>openid</c>.</returns>
+    /// <returns>200 OK with the claims, 401 for a missing or inactive token or an invalid proof, or 403 without the Scope <c>openid</c>.</returns>
     [HttpGet("/oauth/userinfo")]
     [HttpPost("/oauth/userinfo")]
     [EnableCors(OAuthCorsPolicyProvider.UserInfoPolicyName)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> UserInfo(CancellationToken cancellationToken)
     {
-        string? authorization = Request.Headers.Authorization;
+        var request = ResourceAuthorization.Read(Request);
 
-        if (authorization is null || !authorization.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
+        if (request is null)
         {
             // RFC 6750, Section 3.1: no error code if the request has no token at all.
-            Response.Headers.Append(HeaderNames.WWWAuthenticate, "Bearer");
+            ResourceAuthorization.AppendChallenges(Response);
             return Unauthorized();
         }
 
-        var token = authorization[BearerPrefix.Length..].Trim();
-
         try
         {
-            if (token.Length == 0)
-            {
-                throw new OAuthException(OAuthErrors.InvalidToken, "The Access Token is missing.");
-            }
-
-            return Ok(await getUserInfoService.ExecuteAsync(token, cancellationToken));
+            return Ok(await getUserInfoService.ExecuteAsync(request, cancellationToken));
         }
         catch (OAuthException exception)
         {
-            var challenge = $"Bearer error=\"{exception.Error}\", error_description=\"{exception.Message}\"";
-
             if (exception.Error == OAuthErrors.InsufficientScope)
             {
-                Response.Headers.Append(HeaderNames.WWWAuthenticate, $"{challenge}, scope=\"{OidcScopes.OpenId}\"");
+                ResourceAuthorization.AppendErrorChallenge(HttpContext, request.IsDpop, exception.Error, exception.Message, $"scope=\"{OidcScopes.OpenId}\"");
                 return StatusCode(StatusCodes.Status403Forbidden);
             }
 
-            Response.Headers.Append(HeaderNames.WWWAuthenticate, challenge);
+            ResourceAuthorization.AppendErrorChallenge(HttpContext, request.IsDpop, exception.Error, exception.Message);
             return Unauthorized();
         }
     }

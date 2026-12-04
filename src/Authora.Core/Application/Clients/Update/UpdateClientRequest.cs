@@ -23,6 +23,7 @@ namespace Authora.Core.Application.Clients.Update;
 /// <param name="AccessTokenFormat" example="Jwt">Format of the Access Tokens the API receives (Opaque or Jwt, RFC 9068), or null to leave it unchanged. Jwt requires a Resource Identifier, and applies only to tokens meant for exactly this API. Removing the Resource Identifier resets it to Opaque.</param>
 /// <param name="MaxAccessTokenLifetime" example="900">Longest lifetime in seconds of a JWT Access Token for the API (at most 86400), which caps the Access Token lifetime of the requesting Client, or null to leave it unchanged. Requires a Resource Identifier. Removing the Resource Identifier resets it to 900.</param>
 /// <param name="RequiresPushedAuthorizationRequests" example="false">Whether the Client must push its authorization requests to POST /oauth/par (RFC 9126) and send only the request_uri to /oauth/authorize, or null to leave it unchanged.</param>
+/// <param name="RequiresDpop" example="false">Whether every token request of the Client must carry a DPoP proof (RFC 9449), so all its Access Tokens are bound to its key, or null to leave it unchanged. Requests without a proof are rejected with invalid_dpop_proof.</param>
 public sealed record UpdateClientRequest(
     [StringLength(Client.NameMaxLength, MinimumLength = 1)] string? Name,
     IReadOnlyList<string>? GrantTypes,
@@ -34,4 +35,5 @@ public sealed record UpdateClientRequest(
     bool? RequiresResourceIndicator = null,
     AccessTokenFormat? AccessTokenFormat = null,
     [Range(1, Client.MaxAccessTokenTTL)] int? MaxAccessTokenLifetime = null,
-    bool? RequiresPushedAuthorizationRequests = null);
+    bool? RequiresPushedAuthorizationRequests = null,
+    bool? RequiresDpop = null);

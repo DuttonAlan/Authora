@@ -43,6 +43,10 @@ public sealed class TokenIssuer(
     ///     The <c>roles</c> and <c>groups</c> of the User for a JWT Access Token, see <see cref="ApplicationClaimsReader"/>.
     ///     Ignored for opaque tokens, which get them at introspection.
     /// </param>
+    /// <param name="binding">
+    ///     The keys the tokens are bound to with DPoP (RFC 9449), or null for Bearer tokens. A bound Access Token has
+    ///     the <c>token_type</c> <c>DPoP</c>, and as a JWT the claim <c>cnf</c>.
+    /// </param>
     /// <returns>The new tokens and the response for the Client.</returns>
     /// <exception cref="InvalidOperationException">Thrown when the Grant has expired, which the caller checks first.</exception>
     public IssuedTokens Issue(
@@ -50,11 +54,14 @@ public sealed class TokenIssuer(
         Client client,
         TokenAudience audience,
         DateTime now,
-        ApplicationClaims? applicationClaims = null)
+        ApplicationClaims? applicationClaims = null,
+        TokenBinding? binding = null)
     {
         ArgumentNullException.ThrowIfNull(grant);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(audience);
+
+        binding ??= TokenBinding.None;
 
         if (grant.IsExpired(now))
         {
@@ -81,6 +88,7 @@ public sealed class TokenIssuer(
                 jwtResource,
                 audience.Scopes,
                 applicationClaims ?? ApplicationClaims.None,
+                binding.AccessTokenKey,
                 now,
                 now + accessTokenLifetime);
 
@@ -92,6 +100,11 @@ public sealed class TokenIssuer(
             now,
             accessTokenLifetime,
             accessTokenId);
+
+        if (binding.AccessTokenKey is { } accessTokenKey)
+        {
+            accessToken.BindToKey(accessTokenKey);
+        }
 
         string? refreshTokenValue = null;
         RefreshToken? refreshToken = null;
@@ -105,11 +118,16 @@ public sealed class TokenIssuer(
                 secretHasher.Hash(refreshTokenValue),
                 now,
                 grant.LimitTokenLifetime(now, TimeSpan.FromSeconds(client.RefreshTokenTTL)));
+
+            if (binding.RefreshTokenKey is { } refreshTokenKey)
+            {
+                refreshToken.BindToKey(refreshTokenKey);
+            }
         }
 
         var response = new TokenResponse(
             accessTokenValue,
-            TokenResponse.BearerTokenType,
+            binding.AccessTokenKey is null ? TokenResponse.BearerTokenType : TokenResponse.DpopTokenType,
             (int)accessTokenLifetime.TotalSeconds,
             refreshTokenValue,
             ScopeList.Format(audience.Scopes));
@@ -120,7 +138,8 @@ public sealed class TokenIssuer(
     /// <summary>
     ///     RFC 9068, Section 2.2: a JWT Access Token with the claims an API needs to authorize the request. No identity
     ///     claims (<c>email</c>, <c>name</c>): they belong in ID Tokens and UserInfo. The User's API Roles for the
-    ///     API (<c>roles</c>) and released Groups (<c>groups</c>) as they were when the token was issued.
+    ///     API (<c>roles</c>) and released Groups (<c>groups</c>) as they were when the token was issued. A DPoP-bound
+    ///     token names its key in <c>cnf</c> (RFC 9449, Section 6.1), so the API can check the proof offline.
     /// </summary>
     private string CreateJwt(
         Guid accessTokenId,
@@ -128,6 +147,7 @@ public sealed class TokenIssuer(
         Resource api,
         IReadOnlyList<string> scopes,
         ApplicationClaims applicationClaims,
+        string? jwkThumbprint,
         DateTime now,
         DateTime expiresAt)
     {
@@ -146,6 +166,11 @@ public sealed class TokenIssuer(
             ["jti"] = accessTokenId.ToString("D"),
             ["scope"] = ScopeList.Format(scopes)
         };
+
+        if (jwkThumbprint is not null)
+        {
+            claims["cnf"] = new Dictionary<string, string> { ["jkt"] = jwkThumbprint };
+        }
 
         if (grant.HasUser)
         {

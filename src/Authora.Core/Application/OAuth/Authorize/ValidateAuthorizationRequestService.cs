@@ -339,6 +339,11 @@ public sealed class ValidateAuthorizationRequestService(
             return Fail(OAuthErrors.InvalidRequest, $"The nonce must be at most {AuthorizationCode.NonceMaxLength} characters long.");
         }
 
+        if (request.DpopJkt is not null && !JwkThumbprint.IsValid(request.DpopJkt))
+        {
+            return Fail(OAuthErrors.InvalidRequest, "The dpop_jkt must be a SHA-256 JWK Thumbprint: 43 Base64Url characters.");
+        }
+
         var promptValues = (request.Prompt ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         if (promptValues.Contains(PromptValues.None) && promptValues.Distinct(StringComparer.Ordinal).Count() > 1)
@@ -394,6 +399,9 @@ public sealed class ValidateAuthorizationRequestService(
             prompts,
             maxAge,
             acrValues,
-            resources));
+            resources)
+        {
+            DpopJkt = request.DpopJkt
+        });
     }
 }

@@ -54,6 +54,23 @@ Because a JWT cannot be revoked offline, Authora limits where it issues them:
 
 For a small, self-hosted deployment, immediate revocation and a smaller attack surface are usually worth an extra request, so opaque stays the default. JWTs suit APIs where that request is too expensive, and where a few minutes of revoked access are acceptable. ID Tokens, which are meant to be read by the application once at sign-in, are signed JWTs as OpenID Connect requires; their header `typ: JWT` differs from `at+jwt`, so an API that checks the type never accepts one as an Access Token.
 
+## Bearer and DPoP-bound tokens
+
+By default an Access Token is a **bearer** token: like cash, whoever holds it can spend it. Every place it passes through is a place it can leak from: a log line, a browser extension, a proxy that terminates TLS, an API that is compromised and replays the tokens it receives at another API. The short lifetime and Refresh Token rotation limit the damage, but not within the hour a token lives.
+
+With DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) the application binds its tokens to a key pair it creates and never sends away. Each request carries a **proof**: a small JWT signed with the private key, naming the method and URL of that very request, the time, a unique Id and, at a resource, the hash of the token. Authora stores the key's thumbprint with the token (`cnf.jkt`), and whoever checks the token, Authora or an API, accepts it only with a proof of that key. A stolen token without the key is worthless, and so is a captured proof: it fits only its own request, expires within a minute and is accepted once.
+
+How Authora applies it:
+
+- **Optional, per request.** A token request with a proof gets a bound token (`token_type: DPoP`), one without gets a Bearer token. An administrator can require DPoP for a Client, once it always sends proofs. Bearer stays the default because every API that receives the tokens has to understand the `DPoP` scheme first.
+- **Refresh Tokens of Public Clients are bound too.** An SPA or native app cannot keep a Secret, so its Refresh Token was the most valuable thing to steal; bound to the key, it needs a proof on every refresh. A Confidential Client already proves itself with its Secret on refresh, so its Refresh Token stays unbound.
+- **Codes can be bound before they exist.** `dpop_jkt` in the authorization request, or a proof when pushing it, binds the Authorization Code, which travels through the browser, to the key that will redeem it.
+- **Replays are caught across instances.** The Id of each accepted proof is recorded in the database, not in memory, with a unique constraint: a proof replayed to another instance behind the load balancer fails as well. The records are deleted once the proof would be too old anyway.
+- **Nonces are stateless.** With server nonces turned on, a nonce is the current time window, protected with the Data Protection keys every instance shares, so no instance has to remember the nonces it issued.
+- **The admin interface stays on Bearer.** Its tokens never leave the server (they sit in an encrypted cookie), so a key would protect nothing a browser could steal.
+
+DPoP does not protect against an attacker who controls the application itself: malware that can ask the key to sign can make proofs, though not ahead of time when nonces are required. It complements, rather than replaces, short lifetimes and revocation.
+
 ## Only hashes are stored
 
 Codes, Access Tokens, Refresh Tokens, Session tokens, the one-time tokens of email links and Client Secrets are stored only as SHA-256 hashes. Someone with a copy of the database cannot use any of them.

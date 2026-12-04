@@ -50,6 +50,12 @@ public sealed record ValidatedAuthorizationRequest(
     public Guid? PushedAuthorizationRequestId { get; init; }
 
     /// <summary>
+    ///     The <c>dpop_jkt</c> (RFC 9449, Section 10): the JWK Thumbprint of the key the Authorization Code is bound
+    ///     to, see <see cref="AuthorizationCode.DpopJkt"/>. Null if the request named none.
+    /// </summary>
+    public string? DpopJkt { get; init; }
+
+    /// <summary>
     ///     For a pushed request: when its reference was first used at the /authorize endpoint (UTC). A sign-in since
     ///     then belongs to this request, see <see cref="RequiresSignIn(DateTime, DateTime)"/>. Null otherwise.
     /// </summary>

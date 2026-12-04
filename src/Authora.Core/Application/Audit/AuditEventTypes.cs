@@ -223,6 +223,12 @@ public static class AuditEventTypes
         ///     A consumed Refresh Token was used again. Its Grant was revoked.
         /// </summary>
         public const string RefreshTokenReused = "oauth.refresh-token-reused";
+
+        /// <summary>
+        ///     A DPoP proof (RFC 9449) that was already accepted was sent again, at the token endpoint or with an Access
+        ///     Token. The request was rejected. The Details name the thumbprint of the proof's key, never the proof.
+        /// </summary>
+        public const string DpopProofReplayed = "oauth.dpop-proof-replayed";
     }
 
     /// <summary>

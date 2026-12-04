@@ -188,6 +188,13 @@ public sealed class Client
     public bool RequiresPushedAuthorizationRequests { get; private set; }
 
     /// <summary>
+    ///     Whether every token request of the Client must carry a DPoP proof (RFC 9449), so all its Access Tokens are
+    ///     bound to a key it holds. Defaults to <see langword="false"/>: a Client that sends a proof gets a bound token,
+    ///     one that does not gets a Bearer token. Set via <see cref="SetRequiresDpop(bool)"/>.
+    /// </summary>
+    public bool RequiresDpop { get; private set; }
+
+    /// <summary>
     ///     The Back-Channel Logout URI of the Client (OpenID Connect Back-Channel Logout 1.0), to which Authora sends a
     ///     Logout Token when a Session ends in which the Client received tokens, or <see langword="null"/> if the Client
     ///     is not notified. Set via <see cref="SetBackchannelLogoutUri(string?, bool)"/>.
@@ -431,6 +438,15 @@ public sealed class Client
     public void SetRequiresPushedAuthorizationRequests(bool requiresPushedAuthorizationRequests)
     {
         RequiresPushedAuthorizationRequests = requiresPushedAuthorizationRequests;
+    }
+
+    /// <summary>
+    ///     Requires DPoP proofs (RFC 9449) for every token request of the Client, or no longer requires them.
+    /// </summary>
+    /// <param name="requiresDpop">True to reject token requests without a DPoP proof.</param>
+    public void SetRequiresDpop(bool requiresDpop)
+    {
+        RequiresDpop = requiresDpop;
     }
 
     /// <summary>

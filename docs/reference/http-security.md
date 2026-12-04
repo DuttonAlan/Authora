@@ -36,11 +36,11 @@ Because the cookies are `Secure` and the antiforgery system refuses to issue its
 
 ## CORS
 
-| Endpoint | Allowed origins | Methods | Headers |
-|---|---|---|---|
-| `/.well-known/openid-configuration`, `/.well-known/jwks.json` | Any | `GET` | – |
-| `/oauth/token`, `/oauth/revoke` | Origins of the Redirect URIs of enabled Clients | `POST` | `Content-Type` |
-| `/oauth/userinfo` | Origins of the Redirect URIs of enabled Clients | `GET`, `POST` | `Authorization` |
-| everything else, including `/oauth/introspect`, `/oauth/authorize`, `/account/*`, `/api/*` | none | | |
+| Endpoint | Allowed origins | Methods | Headers | Exposed response headers |
+|---|---|---|---|---|
+| `/.well-known/openid-configuration`, `/.well-known/jwks.json` | Any | `GET` | – | – |
+| `/oauth/token`, `/oauth/par`, `/oauth/revoke` | Origins of the Redirect URIs of enabled Clients | `POST` | `Content-Type`, `DPoP` | `DPoP-Nonce` |
+| `/oauth/userinfo` | Origins of the Redirect URIs of enabled Clients | `GET`, `POST` | `Authorization`, `DPoP` | `DPoP-Nonce`, `WWW-Authenticate` |
+| everything else, including `/oauth/introspect`, `/oauth/authorize`, `/account/*`, `/api/*` | none | | | |
 
-No endpoint allows credentials (cookies) in cross-origin requests.
+No endpoint allows credentials (cookies) in cross-origin requests. The `DPoP` request header and the `DPoP-Nonce` response header let browser applications use DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), see [Bind tokens with DPoP](../how-to/bind-tokens-with-dpop.md).

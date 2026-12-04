@@ -82,6 +82,11 @@ public sealed class IssueAuthorizationCodeService(
             timeProvider.GetUtcNow().UtcDateTime,
             options.Value.AuthorizationCodeLifetime);
 
+        if (request.DpopJkt is { } dpopJkt)
+        {
+            authorizationCode.BindToKey(dpopJkt);
+        }
+
         // A third-party Client gets the code only under a Consent, so the code is bound to it. Without one (revoked in
         // the meantime), the code stays unbound and the token endpoint rejects it.
         if (!request.Client.IsFirstParty

@@ -6,6 +6,7 @@ using System.Text.Json.Serialization;
 
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
+using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Enums;
@@ -115,6 +116,10 @@ internal sealed record DiscoveryDocument
 
     [JsonPropertyName("require_pushed_authorization_requests")]
     public required bool RequirePushedAuthorizationRequests { get; init; }
+
+    // RFC 9449, Section 5.1. Whether a Client must use DPoP is a setting of the Client, which is not published.
+    [JsonPropertyName("dpop_signing_alg_values_supported")]
+    public IReadOnlyList<string> DpopSigningAlgValuesSupported { get; } = DpopAlgorithms.All;
 
     /// <summary>
     ///     Creates the document for an Issuer. All endpoints are below the Issuer, so they stay consistent with it.

@@ -10,7 +10,10 @@ namespace Authora.Core.Application.OAuth.Token;
 ///     The successful response of the /token endpoint (RFC 6749, Section 5.1).
 /// </summary>
 /// <param name="AccessToken">The new Access Token.</param>
-/// <param name="TokenType">The type of the Access Token, always <c>Bearer</c>.</param>
+/// <param name="TokenType">
+///     The type of the Access Token: <c>DPoP</c> if it is bound to the key of the request's DPoP proof (RFC 9449,
+///     Section 5), <c>Bearer</c> otherwise.
+/// </param>
 /// <param name="ExpiresIn">The lifetime of the Access Token in seconds.</param>
 /// <param name="RefreshToken">The new Refresh Token, or null if the Client does not get one.</param>
 /// <param name="Scope">The Scopes of the Access Token, space-delimited.</param>
@@ -27,9 +30,14 @@ public sealed record TokenResponse(
     [property: JsonPropertyName("id_token"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? IdToken = null)
 {
     /// <summary>
-    ///     The <c>token_type</c> of all Access Tokens.
+    ///     The <c>token_type</c> of Access Tokens that are not bound to a key.
     /// </summary>
     public const string BearerTokenType = "Bearer";
+
+    /// <summary>
+    ///     The <c>token_type</c> of Access Tokens bound to a key with DPoP (RFC 9449, Section 5).
+    /// </summary>
+    public const string DpopTokenType = "DPoP";
 
     /// <summary>
     ///     Returns a description without the tokens, so they are not written to logs by accident.

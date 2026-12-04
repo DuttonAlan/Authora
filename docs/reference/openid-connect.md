@@ -31,6 +31,7 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 | `request_parameter_supported`, `request_uri_parameter_supported`, `claims_parameter_supported` | `false`: request objects are not supported, `request_uri` only takes references of pushed authorization requests |
 | `pushed_authorization_request_endpoint` | `{Issuer}/oauth/par`, see [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests) |
 | `require_pushed_authorization_requests` | `Authora:OAuth:RequirePushedAuthorizationRequests` (`false` by default). A Client can be required to push its requests even if this is `false`. |
+| `dpop_signing_alg_values_supported` | `ES256`, `ES384`, `RS256`, `PS256`: the algorithms of DPoP proofs, see [DPoP](oauth-endpoints.md#dpop). Whether a Client must use DPoP is a setting of the Client and not published. |
 | `authorization_response_iss_parameter_supported` | `true` |
 | `end_session_endpoint` | `{Issuer}/oauth/logout` |
 | `backchannel_logout_supported`, `backchannel_logout_session_supported` | `true`, see [Back-channel logout](#back-channel-logout) |
@@ -143,13 +144,19 @@ ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-t
 
 ## UserInfo
 
-`GET` or `POST /oauth/userinfo` with `Authorization: Bearer <access token>`. The token must be active and contain `openid`. The response contains `sub` and the claims of the token's Scopes.
+`GET` or `POST /oauth/userinfo` with `Authorization: Bearer <access token>`, or for a DPoP-bound token `Authorization: DPoP <access token>` and a proof in the `DPoP` header ([RFC 9449, Section 7](https://www.rfc-editor.org/rfc/rfc9449#section-7)). The token must be active and contain `openid`. The response contains `sub` and the claims of the token's Scopes.
+
+The proof is checked like at the [token endpoint](oauth-endpoints.md#dpop), with `htm` and `htu` of the UserInfo request (`{Issuer}/oauth/userinfo`), and must also contain `ath`, the Base64url SHA-256 hash of the Access Token. Its key must be the one the token is bound to.
 
 | Case | Response |
 |---|---|
-| No `Authorization: Bearer` header | `401`, `WWW-Authenticate: Bearer` |
-| Unknown, expired or revoked token, or an ID Token | `401`, `WWW-Authenticate: Bearer error="invalid_token"` |
-| Token without `openid` | `403`, `WWW-Authenticate: Bearer error="insufficient_scope", scope="openid"` |
+| No `Authorization` header with `Bearer` or `DPoP` | `401`, `WWW-Authenticate: Bearer` and `WWW-Authenticate: DPoP algs="ES256 ES384 RS256 PS256"` |
+| Unknown, expired or revoked token, or an ID Token | `401`, `WWW-Authenticate: Bearer error="invalid_token"` (`DPoP error=…` if sent with the `DPoP` scheme) |
+| DPoP-bound token sent as `Bearer` | `401`, `WWW-Authenticate: Bearer error="invalid_token"` |
+| Bearer token sent with the `DPoP` scheme, or a proof of another key | `401`, `WWW-Authenticate: DPoP error="invalid_token"` |
+| `DPoP` scheme without a proof, or an invalid or replayed proof | `401`, `WWW-Authenticate: DPoP error="invalid_dpop_proof"` |
+| Proof without a valid nonce, with `Authora:Dpop:RequireNonce` | `401`, `WWW-Authenticate: DPoP error="use_dpop_nonce"` and a new nonce in `DPoP-Nonce` |
+| Token without `openid` | `403`, `WWW-Authenticate: Bearer error="insufficient_scope", scope="openid"` (or `DPoP`) |
 
 Responses carry `Cache-Control: no-store`.
 

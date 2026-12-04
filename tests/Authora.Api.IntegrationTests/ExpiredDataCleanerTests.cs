@@ -100,4 +100,37 @@ public sealed class ExpiredDataCleanerTests(AuthoraApiFactory factory) : IClassF
             Assert.False(await context.AccessTokens.AnyAsync(token => token.GrantId == grantId, cancellationToken));
         }
     }
+
+    [Fact]
+    public async Task Clean_DeletesExpiredDpopProofsWithoutRetention()
+    {
+        var now = DateTime.UtcNow;
+        var cancellationToken = TestContext.Current.CancellationToken;
+        UsedDpopProof expired;
+        UsedDpopProof current;
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IDpopProofRepository>();
+            var secretHasher = scope.ServiceProvider.GetRequiredService<ISecretHasher>();
+
+            // An expired proof is rejected for its age, so its record goes right away; a current one must stay.
+            expired = UsedDpopProof.Create(secretHasher.Hash(Guid.NewGuid().ToString()), now.AddSeconds(-1));
+            current = UsedDpopProof.Create(secretHasher.Hash(Guid.NewGuid().ToString()), now.AddMinutes(1));
+
+            Assert.True(await repository.TryRecord(expired, cancellationToken));
+            Assert.True(await repository.TryRecord(current, cancellationToken));
+            Assert.False(await repository.TryRecord(UsedDpopProof.Create(current.ProofHash, now.AddMinutes(1)), cancellationToken));
+
+            await scope.ServiceProvider.GetRequiredService<ExpiredDataCleaner>().CleanAsync(now, cancellationToken);
+        }
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+            Assert.False(await context.UsedDpopProofs.AnyAsync(proof => proof.Id == expired.Id, cancellationToken));
+            Assert.True(await context.UsedDpopProofs.AnyAsync(proof => proof.Id == current.Id, cancellationToken));
+        }
+    }
 }

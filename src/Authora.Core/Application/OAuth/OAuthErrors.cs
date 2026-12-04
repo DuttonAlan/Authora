@@ -105,4 +105,16 @@ public static class OAuthErrors
     ///     The Access Token sent to a protected resource lacks a required Scope (RFC 6750).
     /// </summary>
     public const string InsufficientScope = "insufficient_scope";
+
+    /// <summary>
+    ///     The DPoP proof is missing although required, malformed, wrongly signed, does not fit the request, is too
+    ///     old or was used before (RFC 9449, Sections 5 and 7.1).
+    /// </summary>
+    public const string InvalidDpopProof = "invalid_dpop_proof";
+
+    /// <summary>
+    ///     The DPoP proof lacks a valid server nonce. The response carries a new one in the <c>DPoP-Nonce</c> header,
+    ///     with which the Client sends the request again (RFC 9449, Section 8).
+    /// </summary>
+    public const string UseDpopNonce = "use_dpop_nonce";
 }

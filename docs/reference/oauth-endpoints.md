@@ -7,7 +7,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET /oauth/authorize` | Browser | Authorization endpoint. |
 | `POST /oauth/authorize` | Browser | Submits the consent form. A POST without the consent form's fields is an authorization request sent as a form, see below. |
 | `POST /oauth/par` | Client | Pushed authorization request endpoint ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)): the Client sends the authorization request from its backend and gets a `request_uri` for the browser. See [Pushed authorization requests](#pushed-authorization-requests). |
-| `POST /oauth/token` | Client | Token endpoint: `authorization_code` and `refresh_token`. |
+| `POST /oauth/token` | Client | Token endpoint: `authorization_code`, `refresh_token` and `client_credentials`, with optional DPoP proofs. See [DPoP](#dpop). |
 | `POST /oauth/revoke` | Client | Revocation ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)). |
 | `POST /oauth/introspect` | Resource server | Introspection ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)). |
 | `GET/POST /account/login` | Browser | Sign-in page. |
@@ -36,7 +36,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 - Errors are JSON: `{"error": "…", "error_description": "…"}`. A failed Client authentication returns `401` with `WWW-Authenticate: Basic`; all other errors return `400`.
 - Responses carry `Cache-Control: no-store`.
 - **Rate limit:** `/oauth/token`, `/oauth/par`, `/oauth/revoke` and `/oauth/introspect` (and the start of the admin interface's sign-in, `/admin/signin`) share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute); requests over it get `429 Too Many Requests`. A resource server that introspects tokens should cache the result for a short time.
-- **CORS:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the header `Content-Type`, and no credentials. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
+- **CORS:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the headers `Content-Type` and `DPoP`, and no credentials; the page may read the response header `DPoP-Nonce`. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
 
 ## Client authentication
 
@@ -63,6 +63,7 @@ A disabled Client cannot obtain tokens, but can still revoke its tokens.
 | `response_mode` | Optional. Only `query`. |
 | `nonce`, `prompt`, `max_age`, `acr_values` | OpenID Connect parameters, see [OpenID Connect](openid-connect.md#authorization-request). |
 | `resource` | Optional, repeatable (at most 10). The APIs the tokens are meant for, see [Resources](#resources). |
+| `dpop_jkt` | Optional. The JWK Thumbprint (43 Base64url characters) of the key the Authorization Code is bound to ([RFC 9449, Section 10](https://www.rfc-editor.org/rfc/rfc9449#section-10)): the code is then only exchanged with a DPoP proof of that key. Another value is rejected with `invalid_request`. See [DPoP](#dpop). |
 | `request_uri` | Only a reference from `POST /oauth/par`, sent with `client_id`; all other parameters are then ignored. See [Pushed authorization requests](#pushed-authorization-requests). Any other value is rejected with `request_uri_not_supported`. |
 
 - Unknown parameters are ignored; parameters without a value count as omitted; a parameter sent twice is rejected, except `resource`.
@@ -107,7 +108,7 @@ Error codes: `invalid_request`, `unauthorized_client`, `access_denied`, `unsuppo
 
 `POST /oauth/par` ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)) lets a Client send the authorization request from its backend instead of through the browser, so the browser can neither read nor change its parameters. Optional by default; it can be required for one Client (`requiresPushedAuthorizationRequests` in the [admin API](admin-api.md#clients)) or for all (`Authora:OAuth:RequirePushedAuthorizationRequests`, see [Configuration](configuration.md#oauth)). Then a request to `/oauth/authorize` without `request_uri` is answered with `invalid_request` at the Redirect URI.
 
-**Request:** the parameters of an [authorization request](#authorization-request) as a form, with [Client authentication](#client-authentication) like at the token endpoint (`client_id` in the body may be left out with `client_secret_basic`). They are validated exactly like at `/oauth/authorize`, but every error is returned as JSON (`400`, or `401 invalid_client`) instead of a redirect. `request_uri` must not be sent (`invalid_request`), `request` is rejected with `request_not_supported`. All names and values together may have at most 8192 characters. Only the parameters of the authorization request are stored, never the Secret.
+**Request:** the parameters of an [authorization request](#authorization-request) as a form, with [Client authentication](#client-authentication) like at the token endpoint (`client_id` in the body may be left out with `client_secret_basic`). They are validated exactly like at `/oauth/authorize`, but every error is returned as JSON (`400`, or `401 invalid_client`) instead of a redirect. `request_uri` must not be sent (`invalid_request`), `request` is rejected with `request_not_supported`. A DPoP proof in the `DPoP` header (`htu` is `{Issuer}/oauth/par`) binds the code to its key as if `dpop_jkt` had been sent; with both, they must name the same key (`invalid_dpop_proof` otherwise). All names and values together may have at most 8192 characters. Only the parameters of the authorization request are stored, never the Secret.
 
 **Response:** `201 Created`
 
@@ -144,7 +145,7 @@ A value that is no enabled API, was not approved, serves none of the Scopes, or 
 
 | Parameter | Rule |
 |---|---|
-| `code` | Required. Single use; valid for `Authora:OAuth:AuthorizationCodeLifetime` (1 minute), and only while the Session in which the User approved the request is active: after the User signs out, the code gets `invalid_grant`. |
+| `code` | Required. Single use; valid for `Authora:OAuth:AuthorizationCodeLifetime` (1 minute), and only while the Session in which the User approved the request is active: after the User signs out, the code gets `invalid_grant`. A code bound with `dpop_jkt` needs a DPoP proof of that key (`invalid_grant` otherwise). |
 | `code_verifier` | Required if the authorization request had a `code_challenge`, and must match it. Otherwise must not be sent, see [PKCE](#pkce). |
 | `redirect_uri` | Required if it was sent in the authorization request, and then identical. |
 | Client authentication | See above. Must be the Client the code was issued to. |
@@ -153,7 +154,7 @@ A value that is no enabled API, was not approved, serves none of the Scopes, or 
 
 | Parameter | Rule |
 |---|---|
-| `refresh_token` | Required. Single use: the response contains a new Refresh Token. |
+| `refresh_token` | Required. Single use: the response contains a new Refresh Token. A DPoP-bound Refresh Token needs a DPoP proof of its key (`invalid_grant` otherwise, without using it up). |
 | `scope` | Optional. Narrows the Scopes of the new Access Token; can never widen them. |
 
 The Client must be allowed the Grant Type `refresh_token`.
@@ -189,16 +190,38 @@ A **Confidential** Client obtains an Access Token for itself, without a User ([R
 - `id_token` only when exchanging a code whose Scopes include `openid`, and `openid` is still allowed for the Client. Refreshing returns no ID Token.
 - Scopes an administrator disallowed for the Client since the code was issued are dropped.
 - `scope` lists the Scopes of the Access Token, cut to its audience when resources were named. The ID Token is issued for the approved Scopes, so it is also issued when `openid` was cut from the Access Token.
-- `access_token` is opaque, or a JWT for an audience of exactly one API that chose JWTs, see [JWT Access Tokens](#jwt-access-tokens). `token_type` is `Bearer` for both. `expires_in` is the Client's `accessTokenTTL`, for a JWT at most the API's `maxAccessTokenLifetime`, and never beyond the end of the Grant.
+- `access_token` is opaque, or a JWT for an audience of exactly one API that chose JWTs, see [JWT Access Tokens](#jwt-access-tokens). `token_type` is `DPoP` if the request carried a DPoP proof, see [DPoP](#dpop), and `Bearer` otherwise, for both formats. `expires_in` is the Client's `accessTokenTTL`, for a JWT at most the API's `maxAccessTokenLifetime`, and never beyond the end of the Grant.
 
-Error codes: `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `invalid_scope`, `invalid_target`.
+Error codes: `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `invalid_scope`, `invalid_target`, `invalid_dpop_proof`, `use_dpop_nonce`.
+
+### DPoP
+
+A token request may carry a DPoP proof ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) in the `DPoP` header: a JWT signed with a key of the Client. The Access Token is then **bound** to that key (`token_type: DPoP`) and only accepted with a proof of the same key. See [Bind tokens with DPoP](../how-to/bind-tokens-with-dpop.md).
+
+| Check | Rule |
+|---|---|
+| Header | Sent exactly once. |
+| `typ` | `dpop+jwt`. |
+| `alg` | `ES256` (P-256), `ES384` (P-384), `RS256` or `PS256` (RSA, 2048 to 8192 bits), matching the key. |
+| `jwk` | The public key, without private or symmetric members (`d`, `p`, `q`, `dp`, `dq`, `qi`, `oth`, `k`). The signature must verify with it. |
+| `htm`, `htu` | The method and URL of the request. `htu` is compared without query and fragment, after normalizing scheme, host and default port, with the URL below the Issuer (e.g. `{Issuer}/oauth/token`), so it works behind a reverse proxy. |
+| `iat` | At most `Authora:Dpop:ProofLifetime` (60 seconds) before or after the server's time. |
+| `jti` | Required. Each proof is accepted **once**: its key and `jti` are recorded in the database until `iat` plus the lifetime, so a replay is rejected also at another instance. |
+| `nonce` | Only with `Authora:Dpop:RequireNonce`: a nonce Authora issued in the `DPoP-Nonce` header, at most 10 minutes old. Missing or invalid: `use_dpop_nonce` with a new nonce in `DPoP-Nonce`. With required nonces, every response of `/oauth/token` and `/oauth/par` carries the current one. |
+
+- A failed check is answered with `400 invalid_dpop_proof` **before** the code or Refresh Token is used, so the Client can retry.
+- A Client with `requiresDpop` (see [admin API](admin-api.md#clients)) must send a proof with every token request (`invalid_dpop_proof` otherwise). Without the setting, a request without a proof gets a Bearer token.
+- **Refresh Tokens of Public Clients** issued with a proof are bound to its key too; refreshing needs a proof of that key, and the new Refresh Token keeps the binding. A Public Client's unbound Refresh Token becomes bound with the first refresh that carries a proof. Refresh Tokens of Confidential Clients are never bound.
+- `dpop_jkt` at `/oauth/authorize`, or a proof at `/oauth/par`, binds the **Authorization Code** to a key; exchanging it needs a proof of that key (`invalid_grant`).
+- A bound Access Token has `cnf: {"jkt": "…"}` in introspection responses and JWT Access Tokens. UserInfo and the admin API accept it only as `Authorization: DPoP` with a proof that also has `ath`, the Base64url SHA-256 hash of the token; see [UserInfo](openid-connect.md#userinfo).
+- Replays are logged (22002) and recorded as the audit event `oauth.dpop-proof-replayed`.
 
 ### JWT Access Tokens
 
 An API (`accessTokenFormat: Jwt` in the [admin API](admin-api.md#clients)) receives Access Tokens as JWTs ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)) when the token's audience is **exactly that API**, i.e. `resource` named only it, in the token request or, without one there, in the authorization request. Every other audience gets an opaque token: several resources, `{Issuer}/api` (so the admin API, UserInfo and the admin interface always get opaque tokens), and the audience of a token requested without `resource`, even if only one API serves its Scopes. A disabled API gets opaque tokens too, e.g. when a Grant that named it is refreshed, so disabling it ends access it would otherwise check offline. All grant types, including `refresh_token` (each refresh issues a new JWT) and `client_credentials`.
 
 - **Header:** `alg: RS256`, `typ: at+jwt`, and the `kid` of the current ID Token signing key, published in the [JWKS](openid-connect.md#signing-keys-and-jwks).
-- **Claims:** `iss` (the Issuer), `sub` (the User Id, or the Client Id for `client_credentials`), `aud` (the API's Resource Identifier, a string), `client_id`, `iat`, `exp`, `jti` (the Id of the stored token), `scope` (only the Scopes the API serves), and with a User `auth_time`, `acr` and `amr` of the sign-in the Grant was approved in (as in ID Tokens; `auth_time` is missing for Grants created before the migration `JwtAccessTokens`). With a User also `roles` (the User's [API Roles](admin-api.md#api-roles) of this API) and, if the Grant has the Scope `groups`, `groups` (the User's released Groups), both arrays read when the token is issued and omitted when empty: a change reaches the API with the next token. No identity claims such as `email` or `name`, and never Authora's admin Roles or Permissions.
+- **Claims:** `iss` (the Issuer), `sub` (the User Id, or the Client Id for `client_credentials`), `aud` (the API's Resource Identifier, a string), `client_id`, `iat`, `exp`, `jti` (the Id of the stored token), `scope` (only the Scopes the API serves), and with a User `auth_time`, `acr` and `amr` of the sign-in the Grant was approved in (as in ID Tokens; `auth_time` is missing for Grants created before the migration `JwtAccessTokens`). With a User also `roles` (the User's [API Roles](admin-api.md#api-roles) of this API) and, if the Grant has the Scope `groups`, `groups` (the User's released Groups), both arrays read when the token is issued and omitted when empty: a change reaches the API with the next token. A DPoP-bound token has `cnf` with the `jkt` of its key ([DPoP](#dpop)). No identity claims such as `email` or `name`, and never Authora's admin Roles or Permissions.
 - **Lifetime:** the shorter of the Client's `accessTokenTTL` and the API's `maxAccessTokenLifetime` (900 seconds by default), and never beyond the end of the Grant.
 - **Storage:** stored as a hash like opaque tokens, so [revocation](#revocation), Grant revocation and [introspection](#introspection) work the same. An API that checks the token offline sees a revocation only when the token expires.
 
@@ -221,7 +244,7 @@ See [Validate JWT Access Tokens](../how-to/validate-jwt-access-tokens.md) for th
 | Access Token | The Client it was issued to, with all its Scopes; and a Client in the token's audience (see [Token request](#token-request)) that serves at least one of its Scopes, with only the served Scopes in `scope`. A Client that serves one of the Scopes but is not in the audience sees the token as inactive. |
 | Refresh Token | Only the Client it was issued to. |
 
-Active response members: `active`, `scope`, `client_id`, `sub` (the User Id, or the Client Id for a token the Client obtained for itself with `client_credentials`, then equal to `client_id`), `token_type`, `exp`, `iat`, `iss`, and for Access Tokens `aud`: always an array of the audience's Resource Identifiers (`{Issuer}/api` for Authora, the Client Id for a Client without Resource Identifier), omitted if empty. Every other case returns only `{"active": false}`.
+Active response members: `active`, `scope`, `client_id`, `sub` (the User Id, or the Client Id for a token the Client obtained for itself with `client_credentials`, then equal to `client_id`), `token_type` (`DPoP` for a DPoP-bound Access Token, `Bearer` for other Access Tokens, omitted for Refresh Tokens), `exp`, `iat`, `iss`, and for Access Tokens `aud`: always an array of the audience's Resource Identifiers (`{Issuer}/api` for Authora, the Client Id for a Client without Resource Identifier), omitted if empty. A DPoP-bound Access Token also has `cnf: {"jkt": "…"}`, the JWK Thumbprint of its key: the API must accept it only with a DPoP proof of that key ([RFC 9449, Section 6.2](https://www.rfc-editor.org/rfc/rfc9449#section-6.2)). Every other case returns only `{"active": false}`.
 
 Active Access Tokens of a User can also carry two claims for the authorization of applications, read **when the token is introspected**, so a change to an assignment takes effect at the next call; both are arrays and omitted when empty:
 

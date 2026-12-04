@@ -75,6 +75,18 @@ public sealed class AccessToken
     public DateTime? RevokedAt { get; private set; }
 
     /// <summary>
+    ///     The JWK Thumbprint (RFC 7638) of the key the token is bound to with DPoP (RFC 9449, <c>cnf.jkt</c>), or
+    ///     <see langword="null"/> for a Bearer token. A bound token is only accepted with a DPoP proof signed by that
+    ///     key. Set via <see cref="BindToKey(string)"/>.
+    /// </summary>
+    public string? JwkThumbprint { get; private set; }
+
+    /// <summary>
+    ///     Whether the token is bound to a key with DPoP, see <see cref="JwkThumbprint"/>.
+    /// </summary>
+    public bool IsDpopBound => JwkThumbprint is not null;
+
+    /// <summary>
     ///     The Scope Names of the token.
     /// </summary>
     public IReadOnlyList<string> Scopes => ScopeList.Split(Scope);
@@ -123,6 +135,18 @@ public sealed class AccessToken
             CreatedAt = now,
             ExpiresAt = now + lifetime
         };
+    }
+
+    /// <summary>
+    ///     Binds the token to the key of the DPoP proofs (RFC 9449) the Client sent with the token request.
+    /// </summary>
+    /// <param name="jwkThumbprint">The JWK Thumbprint of the public key, see <see cref="Domain.JwkThumbprint"/>.</param>
+    /// <exception cref="ArgumentException">Thrown when the value is not a thumbprint.</exception>
+    public void BindToKey(string jwkThumbprint)
+    {
+        Domain.JwkThumbprint.EnsureValid(jwkThumbprint, nameof(jwkThumbprint));
+
+        JwkThumbprint = jwkThumbprint;
     }
 
     /// <summary>
