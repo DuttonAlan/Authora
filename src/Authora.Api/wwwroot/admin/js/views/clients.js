@@ -207,7 +207,11 @@ export async function detail(context, id) {
                     label: 'Require DPoP',
                     type: 'checkbox',
                     value: client.requiresDpop,
-                    help: 'Every token request must carry a DPoP proof (RFC 9449), so all Access Tokens are bound to a key the Client holds. Do not set it for the Client of the admin interface.'
+                    // The admin interface sends no proofs: requiring them would lock every administrator out of it.
+                    disabled: client.isAdminInterface && !client.requiresDpop,
+                    help: client.isAdminInterface
+                        ? 'Not possible for the Client of the admin interface: it keeps its tokens on the server and sends no DPoP proofs.'
+                        : 'Every token request must carry a DPoP proof (RFC 9449), so all Access Tokens are bound to a key the Client holds. This protects the tokens only at APIs that check the proof: an API that introspects tokens must reject a token with cnf that comes without one.'
                 }
             ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context))) : null),
         redirectUrisPanel(context, client, canUpdate),

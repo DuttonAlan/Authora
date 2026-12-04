@@ -3,7 +3,11 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.AdminUi;
+using Authora.Core.Application.OAuth;
 using Authora.Core.Domain.Enums;
+
+using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Clients.Get;
 
@@ -12,9 +16,11 @@ namespace Authora.Core.Application.Clients.Get;
 /// </summary>
 /// <param name="clientRepository">An Instance of a IClientRepository to get a Client.</param>
 /// <param name="timeProvider">The TimeProvider to decide whether Secrets are active.</param>
+/// <param name="oauthOptions">The OAuth settings with the Issuer, to recognize the Client of the admin interface.</param>
 public sealed class GetClientService(
     IClientRepository clientRepository,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IOptions<OAuthOptions> oauthOptions)
 {
     /// <summary>
     ///     Gets a Client based on the Id, including its Redirect URIs, Scopes and Secret metadata.
@@ -65,6 +71,7 @@ public sealed class GetClientService(
             client.RequiresMfa,
             client.RequiresPushedAuthorizationRequests,
             client.RequiresDpop,
+            AdminUiOptions.IsAdminUiClient(client, oauthOptions.Value.Issuer),
             GrantTypeNames.ToNames(client.AllowedGrantTypes),
             client.AccessTokenTTL,
             client.RefreshTokenTTL,

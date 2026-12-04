@@ -36,7 +36,9 @@ An API only learns about tokens that are meant for it and contain a Scope it ser
 
 In the **API** panel of the `Orders API` Client, set the **Resource Identifier**, e.g. `https://orders.example.com`, and save. It is an absolute HTTPS URI without query or fragment, usually the API's base URL, and unique among all Clients. Applications name it with the `resource` parameter ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)) to get a token that is meant for this API only: other APIs that serve the same Scopes see it as inactive, and it keeps only the Scopes this API serves.
 
-With **Require the resource parameter**, the API no longer sees tokens requested without `resource`, only those that name it. Turn it on once all applications send `resource`.
+With **Require the resource parameter**, the API no longer sees tokens requested without `resource`, only those that name it. Turn it on once all applications send `resource`; for a new API whose applications send it from the start, turn it on right away.
+
+It is off by default, so that setups from before resource indicators keep working, but that default is the weaker one: a token requested without `resource` is accepted by every API that serves one of its Scopes. An API that receives such a token, or someone who steals it there, can use it at every other API with an overlapping Scope. A token that names its API is useless anywhere else.
 
 This step is optional: without a Resource Identifier, the API sees every token requested without `resource` that has one of its Scopes.
 

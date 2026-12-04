@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.AdminUi;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Exceptions;
@@ -42,8 +43,8 @@ public sealed class UpdateClientService(
     /// <exception cref="NotFoundException">Thrown when the Client does not exist.</exception>
     /// <exception cref="DomainValidationException">Thrown when a value is invalid.</exception>
     /// <exception cref="ConflictException">
-    ///     Thrown when client_credentials should be allowed for a first-party Client, or another Client has the
-    ///     Resource Identifier.
+    ///     Thrown when client_credentials should be allowed for a first-party Client, another Client has the Resource
+    ///     Identifier, or DPoP should be required for the Client of the admin interface.
     /// </exception>
     public async Task ExecuteAsync(
         Guid id,
@@ -133,6 +134,14 @@ public sealed class UpdateClientService(
 
         if (request.RequiresDpop is { } requiresDpop)
         {
+            // The admin interface keeps its tokens on the server and sends no proofs: requiring them would lock every
+            // administrator out of it, with no way back through the interface.
+            if (requiresDpop && !client.RequiresDpop && AdminUiOptions.IsAdminUiClient(client, oauthOptions.Value.Issuer))
+            {
+                throw new ConflictException(
+                    $"Client '{id}' is the Client of the admin interface, which sends no DPoP proofs, so DPoP cannot be required.");
+            }
+
             client.SetRequiresDpop(requiresDpop);
         }
 

@@ -60,7 +60,7 @@ export async function detail(context, id) {
         api('GET', `/groups/${id}`),
         api('GET', `/groups/${id}/members${query({ page, pageSize })}`),
         context.can('roles.read') && context.can('groups.assign-roles') ? api('GET', '/roles') : Promise.resolve([]),
-        loadApis(context, context.can('groups.assign-roles'))
+        loadApis(context, context.can('groups.assign-api-roles'))
     ]);
 
     return h('div', { class: 'stack' },
@@ -135,7 +135,7 @@ function rolesPanel(context, group, allRoles) {
 }
 
 function apiRolesPanel(context, group, apis) {
-    const canAssign = context.can('groups.assign-roles');
+    const canAssign = context.can('groups.assign-api-roles');
 
     return panel('API Roles',
         hint('Every member gets these Roles of APIs. Tokens meant for an API carry its Roles in the roles claim.'),

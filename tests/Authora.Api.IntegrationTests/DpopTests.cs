@@ -290,7 +290,59 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
         var client = await ReadJsonAsync(get, HttpStatusCode.OK);
 
         Assert.True(client.GetProperty("requiresDpop").GetBoolean());
+        Assert.False(client.GetProperty("isAdminInterface").GetBoolean());
         Assert.Contains("DPoP required", await GetAuditDetailsAsync(clientId, AuditEventTypes.Clients.Updated), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RequiresDpop_CannotBeSetForTheAdminInterface()
+    {
+        // The admin interface sends no proofs, so requiring them would lock every administrator out of it.
+        var adminUiClientId = await GetAdminUiClientIdAsync();
+        var adminId = await factory.CreateUserAsync(PermissionNames.Clients.Read, PermissionNames.Clients.Update);
+        var adminToken = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
+
+        using (var update = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{adminUiClientId}", adminToken, new { requiresDpop = true }))
+        {
+            Assert.Equal(HttpStatusCode.Conflict, update.StatusCode);
+        }
+
+        // Saving its other settings with the checkbox unticked still works.
+        using (var unchanged = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{adminUiClientId}", adminToken, new { requiresDpop = false }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, unchanged.StatusCode);
+        }
+
+        using var get = await SendAdminAsync(HttpMethod.Get, $"/api/clients/{adminUiClientId}", adminToken);
+        var client = await ReadJsonAsync(get, HttpStatusCode.OK);
+
+        Assert.False(client.GetProperty("requiresDpop").GetBoolean());
+        Assert.True(client.GetProperty("isAdminInterface").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ClientThatRequiresDpop_CannotGetTheRedirectUriOfTheAdminInterface()
+    {
+        var (clientId, _) = await factory.CreatePublicClientAsync("openid");
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+            var client = await context.Clients.SingleAsync(client => client.Id == clientId, TestContext.Current.CancellationToken);
+            client.SetRequiresDpop(true);
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        var adminId = await factory.CreateUserAsync(PermissionNames.Clients.Update);
+        var adminToken = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
+
+        using var add = await SendAdminAsync(
+            HttpMethod.Post,
+            $"/api/clients/{clientId}/redirect-uris",
+            adminToken,
+            new { uri = $"{AuthoraApiFactory.Issuer}/admin/callback" });
+
+        Assert.Equal(HttpStatusCode.Conflict, add.StatusCode);
     }
 
     [Fact]
@@ -821,6 +873,17 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
         }
 
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<Guid> GetAdminUiClientIdAsync()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        return await context.Clients
+            .Where(client => client.RedirectUris.Any(uri => uri.Value == $"{AuthoraApiFactory.Issuer}/admin/callback"))
+            .Select(client => client.Id)
+            .SingleAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task<HttpResponseMessage> SendAdminAsync(HttpMethod method, string path, string accessToken, object? body = null)

@@ -2,6 +2,9 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.Enums;
+
 namespace Authora.Core.Application.AdminUi;
 
 /// <summary>
@@ -50,5 +53,19 @@ public sealed class AdminUiOptions
         ArgumentNullException.ThrowIfNull(issuer);
 
         return $"{issuer}{CallbackPath}";
+    }
+
+    /// <summary>
+    ///     Whether a Client is, or could become, the Client of the admin interface: a Public Client with its Redirect
+    ///     URI (<see cref="GetRedirectUri(string)"/>).
+    /// </summary>
+    /// <param name="client">The Client, with its Redirect URIs loaded.</param>
+    /// <param name="issuer">The Issuer, see <see cref="OAuth.OAuthOptions.Issuer"/>.</param>
+    /// <returns>True if it is the Client of the admin interface.</returns>
+    public static bool IsAdminUiClient(Client client, string issuer)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        return client.Type == ClientType.Public && client.IsRedirectUriAllowed(GetRedirectUri(issuer));
     }
 }

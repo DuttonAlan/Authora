@@ -120,7 +120,7 @@ export async function detail(context, id) {
         api('GET', `/users/${id}/external-identities`),
         context.can('roles.read') && context.can('users.assign-roles') ? api('GET', '/roles') : Promise.resolve([]),
         api('GET', `/users/${id}/api-roles`),
-        loadApis(context, context.can('users.assign-roles'))
+        loadApis(context, context.can('users.assign-api-roles'))
     ]);
 
     const deleted = user.state === 'Deleted';
@@ -363,7 +363,7 @@ function rolesPanel(context, user, roles, allRoles, deleted) {
 }
 
 function apiRolesPanel(context, user, apiRoles, apis, deleted) {
-    const canAssign = context.can('users.assign-roles') && !deleted;
+    const canAssign = context.can('users.assign-api-roles') && !deleted;
     const assigned = new Set(apiRoles.filter(apiRole => apiRole.isDirect).map(apiRole => apiRole.id));
 
     return panel('API Roles',

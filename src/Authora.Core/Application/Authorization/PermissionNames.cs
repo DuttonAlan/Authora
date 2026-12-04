@@ -58,6 +58,13 @@ public static class PermissionNames
         ///     Assign Roles to Users and remove them. Whoever has this Permission can give themselves any Role.
         /// </summary>
         public const string AssignRoles = "users.assign-roles";
+
+        /// <summary>
+        ///     Assign the API Roles of any API to Users and remove them. Grants rights in the applications, not in
+        ///     Authora, so it is separate from <see cref="AssignRoles"/>. Only an administrator can assign API Roles to
+        ///     themselves.
+        /// </summary>
+        public const string AssignApiRoles = "users.assign-api-roles";
     }
 
     /// <summary>
@@ -128,6 +135,12 @@ public static class PermissionNames
         ///     except the administrator Role.
         /// </summary>
         public const string AssignRoles = "groups.assign-roles";
+
+        /// <summary>
+        ///     Assign the API Roles of any API to Groups and remove them, and add members to Groups that have API Roles.
+        ///     Only an administrator can do either for a Group they are a member of, or add themselves.
+        /// </summary>
+        public const string AssignApiRoles = "groups.assign-api-roles";
     }
 
     /// <summary>
@@ -263,6 +276,7 @@ public static class PermissionNames
         Users.SetPassword,
         Users.ResetMfa,
         Users.AssignRoles,
+        Users.AssignApiRoles,
         Roles.Read,
         Roles.Create,
         Roles.Update,
@@ -274,6 +288,7 @@ public static class PermissionNames
         Groups.Delete,
         Groups.ManageMembers,
         Groups.AssignRoles,
+        Groups.AssignApiRoles,
         Permissions.Read,
         Scopes.Read,
         Scopes.Create,
