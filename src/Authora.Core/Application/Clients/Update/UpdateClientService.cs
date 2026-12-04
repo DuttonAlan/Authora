@@ -131,6 +131,11 @@ public sealed class UpdateClientService(
             client.SetRequiresPushedAuthorizationRequests(requiresPushedAuthorizationRequests);
         }
 
+        if (request.RequiresDpop is { } requiresDpop)
+        {
+            client.SetRequiresDpop(requiresDpop);
+        }
+
         auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.Updated, client.Id, GetUpdatedDetails(client)));
 
         // Only changed values are written; ModifiedAt is set when saving.
@@ -162,8 +167,9 @@ public sealed class UpdateClientService(
             : $"Back-Channel Logout URI {Quote(client.BackchannelLogoutUri)}";
 
         var pushedAuthorizationRequests = client.RequiresPushedAuthorizationRequests ? "required" : "optional";
+        var dpop = client.RequiresDpop ? "required" : "optional";
 
-        return $"Name '{client.Name}', pushed authorization requests {pushedAuthorizationRequests}, {resource}, {backchannelLogout}";
+        return $"Name '{client.Name}', pushed authorization requests {pushedAuthorizationRequests}, DPoP {dpop}, {resource}, {backchannelLogout}";
     }
 
     private static string Quote(string uri)

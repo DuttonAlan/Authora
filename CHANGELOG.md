@@ -17,6 +17,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The new System Scope `groups` is created at startup. **Authora refuses to start if a regular Scope named `groups` exists**: delete it through the admin API of the previous version first (Scope Names cannot change, and its Clients lose it). `groups` also appears in `scopes_supported` and `claims_supported` of the discovery document.
 - Apply the new migration `PushedAuthorizationRequests`. It adds the table `auth.pushed_authorization_requests` and the Client column `RequiresPushedAuthorizationRequests` (`false` for existing Clients).
 - The discovery document now lists `pushed_authorization_request_endpoint`. Libraries that use pushed authorization requests whenever they are available, e.g. ASP.NET Core 9 and later by default, start sending their authorization requests to `/oauth/par` (rate limited like `/oauth/token`).
+- Apply the new migration `SenderConstrainedTokensWithDpop`. It adds the table `auth.dpop_proofs`, the Client column `RequiresDpop` (`false` for existing Clients), `JwkThumbprint` on Access and Refresh Tokens and `DpopJkt` on Authorization Codes.
+- The discovery document now lists `dpop_signing_alg_values_supported`. Libraries that use DPoP whenever it is available start sending proofs and get DPoP-bound tokens; an API that validates tokens itself must then accept the `DPoP` scheme, see [Bind tokens with DPoP](docs/how-to/bind-tokens-with-dpop.md#accept-dpop-bound-tokens-in-an-api).
+- With `Authora:Dpop:RequireNonce`, all instances must share the Data Protection keys (`Authora:DataProtection`), or a nonce issued by one is rejected by another.
 
 ### Added
 
@@ -30,6 +33,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `resourceIdentifier` in the list of Clients (`GET /api/clients`), and `isReleased` and `apiRoles` in the Groups of the admin API.
 - Pushed authorization requests ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126), [#92](https://github.com/DuttonAlan/Authora/issues/92)): `POST /oauth/par` takes an authorization request from an authenticated Client, validates it like `/oauth/authorize` and returns a single-use `request_uri` that expires after `Authora:OAuth:PushedAuthorizationRequestLifetime` (60 seconds) unless used; the browser then only sends `client_id` and `request_uri`, and the sign-in, second factor and consent pages return to the reference until the authorization response is sent. Optional by default; required per Client (`requiresPushedAuthorizationRequests` in the admin API and interface) or for all Clients (`Authora:OAuth:RequirePushedAuthorizationRequests`, `require_pushed_authorization_requests` in discovery).
 - Log events 6021 – 6023 (stored and rejected pushed requests, rejected references) and 8007 (cleanup of pushed requests).
+- Sender-constrained tokens with DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449), [#93](https://github.com/DuttonAlan/Authora/issues/93)): a token request with a valid proof in the `DPoP` header gets an Access Token bound to the Client's key (`token_type: DPoP`, `cnf.jkt` in introspection responses and JWT Access Tokens); the Refresh Tokens of Public Clients are bound too and need a proof of the same key. `dpop_jkt` at `/oauth/authorize`, or a proof at `/oauth/par`, binds the Authorization Code. Optional by default, required per Client (`requiresDpop` in the admin API and interface). Proofs are checked for `typ`, an asymmetric `alg` (`ES256`, `ES384`, `RS256`, `PS256`), a public `jwk`, `htm`, `htu`, `iat` and, at resources, `ath`, and each is accepted once, also across instances. Server nonces are supported but off. UserInfo and the admin API accept `Authorization: DPoP` with a proof and reject a bound token sent as `Bearer`. New errors `invalid_dpop_proof` and `use_dpop_nonce`; settings `Authora:Dpop:ProofLifetime` and `Authora:Dpop:RequireNonce`. See [Bind tokens with DPoP](docs/how-to/bind-tokens-with-dpop.md).
+- Audit event `oauth.dpop-proof-replayed`, log events 22001 – 22006 (DPoP) and 8008 (cleanup of used proofs).
 
 ### Changed
 
@@ -40,6 +45,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The admin interface pushes its authorization request (`/admin/signin`), so it signs in when pushed authorization requests are required. `/admin/signin` shares the rate limit of `/oauth/token`.
 - `/oauth/authorize` accepts a `request_uri` issued by `/oauth/par`; any other `request_uri` is still rejected with `request_uri_not_supported`.
 - The audit event `client.updated` names whether pushed authorization requests are required.
+- The audit event `client.updated` names whether DPoP is required, and `client.token-issued` whether the token is DPoP-bound and to which key thumbprint.
+- A request to the admin API or UserInfo without a token is answered with the challenges `Bearer` and `DPoP algs="…"`.
+- The CORS policies of the token, pushed authorization request and UserInfo endpoints allow the `DPoP` request header and expose `DPoP-Nonce`.
 
 ## [0.4.0] - 2026-11-24
 

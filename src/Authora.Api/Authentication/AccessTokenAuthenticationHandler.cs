@@ -7,6 +7,8 @@ using System.Text.Encodings.Web;
 
 using Authora.Api.Authorization;
 using Authora.Core.Application.Authorization;
+using Authora.Core.Application.OAuth;
+using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.OAuth.Introspect;
 using Authora.Core.Domain;
 
@@ -18,23 +20,24 @@ namespace Authora.Api.Authentication;
 
 /// <summary>
 ///     Authenticates API requests by an Access Token issued by Authora, sent as <c>Authorization: Bearer</c>
-///     (RFC 6750).
+///     (RFC 6750), or as <c>Authorization: DPoP</c> with a proof of the key it is bound to (RFC 9449).
 /// </summary>
 /// <remarks>
 ///     The token is checked in the database on every request, like the introspection endpoint does, so a revoked
-///     token, a disabled Client or a User who can no longer sign in is rejected right away. Cookies are ignored
+///     token, a disabled Client or a User who can no longer sign in is rejected right away. A DPoP-bound token is only
+///     accepted with the DPoP scheme and a valid proof, see <see cref="ResourceAccessValidator"/>. Cookies are ignored
 ///     (the admin interface's cookie is turned into a Bearer token before, see AdminUiTokenMiddleware), so the API
 ///     cannot be called through cross-site requests of a signed-in browser.
 /// </remarks>
 /// <param name="options">The options of the scheme.</param>
 /// <param name="logger">The LoggerFactory of the handler.</param>
 /// <param name="encoder">The UrlEncoder of the handler.</param>
-/// <param name="accessTokenValidator">The validator of the Access Token.</param>
+/// <param name="resourceAccessValidator">The validator of the Access Token and its DPoP proof.</param>
 public sealed class AccessTokenAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    AccessTokenValidator accessTokenValidator)
+    ResourceAccessValidator resourceAccessValidator)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     /// <summary>
@@ -42,30 +45,39 @@ public sealed class AccessTokenAuthenticationHandler(
     /// </summary>
     public const string SchemeName = "AuthoraBearer";
 
-    private const string BearerPrefix = "Bearer ";
+    // Set while authenticating, read by the challenge: the scheme the token was sent with and why it was rejected.
+    private bool _isDpop;
+
+    private string _error = OAuthErrors.InvalidToken;
 
     /// <inheritdoc/>
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        string? authorization = Request.Headers.Authorization;
+        var request = ResourceAuthorization.Read(Request);
 
-        if (authorization is null || !authorization.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase))
+        if (request is null)
         {
             return AuthenticateResult.NoResult();
         }
 
-        var token = authorization[BearerPrefix.Length..].Trim();
+        _isDpop = request.IsDpop;
 
-        if (token.Length == 0)
+        if (request.AccessToken.Length == 0)
         {
             return AuthenticateResult.Fail("The Access Token is missing.");
         }
 
-        var accessToken = await accessTokenValidator.ValidateAsync(token, Context.RequestAborted);
+        ValidatedAccessToken accessToken;
 
-        if (accessToken is null)
+        try
         {
-            return AuthenticateResult.Fail("The Access Token is not active.");
+            accessToken = await resourceAccessValidator.ValidateAsync(request, Context.RequestAborted);
+        }
+        catch (OAuthException exception)
+        {
+            _error = exception.Error;
+
+            return AuthenticateResult.Fail(exception.Message);
         }
 
         // RFC 8707: a token requested only for other APIs (resource without {Issuer}/api) is not meant for Authora.
@@ -102,10 +114,15 @@ public sealed class AccessTokenAuthenticationHandler(
 
         Response.StatusCode = StatusCodes.Status401Unauthorized;
 
-        // RFC 6750, Section 3: no error code if no token was sent, "invalid_token" if it was rejected.
-        Response.Headers.Append(
-            HeaderNames.WWWAuthenticate,
-            result.Failure is null ? "Bearer" : "Bearer error=\"invalid_token\"");
+        // RFC 6750, Section 3, and RFC 9449, Section 7.1: no error code if no token was sent, then both schemes are
+        // offered; otherwise the error under the scheme the token was sent with, or DPoP for errors of the proof.
+        if (result.Failure is null)
+        {
+            ResourceAuthorization.AppendChallenges(Response);
+            return;
+        }
+
+        ResourceAuthorization.AppendErrorChallenge(Context, _isDpop, _error, description: null);
     }
 
     /// <inheritdoc/>
@@ -115,6 +132,8 @@ public sealed class AccessTokenAuthenticationHandler(
 
         Response.StatusCode = StatusCodes.Status403Forbidden;
 
+        var scheme = _isDpop ? ResourceAuthorization.DpopScheme : ResourceAuthorization.BearerScheme;
+
         // A missing Scope or second factor can be fixed by the Client with a new token, a missing Permission only by
         // an administrator.
         if (Context.Items.ContainsKey(AdministratorMfaHandler.InsufficientAuthenticationItem))
@@ -122,13 +141,13 @@ public sealed class AccessTokenAuthenticationHandler(
             // RFC 9470: the Client sends the User to /authorize with these acr_values to get a stronger token.
             Response.Headers.Append(
                 HeaderNames.WWWAuthenticate,
-                $"Bearer error=\"insufficient_user_authentication\", error_description=\"Multi-factor authentication is required.\", acr_values=\"{AuthenticationContextClasses.MultiFactor}\"");
+                $"{scheme} error=\"insufficient_user_authentication\", error_description=\"Multi-factor authentication is required.\", acr_values=\"{AuthenticationContextClasses.MultiFactor}\"");
         }
         else if (result.Principal?.HasClaim(AccessTokenClaimTypes.Scope, AdminApiScope.Name) == false)
         {
             Response.Headers.Append(
                 HeaderNames.WWWAuthenticate,
-                $"Bearer error=\"insufficient_scope\", scope=\"{AdminApiScope.Name}\"");
+                $"{scheme} error=\"insufficient_scope\", scope=\"{AdminApiScope.Name}\"");
         }
     }
 }

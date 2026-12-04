@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Api.Authentication;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.OAuth;
 
@@ -17,9 +18,10 @@ namespace Authora.Api.OAuth;
 /// <remarks>
 ///     <para>
 ///         <see cref="PolicyName"/> (token, pushed authorization request and revocation endpoints) allows the origins of the Redirect URIs of all
-///         enabled Clients, only <c>POST</c> and only the <c>Content-Type</c> header. <see cref="UserInfoPolicyName"/>
+///         enabled Clients, only <c>POST</c> and only the <c>Content-Type</c> and <c>DPoP</c> headers. <see cref="UserInfoPolicyName"/>
 ///         allows the same origins, <c>GET</c> and <c>POST</c> and only the <c>Authorization</c> header, which carries
-///         the Access Token. Neither allows credentials (cookies), so the Session cookie is never sent along. The
+///         the Access Token, and the <c>DPoP</c> header with its proof. Both let the page read the <c>DPoP-Nonce</c>
+///         header (RFC 9449). Neither allows credentials (cookies), so the Session cookie is never sent along. The
 ///         origins are cached for <see cref="OAuthOptions.CorsOriginsCacheDuration"/>.
 ///     </para>
 ///     <para>
@@ -97,13 +99,15 @@ public sealed class OAuthCorsPolicyProvider(IOptions<OAuthOptions> options, Time
             new CorsPolicyBuilder()
                 .WithOrigins(origins)
                 .WithMethods(HttpMethods.Post)
-                .WithHeaders(HeaderNames.ContentType)
+                .WithHeaders(HeaderNames.ContentType, ResourceAuthorization.DpopScheme)
+                .WithExposedHeaders(ResourceAuthorization.DpopNonceHeader)
                 .DisallowCredentials()
                 .Build(),
             new CorsPolicyBuilder()
                 .WithOrigins(origins)
                 .WithMethods(HttpMethods.Get, HttpMethods.Post)
-                .WithHeaders(HeaderNames.Authorization)
+                .WithHeaders(HeaderNames.Authorization, ResourceAuthorization.DpopScheme)
+                .WithExposedHeaders(ResourceAuthorization.DpopNonceHeader, HeaderNames.WWWAuthenticate)
                 .DisallowCredentials()
                 .Build(),
             now + options.Value.CorsOriginsCacheDuration);

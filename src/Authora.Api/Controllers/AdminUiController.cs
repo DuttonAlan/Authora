@@ -141,10 +141,12 @@ public sealed partial class AdminUiController(
 
         try
         {
-            // The Client of the admin interface is a Public Client, so its client_id authenticates it.
+            // The Client of the admin interface is a Public Client, so its client_id authenticates it. Its tokens stay
+            // on the server, so they are Bearer tokens: no DPoP proof.
             pushed = await pushAuthorizationRequestService.ExecuteAsync(
                 new ClientCredentials(settings.ClientId.ToString(), null),
                 AuthorizationRequest.FromParameters(name => parameters.TryGetValue(name, out var value) ? [value] : []),
+                dpopProofs: [],
                 cancellationToken);
         }
         catch (OAuthException exception)

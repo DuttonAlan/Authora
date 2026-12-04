@@ -120,8 +120,9 @@ public sealed class UserInfoTests(AuthoraApiFactory factory) : IClassFixture<Aut
     {
         using var response = await _client.GetAsync("/oauth/userinfo", TestContext.Current.CancellationToken);
 
+        // Both schemes are offered, DPoP with its algorithms (RFC 9449, Section 7.1).
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
+        Assert.Equal("Bearer, DPoP algs=\"ES256 ES384 RS256 PS256\"", response.Headers.WwwAuthenticate.ToString());
     }
 
     [Fact]

@@ -30,7 +30,7 @@ public sealed class AdminApiAccessTests(AuthoraApiFactory factory) : IClassFixtu
         using var response = await _client.GetAsync(Endpoint, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("Bearer", response.Headers.WwwAuthenticate.ToString());
+        Assert.Equal("Bearer, DPoP algs=\"ES256 ES384 RS256 PS256\"", response.Headers.WwwAuthenticate.ToString());
     }
 
     [Fact]

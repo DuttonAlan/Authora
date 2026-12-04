@@ -109,6 +109,16 @@ Then, in the API:
 
 `scope` only contains the Scopes your API serves, even if the token has more.
 
+### Accept DPoP-bound tokens
+
+An application that uses DPoP sends its token as `Authorization: DPoP <token>` together with a proof in the `DPoP` header. Introspection then reports `"token_type": "DPoP"` and the key the token is bound to:
+
+```json
+{ "active": true, "token_type": "DPoP", "cnf": { "jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I" }, "…": "…" }
+```
+
+Introspection does not check the proof: Authora never sees the request to your API. When the response has `cnf`, the API must check the proof itself, and reject the token if it came as `Bearer`; otherwise the binding protects nothing. See [Accept DPoP-bound tokens in an API](bind-tokens-with-dpop.md#accept-dpop-bound-tokens-in-an-api) for the checks.
+
 ### Use Roles of the API
 
 Instead of keeping its own role table, the API can let Authora manage its roles: on the API's Client page, open **Roles** → **New Role**, e.g. `manager` and `viewer`, and assign them to Users or Groups (see [Manage users and access](manage-users-and-access.md#give-users-roles-in-an-api)). Introspection then returns the User's Roles of **this** API as `roles`, read at each check, so a removed Role takes effect at once. Check it after the Scope, e.g. allow cancelling orders only with `manager`. Another API never sees these Roles, and Authora's own admin Roles never appear.
@@ -158,4 +168,5 @@ Secrets expire after one year by default. Before that, open the `Orders API` Cli
 - [Introspection rules](../reference/oauth-endpoints.md#introspection)
 - [Resources and audiences](../reference/oauth-endpoints.md#resources)
 - [Validate JWT Access Tokens](validate-jwt-access-tokens.md)
+- [Bind tokens with DPoP](bind-tokens-with-dpop.md)
 - [Tokens, Grants and Sessions](../explanation/tokens-and-sessions.md#opaque-or-jwt-access-tokens): why Access Tokens are opaque by default

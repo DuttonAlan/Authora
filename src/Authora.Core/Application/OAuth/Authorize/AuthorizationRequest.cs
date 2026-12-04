@@ -36,6 +36,10 @@ namespace Authora.Core.Application.OAuth.Authorize;
 ///     The <c>request_uri</c>, or null. A value with <see cref="PushedAuthorizationRequest.RequestUriPrefix"/> refers
 ///     to a pushed authorization request (RFC 9126), any other value is not supported.
 /// </param>
+/// <param name="DpopJkt">
+///     The <c>dpop_jkt</c> (RFC 9449, Section 10): the JWK Thumbprint of the key the Authorization Code is bound to,
+///     or null.
+/// </param>
 public sealed record AuthorizationRequest(
     string? ClientId,
     string? RedirectUri,
@@ -52,8 +56,14 @@ public sealed record AuthorizationRequest(
     string? UnsupportedParameter,
     IReadOnlyCollection<string> DuplicateParameters,
     IReadOnlyList<string> Resources,
-    string? RequestUri = null)
+    string? RequestUri = null,
+    string? DpopJkt = null)
 {
+    /// <summary>
+    ///     Name of the <c>dpop_jkt</c> parameter (RFC 9449, Section 10).
+    /// </summary>
+    public const string DpopJktParameter = "dpop_jkt";
+
     /// <summary>
     ///     Name of the <c>request_uri</c> parameter.
     /// </summary>
@@ -81,6 +91,7 @@ public sealed record AuthorizationRequest(
         "prompt",
         "max_age",
         "acr_values",
+        DpopJktParameter,
         ResourceParameter
     ];
 
@@ -130,7 +141,8 @@ public sealed record AuthorizationRequest(
             UnsupportedParameterNames.FirstOrDefault(name => getValues(name).Any(value => !string.IsNullOrEmpty(value))),
             duplicates,
             getValues(ResourceParameter).Where(value => !string.IsNullOrEmpty(value)).Select(value => value!).ToList(),
-            Get(RequestUriParameter));
+            Get(RequestUriParameter),
+            Get(DpopJktParameter));
     }
 
     /// <summary>
@@ -158,7 +170,8 @@ public sealed record AuthorizationRequest(
             new("nonce", Nonce),
             new("prompt", Prompt),
             new("max_age", MaxAge),
-            new("acr_values", AcrValues)
+            new("acr_values", AcrValues),
+            new(DpopJktParameter, DpopJkt)
         };
 
         return parameters

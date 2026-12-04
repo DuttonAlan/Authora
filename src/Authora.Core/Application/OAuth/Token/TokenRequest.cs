@@ -19,6 +19,10 @@ namespace Authora.Core.Application.OAuth.Token;
 /// <param name="Resources">
 ///     The <c>resource</c> values (RFC 8707): the APIs the Access Token is meant for. Null or empty if none were sent.
 /// </param>
+/// <param name="DpopProofs">
+///     The values of the <c>DPoP</c> header (RFC 9449): a proof of the key the tokens are bound to. Null or empty if
+///     it was not sent.
+/// </param>
 public sealed record TokenRequest(
     string? GrantType,
     string? Code,
@@ -27,7 +31,8 @@ public sealed record TokenRequest(
     string? RefreshToken,
     string? Scope,
     ClientCredentials Credentials,
-    IReadOnlyList<string>? Resources = null)
+    IReadOnlyList<string>? Resources = null,
+    IReadOnlyList<string>? DpopProofs = null)
 {
     /// <summary>
     ///     Returns a description without the code, verifier and tokens, so they are not written to logs by accident.

@@ -141,6 +141,14 @@ public sealed class AuthorizationCode
     public IReadOnlyList<Guid> Resources { get; private set; } = [];
 
     /// <summary>
+    ///     The <c>dpop_jkt</c> of the authorization request (RFC 9449, Section 10): the JWK Thumbprint of the key the
+    ///     code is bound to, or <see langword="null"/> if the request named none. A bound code is only exchanged with
+    ///     a DPoP proof signed by that key, so a code stolen on its way through the browser is useless. Set via
+    ///     <see cref="BindToKey(string)"/>.
+    /// </summary>
+    public string? DpopJkt { get; private set; }
+
+    /// <summary>
     ///     The approved Scope Names.
     /// </summary>
     public IReadOnlyList<string> Scopes => ScopeList.Split(Scope);
@@ -232,6 +240,18 @@ public sealed class AuthorizationCode
         }
 
         ConsentId = consent.Id;
+    }
+
+    /// <summary>
+    ///     Binds the code to the key named with <c>dpop_jkt</c>, see <see cref="DpopJkt"/>.
+    /// </summary>
+    /// <param name="jwkThumbprint">The JWK Thumbprint of the public key, see <see cref="JwkThumbprint"/>.</param>
+    /// <exception cref="ArgumentException">Thrown when the value is not a thumbprint.</exception>
+    public void BindToKey(string jwkThumbprint)
+    {
+        JwkThumbprint.EnsureValid(jwkThumbprint, nameof(jwkThumbprint));
+
+        DpopJkt = jwkThumbprint;
     }
 
     /// <summary>

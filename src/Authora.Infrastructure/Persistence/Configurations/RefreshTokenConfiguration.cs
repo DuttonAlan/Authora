@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.ValueObjects;
 
@@ -35,6 +36,9 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
 
         // Used by the cleanup of expired rows, see ExpiredDataCleaner.
         builder.HasIndex(x => x.ExpiresAt);
+
+        builder.Property(x => x.JwkThumbprint)
+            .HasMaxLength(JwkThumbprint.Length);
 
         builder.HasOne(x => x.Grant)
             .WithMany()

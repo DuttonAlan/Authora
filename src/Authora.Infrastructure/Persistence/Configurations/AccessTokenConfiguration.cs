@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.ValueObjects;
 
@@ -41,6 +42,11 @@ public sealed class AccessTokenConfiguration : IEntityTypeConfiguration<AccessTo
             .HasMaxLength(Schemas.ScopeMaxLength);
 
         builder.Ignore(x => x.Scopes);
+
+        builder.Property(x => x.JwkThumbprint)
+            .HasMaxLength(JwkThumbprint.Length);
+
+        builder.Ignore(x => x.IsDpopBound);
 
         // Client Ids (uuid[]), so a changed Resource Identifier does not orphan the token.
         builder.PrimitiveCollection(x => x.Audience)

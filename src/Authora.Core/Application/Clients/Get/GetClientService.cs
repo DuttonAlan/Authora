@@ -64,6 +64,7 @@ public sealed class GetClientService(
             client.IsPkceOptional,
             client.RequiresMfa,
             client.RequiresPushedAuthorizationRequests,
+            client.RequiresDpop,
             GrantTypeNames.ToNames(client.AllowedGrantTypes),
             client.AccessTokenTTL,
             client.RefreshTokenTTL,

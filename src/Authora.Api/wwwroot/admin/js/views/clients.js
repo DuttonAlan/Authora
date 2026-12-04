@@ -161,6 +161,7 @@ export async function detail(context, id) {
                     ['PKCE', client.isPkceOptional ? badge('Optional', 'warn') : 'Required'],
                     ['Multi-factor authentication', client.requiresMfa ? 'Required' : 'Optional'],
                     ['Pushed authorization requests', client.requiresPushedAuthorizationRequests ? 'Required' : 'Optional'],
+                    ['DPoP', client.requiresDpop ? 'Required' : 'Optional'],
                     ['Grant Types', h('span', { class: 'badge-row' }, client.grantTypes.map(grantType => h('code', { class: 'token', text: grantType })))],
                     ['Access Token lifetime', duration(client.accessTokenTTL)],
                     ['Refresh Token lifetime', duration(client.refreshTokenTTL)],
@@ -200,6 +201,13 @@ export async function detail(context, id) {
                     type: 'checkbox',
                     value: client.requiresPushedAuthorizationRequests,
                     help: 'The Client must send its authorization requests to POST /oauth/par first (RFC 9126), so the browser only carries the request_uri.'
+                },
+                {
+                    name: 'requiresDpop',
+                    label: 'Require DPoP',
+                    type: 'checkbox',
+                    value: client.requiresDpop,
+                    help: 'Every token request must carry a DPoP proof (RFC 9449), so all Access Tokens are bound to a key the Client holds. Do not set it for the Client of the admin interface.'
                 }
             ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context))) : null),
         redirectUrisPanel(context, client, canUpdate),

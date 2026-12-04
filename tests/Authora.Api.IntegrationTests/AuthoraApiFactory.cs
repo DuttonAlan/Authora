@@ -269,6 +269,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     The audience of the token, by default the one of a request without <c>resource</c>: Authora if a Scope is a
     ///     System Scope, and every Client that serves one of the Scopes.
     /// </param>
+    /// <param name="jwkThumbprint">The thumbprint of the key the token is bound to with DPoP, or null for a Bearer token.</param>
     /// <returns>The plain-text Access Token.</returns>
     public async Task<string> IssueAccessTokenAsync(
         Guid userId,
@@ -276,7 +277,8 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         DateTime? issuedAt = null,
         Guid? clientId = null,
         IReadOnlyList<string>? authenticationMethods = null,
-        IReadOnlyList<Guid>? audience = null)
+        IReadOnlyList<Guid>? audience = null,
+        string? jwkThumbprint = null)
     {
         await using var scope = Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
@@ -308,6 +310,11 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         var token = secretGenerator.Generate();
         var accessToken = AccessToken.Create(grant.Id, secretHasher.Hash(token), scopes, audience, now, TimeSpan.FromHours(1));
+
+        if (jwkThumbprint is not null)
+        {
+            accessToken.BindToKey(jwkThumbprint);
+        }
 
         context.AddRange(authorizationCode, grant, accessToken);
 

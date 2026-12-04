@@ -13,7 +13,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 5001 – 5027 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027) |
 | 6001 – 6023 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8007 | Cleanup of expired data (including email tokens and, as 8005 – 8007, pending sign-ins, passkey challenges and pushed authorization requests) and audit events |
+| 8001 – 8008 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events |
 | 9001 – 9005 | Signing keys |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
@@ -27,6 +27,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 19001 – 19007 | External identity providers: changes through the admin API, see below |
 | 20001 – 20006, 20008 – 20016, 20021 – 20022 | Sign-in, sign-up and linking through external identity providers, and the requests to them, see below |
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
+| 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
 
 ## Email
 
@@ -195,6 +196,20 @@ See [API Roles](admin-api.md#api-roles). Each event names the API Role, its API 
 | 21006 | Information | API Role … (…) of API … was assigned to Group … (…) | |
 | 21007 | Information | API Role … (…) of API … was removed from Group … (…) | |
 
+## DPoP
+
+See [DPoP](oauth-endpoints.md#dpop). Keys appear only as their JWK Thumbprint, which is public; proofs and nonces are never logged.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 22001 | Information | A DPoP proof for Client … at … was rejected: … | The reason, e.g. a wrong `htu`, an `iat` outside `Authora:Dpop:ProofLifetime` or an invalid signature. Answered with `invalid_dpop_proof`. |
+| 22002 | Warning | A DPoP proof of key … for Client … at … was used again and rejected | A replay, also from another instance; also the audit event `oauth.dpop-proof-replayed`. |
+| 22003 | Warning | The DPoP proof of Client … was signed by key …, but the … is bound to key … | An Authorization Code, Refresh Token or Access Token was used without a proof of its key, possibly after it was stolen. |
+| 22004 | Information | The DPoP proof for Client … at … had no valid nonce | Only with `Authora:Dpop:RequireNonce`; the Client gets a new nonce and retries. |
+| 22005 | Information | Access Token … of Client … was rejected: … | A bound token sent as `Bearer`, or a Bearer token sent with the `DPoP` scheme, at UserInfo or the admin API. |
+| 22006 | Information | Token request of Client … was rejected, because the Client requires DPoP and sent no proof | The Client has `requiresDpop`. |
+| 8008 | Information | Deleted … records of used DPoP proofs that expired before … | Written by the cleanup, without the retention. |
+
 ## Events worth alerting on
 
 | Event Id | Level | Message (shortened) | Meaning |
@@ -209,6 +224,8 @@ See [API Roles](admin-api.md#api-roles). Each event names the API Role, its API 
 | 6005 | Warning | Refresh Token … was used more than once | Possible token theft; the Grant was revoked. |
 | 6006 | Warning | Client … presented a code or token that was issued to Client … | A Client used another Client's token. |
 | 6007 | Warning | Authentication of Client … failed | Wrong or expired Client Secret. |
+| 22002 | Warning | A DPoP proof of key … was used again | A captured request was replayed. |
+| 22003 | Warning | The DPoP proof of Client … was signed by key …, but the … is bound to key … | A bound code or token was used without its key; possible token theft. |
 | 7006 | Warning | No administrator who can sign in exists | Nobody can manage Authora. |
 | 7007 | Warning | … a bootstrap password is still configured | Remove `Authora:Bootstrap:Administrator:Password`. |
 | 7009 | Warning | The Client of the admin interface was not created | The Issuer gives an invalid Redirect URI; the admin interface cannot be used. |

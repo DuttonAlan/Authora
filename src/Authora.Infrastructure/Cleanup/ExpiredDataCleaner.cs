@@ -17,7 +17,7 @@ namespace Authora.Infrastructure.Cleanup;
 
 /// <summary>
 ///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions and email tokens that expired or were revoked more
-///     than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins and passkey challenges as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
+///     than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins, passkey challenges and the records of used DPoP proofs as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
 ///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain.
 /// </summary>
 /// <remarks>
@@ -129,6 +129,14 @@ public sealed class ExpiredDataCleaner(
             cancellationToken);
 
         logger.PushedAuthorizationRequestsDeleted(pushedRequests, now);
+
+        // Without the retention as well: a DPoP proof that expired is rejected for its age, so its record is not needed.
+        var dpopProofs = await DeleteInBatchesAsync(
+            context.UsedDpopProofs.Where(proof => proof.ExpiresAt < now).Select(proof => proof.Id),
+            ids => context.UsedDpopProofs.Where(proof => ids.Contains(proof.Id)),
+            cancellationToken);
+
+        logger.DpopProofsDeleted(dpopProofs, now);
 
         var auditCutoff = now - options.Value.AuditRetention;
         var auditEvents = await DeleteAuditEventsAsync(auditCutoff, cancellationToken);

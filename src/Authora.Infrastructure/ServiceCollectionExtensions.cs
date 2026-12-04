@@ -67,6 +67,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddSingleton<ISecretHasher, Sha256SecretHasher>();
         serviceCollection.AddSingleton<IPasswordHasher, PasswordHasher>();
         serviceCollection.AddSingleton<IPasskeyRelyingParty, Fido2PasskeyRelyingParty>();
+        serviceCollection.AddSingleton<IDpopProofReader, JwtDpopProofReader>();
         serviceCollection.AddSingleton<PemSigningKeyProvider>();
         serviceCollection.AddSingleton<ISigningKeyProvider>(serviceProvider => serviceProvider.GetRequiredService<PemSigningKeyProvider>());
         serviceCollection.AddHostedService<SigningKeyReloadService>();
@@ -94,6 +95,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IAuthorizationCodeRepository, AuthorizationCodeRepository>();
         serviceCollection.AddTransient<IClientRepository, ClientRepository>();
         serviceCollection.AddTransient<IConsentRepository, ConsentRepository>();
+        serviceCollection.AddTransient<IDpopProofRepository, DpopProofRepository>();
         serviceCollection.AddTransient<IEmailTokenRepository, EmailTokenRepository>();
         serviceCollection.AddTransient<IGroupRepository, GroupRepository>();
         serviceCollection.AddTransient<IMfaRepository, MfaRepository>();

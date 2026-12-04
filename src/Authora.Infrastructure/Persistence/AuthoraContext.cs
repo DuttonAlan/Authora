@@ -114,6 +114,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     /// <summary>
+    ///     The accepted DPoP proofs (RFC 9449) in the <c>auth</c> schema, which reject replays.
+    /// </summary>
+    public DbSet<UsedDpopProof> UsedDpopProofs => Set<UsedDpopProof>();
+
+    /// <summary>
     ///     The Consents of Users for Clients in the <c>auth</c> schema. Their Scopes are loaded and saved with them.
     /// </summary>
     public DbSet<Consent> Consents => Set<Consent>();

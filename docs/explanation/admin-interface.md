@@ -36,6 +36,7 @@ sequenceDiagram
 - The server runs the flow, keeps `state` and the PKCE verifier, and exchanges the code itself. It pushes the authorization request ([pushed authorization requests](../reference/oauth-endpoints.md#pushed-authorization-requests)), so the browser only carries a reference, and signing in works when Authora requires pushed requests for all Clients.
 - The tokens live only in an encrypted, `HttpOnly` cookie. JavaScript cannot read it.
 - For each `/api/*` request, Authora turns the cookie into a Bearer token before authentication, so the admin API code is unchanged.
+- The tokens are Bearer tokens, not [DPoP-bound](tokens-and-sessions.md#bearer-and-dpop-bound-tokens): they never leave the server, so there is nothing in the browser a key would protect. Do not require DPoP for the `Authora Admin UI` Client.
 
 A malicious script could still act as the administrator while the page is open, but it cannot take the tokens away. The strict Content Security Policy is what keeps such scripts out in the first place.
 

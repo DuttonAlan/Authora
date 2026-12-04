@@ -35,6 +35,7 @@ Using Authora:
 - [Receive back-channel logout](how-to/receive-back-channel-logout.md)
 - [Protect an API with introspection](how-to/protect-an-api.md)
 - [Validate JWT Access Tokens](how-to/validate-jwt-access-tokens.md)
+- [Bind tokens with DPoP](how-to/bind-tokens-with-dpop.md)
 - [Manage users and access](how-to/manage-users-and-access.md)
 - [Require multi-factor authentication](how-to/require-multi-factor-authentication.md)
 - [Sign in with Google](how-to/sign-in-with-google.md)

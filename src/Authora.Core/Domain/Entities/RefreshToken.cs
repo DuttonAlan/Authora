@@ -60,6 +60,14 @@ public sealed class RefreshToken
     public DateTime? ConsumedAt { get; private set; }
 
     /// <summary>
+    ///     The JWK Thumbprint (RFC 7638) of the key the token is bound to with DPoP (RFC 9449), or
+    ///     <see langword="null"/> if it is not bound. Only Refresh Tokens of Public Clients are bound (RFC 9449,
+    ///     Section 5): a bound token is only exchanged with a DPoP proof signed by that key, and the tokens it is
+    ///     exchanged for keep the binding. Set via <see cref="BindToKey(string)"/>.
+    /// </summary>
+    public string? JwkThumbprint { get; private set; }
+
+    /// <summary>
     ///     Creates a new Refresh Token.
     /// </summary>
     /// <param name="grantId">The Id of the Grant the token belongs to.</param>
@@ -81,6 +89,18 @@ public sealed class RefreshToken
             CreatedAt = now,
             ExpiresAt = now + lifetime
         };
+    }
+
+    /// <summary>
+    ///     Binds the token to the key of the DPoP proofs (RFC 9449) the Client sent, see <see cref="JwkThumbprint"/>.
+    /// </summary>
+    /// <param name="jwkThumbprint">The JWK Thumbprint of the public key, see <see cref="Domain.JwkThumbprint"/>.</param>
+    /// <exception cref="ArgumentException">Thrown when the value is not a thumbprint.</exception>
+    public void BindToKey(string jwkThumbprint)
+    {
+        Domain.JwkThumbprint.EnsureValid(jwkThumbprint, nameof(jwkThumbprint));
+
+        JwkThumbprint = jwkThumbprint;
     }
 
     /// <summary>

@@ -28,6 +28,15 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 
 Lifetimes of Access and Refresh Tokens are set per Client, in the admin interface or API: Access Tokens 3600 seconds by default (at most 1 day), Refresh Tokens 86400 seconds by default (at most 90 days, and always longer than the Access Token lifetime).
 
+## DPoP
+
+Sender-constrained tokens with DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), see [DPoP](oauth-endpoints.md#dpop). DPoP is always available; whether a Client must use it is set per Client (`requiresDpop`).
+
+| Setting | Default | Limits | Meaning |
+|---|---|---|---|
+| `Authora:Dpop:ProofLifetime` | `00:01:00` | 1 second to 10 minutes | How far the `iat` of a proof may lie before or after the server's time. An accepted proof is remembered this long in `auth.dpop_proofs` to reject its reuse. |
+| `Authora:Dpop:RequireNonce` | `false` | | Whether proofs must contain a server nonce (RFC 9449, Section 8). A proof without one is answered with `use_dpop_nonce` and a nonce in the `DPoP-Nonce` header. Nonces are protected with the Data Protection keys and accepted for 5 to 10 minutes, so all instances must share the keys, see [Data Protection](#data-protection). |
+
 ## OpenID Connect
 
 | Setting | Default | Limits | Description |
@@ -106,7 +115,7 @@ The forwarded headers are only read when one of the lists is set. See [Configure
 
 | Setting | Default | Description |
 |---|---|---|
-| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps and the Client Secrets of identity providers, shared by all instances. **Back it up**: without the keys, no authenticator app works any more and every identity provider needs its Client Secret set again. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory. The container image sets `/var/lib/authora/keys`. |
+| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers and the DPoP server nonces, shared by all instances. **Back it up**: without the keys, no authenticator app works any more and every identity provider needs its Client Secret set again. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory. The container image sets `/var/lib/authora/keys`. |
 | `Authora:DataProtection:CertificatePath` | not set | PKCS#12 file (`.pfx`) with a certificate and its private key that encrypts the keys at rest. Requires `KeysPath`. |
 | `Authora:DataProtection:CertificatePassword` | not set | Password of the certificate file. |
 
@@ -176,7 +185,7 @@ A background service deletes expired data.
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:Cleanup:Interval` | `01:00:00` | 1 minute to 1 day | How often the cleanup runs. The first run is one interval after startup. |
-| `Authora:Cleanup:Retention` | `7.00:00:00` | at least 1 day | How long Authorization Codes, Grants, tokens, Sessions and the one-time tokens of email links are kept after they expired or were revoked. Pending sign-ins, passkey challenges and pushed authorization requests are deleted as soon as they expired (or, for pushed requests, were used). Reuse of a consumed code or Refresh Token is only detected while its row exists. Grants approved in a Session that is not revoked are kept until it is, so its Clients can still be notified (back-channel logout). |
+| `Authora:Cleanup:Retention` | `7.00:00:00` | at least 1 day | How long Authorization Codes, Grants, tokens, Sessions and the one-time tokens of email links are kept after they expired or were revoked. Pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs are deleted as soon as they expired (or, for pushed requests, were used). Reuse of a consumed code or Refresh Token is only detected while its row exists. Grants approved in a Session that is not revoked are kept until it is, so its Clients can still be notified (back-channel logout). |
 | `Authora:Cleanup:BatchSize` | `1000` | 1 to 10000 | Rows deleted per statement. |
 | `Authora:Cleanup:AuditRetention` | `365.00:00:00` | at least 30 days | How long audit events are kept. |
 

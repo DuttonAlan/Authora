@@ -41,7 +41,7 @@ curl https://auth.example.com/oauth/token \
   -d resource=https://orders.example.com
 ```
 
-Tokens for the admin API, UserInfo and the admin interface (`{Issuer}/api`) are always opaque, so revocation stays immediate where Authora itself is the resource. The token response looks the same for both formats (`token_type` is `Bearer`); applications need not know the format.
+Tokens for the admin API, UserInfo and the admin interface (`{Issuer}/api`) are always opaque, so revocation stays immediate where Authora itself is the resource. The token response looks the same for both formats (`token_type` is `Bearer`, or `DPoP` for a token bound with [DPoP](bind-tokens-with-dpop.md)); applications need not know the format.
 
 ## 3. Check each token in the API
 
@@ -77,6 +77,7 @@ For each request, reject the token with `401` unless **all** of these hold:
 3. **Issuer:** `iss` is exactly the Issuer of Authora.
 4. **Audience:** `aud` is exactly the API's Resource Identifier. A token for another API is signed by the same keys.
 5. **Expiry:** `exp` is in the future. Allow at most a minute of clock skew.
+6. **Binding:** if the token has `cnf`, it is bound to a key with DPoP: accept it only as `Authorization: DPoP` with a proof whose key has the thumbprint `cnf.jkt`, see [Accept DPoP-bound tokens in an API](bind-tokens-with-dpop.md#accept-dpop-bound-tokens-in-an-api). Never accept it as a Bearer token.
 
 Then authorize as with introspection: reject with `403` if `scope` lacks the Scope the endpoint needs, and use `sub` for the User. If `sub` equals `client_id`, no User is involved: the Client obtained the token for itself with `client_credentials`, and `auth_time`, `acr` and `amr` are missing. `acr` and `amr` tell how the User signed in, e.g. to require `urn:authora:acr:mfa` for sensitive endpoints. `scope` contains only the Scopes the API serves.
 

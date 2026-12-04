@@ -129,13 +129,14 @@ public sealed class IntrospectTokenService(
             Scope: string.Join(' ', visibleScopes),
             ClientId: accessToken.ClientId.ToString(),
             Subject: accessToken.Subject,
-            TokenType: Token.TokenResponse.BearerTokenType,
+            TokenType: accessToken.JwkThumbprint is null ? Token.TokenResponse.BearerTokenType : Token.TokenResponse.DpopTokenType,
             ExpiresAt: ToUnixTime(accessToken.ExpiresAt),
             IssuedAt: ToUnixTime(accessToken.IssuedAt),
             Issuer: options.Value.Issuer,
             Audience: audience.Count == 0 ? null : audience,
             Roles: applicationClaims.RoleNames.Count == 0 ? null : applicationClaims.RoleNames,
-            Groups: applicationClaims.GroupNames.Count == 0 ? null : applicationClaims.GroupNames);
+            Groups: applicationClaims.GroupNames.Count == 0 ? null : applicationClaims.GroupNames,
+            Confirmation: accessToken.JwkThumbprint is { } jwkThumbprint ? new KeyConfirmation(jwkThumbprint) : null);
     }
 
     private async Task<IntrospectionResponse?> IntrospectRefreshTokenAsync(Guid callerId, string token, CancellationToken cancellationToken)

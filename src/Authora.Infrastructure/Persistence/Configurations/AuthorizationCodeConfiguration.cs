@@ -51,6 +51,9 @@ public sealed class AuthorizationCodeConfiguration : IEntityTypeConfiguration<Au
         builder.Property(x => x.Nonce)
             .HasMaxLength(AuthorizationCode.NonceMaxLength);
 
+        builder.Property(x => x.DpopJkt)
+            .HasMaxLength(JwkThumbprint.Length);
+
         builder.Property(x => x.AuthenticationMethod)
             .IsRequired()
             .HasMaxLength(AuthenticationMethods.MaxLength);

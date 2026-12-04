@@ -26,6 +26,7 @@ using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
+using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.Oidc;
 using Authora.Infrastructure;
 using Authora.Infrastructure.Cleanup;
@@ -98,6 +99,9 @@ builder.Services.AddSingleton<IProviderSecretProtector, DataProtectionProviderSe
 builder.Services.AddSingleton<ExternalSignInCookie>();
 builder.Services.AddSingleton<ExternalLinkCookie>();
 
+// DPoP server nonces are protected with the same keys, so every instance that shares the key ring accepts them.
+builder.Services.AddSingleton<IDpopNonceIssuer, DataProtectionDpopNonceIssuer>();
+
 builder.Services.AddHsts(options =>
 {
     options.MaxAge = TimeSpan.FromDays(365);
@@ -123,6 +127,9 @@ dataProtection.Apply(builder.Services.AddDataProtection().SetApplicationName("Au
 
 builder.Services.AddOptions<OAuthOptions>()
     .Bind(builder.Configuration.GetSection(OAuthOptions.SectionName))
+    .ValidateOnStart();
+builder.Services.AddOptions<DpopOptions>()
+    .Bind(builder.Configuration.GetSection(DpopOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<OidcOptions>()
     .Bind(builder.Configuration.GetSection(OidcOptions.SectionName))

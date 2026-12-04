@@ -60,6 +60,7 @@ using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Application.OAuth.ClientAuthentication;
+using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.OAuth.Introspect;
 using Authora.Core.Application.OAuth.PushedAuthorization.Consume;
 using Authora.Core.Application.OAuth.PushedAuthorization.Push;
@@ -258,6 +259,10 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ValidateAuthorizationRequestService>();
         serviceCollection.AddTransient<PushAuthorizationRequestService>();
         serviceCollection.AddTransient<ConsumePushedAuthorizationRequestService>();
+
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<DpopOptions>, DpopOptionsValidator>());
+        serviceCollection.AddTransient<DpopProofValidator>();
+        serviceCollection.AddTransient<ResourceAccessValidator>();
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcOptionsValidator>());
         serviceCollection.AddTransient<GetUserInfoService>();
