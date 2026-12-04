@@ -145,7 +145,7 @@ A value that is no enabled API, was not approved, serves none of the Scopes, or 
 
 | Parameter | Rule |
 |---|---|
-| `code` | Required. Single use; valid for `Authora:OAuth:AuthorizationCodeLifetime` (1 minute), and only while the Session in which the User approved the request is active: after the User signs out, the code gets `invalid_grant`. A code bound with `dpop_jkt` needs a DPoP proof of that key (`invalid_grant` otherwise). |
+| `code` | Required. Single use; valid for `Authora:OAuth:AuthorizationCodeLifetime` (1 minute), and only while the Session in which the User approved the request is active: after the User signs out, the code gets `invalid_grant`. A code bound with `dpop_jkt` needs a DPoP proof of that key (`invalid_grant` otherwise, without using it up or counting as reuse). |
 | `code_verifier` | Required if the authorization request had a `code_challenge`, and must match it. Otherwise must not be sent, see [PKCE](#pkce). |
 | `redirect_uri` | Required if it was sent in the authorization request, and then identical. |
 | Client authentication | See above. Must be the Client the code was issued to. |
@@ -212,7 +212,7 @@ A token request may carry a DPoP proof ([RFC 9449](https://www.rfc-editor.org/rf
 - A failed check is answered with `400 invalid_dpop_proof` **before** the code or Refresh Token is used, so the Client can retry.
 - A Client with `requiresDpop` (see [admin API](admin-api.md#clients)) must send a proof with every token request (`invalid_dpop_proof` otherwise). Without the setting, a request without a proof gets a Bearer token.
 - **Refresh Tokens of Public Clients** issued with a proof are bound to its key too; refreshing needs a proof of that key, and the new Refresh Token keeps the binding. A Public Client's unbound Refresh Token becomes bound with the first refresh that carries a proof. Refresh Tokens of Confidential Clients are never bound.
-- `dpop_jkt` at `/oauth/authorize`, or a proof at `/oauth/par`, binds the **Authorization Code** to a key; exchanging it needs a proof of that key (`invalid_grant`).
+- `dpop_jkt` at `/oauth/authorize`, or a proof at `/oauth/par`, binds the **Authorization Code** to a key; exchanging it needs a proof of that key (`invalid_grant`). A bound code or Refresh Token sent without a proof of its key is rejected before it is used and before reuse detection, so someone who stole it, even after it was used, can neither use it up nor revoke the Grant.
 - A bound Access Token has `cnf: {"jkt": "…"}` in introspection responses and JWT Access Tokens. UserInfo and the admin API accept it only as `Authorization: DPoP` with a proof that also has `ath`, the Base64url SHA-256 hash of the token; see [UserInfo](openid-connect.md#userinfo).
 - Replays are logged (22002) and recorded as the audit event `oauth.dpop-proof-replayed`.
 

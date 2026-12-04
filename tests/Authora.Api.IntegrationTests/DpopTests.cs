@@ -372,31 +372,101 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
         var parameters = AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid");
         parameters["dpop_jkt"] = key.Thumbprint;
 
-        // Each attempt consumes its code, so each gets its own.
-        var withoutProof = await GetCodeAsync(parameters);
-        using (var response = await PostTokenAsync(_client, CodeForm(clientId, redirectUri, withoutProof), basicClientId: null))
+        var code = await GetCodeAsync(parameters);
+        var form = CodeForm(clientId, redirectUri, code);
+
+        // Without the key the code is rejected, but not used up: a stolen code cannot spoil the Client's exchange.
+        using (var response = await PostTokenAsync(_client, form, basicClientId: null))
         {
             await AssertOAuthErrorAsync(response, "invalid_grant");
         }
 
-        var withOtherKey = await GetCodeAsync(parameters);
-        using (var response = await PostTokenAsync(_client, CodeForm(clientId, redirectUri, withOtherKey), basicClientId: null, otherKey.CreateProof("POST", TokenPath)))
+        using (var response = await PostTokenAsync(_client, form, basicClientId: null, otherKey.CreateProof("POST", TokenPath)))
         {
             await AssertOAuthErrorAsync(response, "invalid_grant");
         }
 
-        var withKey = await GetCodeAsync(parameters);
-
-        // An invalid proof is rejected before the code is used, so the code still works with a valid one.
-        using (var response = await PostTokenAsync(_client, CodeForm(clientId, redirectUri, withKey), basicClientId: null, key.CreateProof("GET", TokenPath)))
+        // An invalid proof is rejected before the code is used as well.
+        using (var response = await PostTokenAsync(_client, form, basicClientId: null, key.CreateProof("GET", TokenPath)))
         {
             await AssertOAuthErrorAsync(response, "invalid_dpop_proof");
         }
 
-        using var exchange = await PostTokenAsync(_client, CodeForm(clientId, redirectUri, withKey), basicClientId: null, key.CreateProof("POST", TokenPath));
+        using var exchange = await PostTokenAsync(_client, form, basicClientId: null, key.CreateProof("POST", TokenPath));
         var tokens = await ReadJsonAsync(exchange, HttpStatusCode.OK);
 
         Assert.Equal("DPoP", tokens.GetProperty("token_type").GetString());
+    }
+
+    [Fact]
+    public async Task SpentBoundCode_WithoutTheKey_DoesNotRevokeTheGrant()
+    {
+        using var key = DpopKey.Create();
+        using var otherKey = DpopKey.Create();
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
+
+        var parameters = AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid");
+        parameters["dpop_jkt"] = key.Thumbprint;
+
+        var form = CodeForm(clientId, redirectUri, await GetCodeAsync(parameters));
+
+        using var exchange = await PostTokenAsync(_client, form, basicClientId: null, key.CreateProof("POST", TokenPath));
+        var tokens = await ReadJsonAsync(exchange, HttpStatusCode.OK);
+
+        // Replaying the spent code without the key, or with another key, must not count as reuse.
+        using (var replay = await PostTokenAsync(_client, form, basicClientId: null))
+        {
+            await AssertOAuthErrorAsync(replay, "invalid_grant");
+        }
+
+        using (var replay = await PostTokenAsync(_client, form, basicClientId: null, otherKey.CreateProof("POST", TokenPath)))
+        {
+            await AssertOAuthErrorAsync(replay, "invalid_grant");
+        }
+
+        Assert.DoesNotContain(AuditEventTypes.OAuth.AuthorizationCodeReused, await GetAuditTypesOfActorAsync(clientId));
+
+        using var refresh = await PostTokenAsync(_client, RefreshForm(clientId, tokens.GetProperty("refresh_token").GetString()!), basicClientId: null, key.CreateProof("POST", TokenPath));
+        await ReadJsonAsync(refresh, HttpStatusCode.OK);
+
+        // The key holder replaying the code is still reuse, which revokes the Grant.
+        using (var reuse = await PostTokenAsync(_client, form, basicClientId: null, key.CreateProof("POST", TokenPath)))
+        {
+            await AssertOAuthErrorAsync(reuse, "invalid_grant");
+        }
+
+        Assert.Contains(AuditEventTypes.OAuth.AuthorizationCodeReused, await GetAuditTypesOfActorAsync(clientId));
+    }
+
+    [Fact]
+    public async Task SpentBoundRefreshToken_WithoutTheKey_DoesNotRevokeTheGrant()
+    {
+        using var key = DpopKey.Create();
+        using var otherKey = DpopKey.Create();
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
+        var code = await GetCodeAsync(AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid"));
+
+        using var exchange = await PostTokenAsync(_client, CodeForm(clientId, redirectUri, code), basicClientId: null, key.CreateProof("POST", TokenPath));
+        var spent = (await ReadJsonAsync(exchange, HttpStatusCode.OK)).GetProperty("refresh_token").GetString()!;
+
+        using var refresh = await PostTokenAsync(_client, RefreshForm(clientId, spent), basicClientId: null, key.CreateProof("POST", TokenPath));
+        var current = (await ReadJsonAsync(refresh, HttpStatusCode.OK)).GetProperty("refresh_token").GetString()!;
+
+        // A stolen, already rotated token without the key, or with the attacker's own key, must not end the Grant.
+        using (var replay = await PostTokenAsync(_client, RefreshForm(clientId, spent), basicClientId: null))
+        {
+            await AssertOAuthErrorAsync(replay, "invalid_grant");
+        }
+
+        using (var replay = await PostTokenAsync(_client, RefreshForm(clientId, spent), basicClientId: null, otherKey.CreateProof("POST", TokenPath)))
+        {
+            await AssertOAuthErrorAsync(replay, "invalid_grant");
+        }
+
+        Assert.DoesNotContain(AuditEventTypes.OAuth.RefreshTokenReused, await GetAuditTypesOfActorAsync(clientId));
+
+        using var next = await PostTokenAsync(_client, RefreshForm(clientId, current), basicClientId: null, key.CreateProof("POST", TokenPath));
+        await ReadJsonAsync(next, HttpStatusCode.OK);
     }
 
     [Fact]
@@ -880,6 +950,20 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
 
         return await context.AuditEvents
             .Where(auditEvent => auditEvent.TargetId == clientId.ToString())
+            .Select(auditEvent => auditEvent.Type)
+            .ToListAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    ///     The types of the audit events recorded for requests of a Client, e.g. reuse events, whose target is the User.
+    /// </summary>
+    private async Task<List<string>> GetAuditTypesOfActorAsync(Guid clientId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        return await context.AuditEvents
+            .Where(auditEvent => auditEvent.ActorClientId == clientId)
             .Select(auditEvent => auditEvent.Type)
             .ToListAsync(TestContext.Current.CancellationToken);
     }

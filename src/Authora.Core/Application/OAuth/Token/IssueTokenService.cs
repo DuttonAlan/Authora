@@ -277,6 +277,15 @@ public sealed class IssueTokenService(
             throw invalidCode;
         }
 
+        // RFC 9449, Section 10: a code bound with dpop_jkt is only exchanged with a proof of that key. Checked before
+        // the code is consumed and before reuse detection, so a stolen code, spent or not, can neither use it up nor
+        // revoke the Grant issued from it without the key.
+        if (authorizationCode.DpopJkt is { } boundKey && !string.Equals(boundKey, dpopKey, StringComparison.Ordinal))
+        {
+            logger.DpopKeyMismatch(client.Id, dpopKey, $"Authorization Code {authorizationCode.Id}", boundKey);
+            throw new OAuthException(OAuthErrors.InvalidGrant, "The Authorization Code is bound to a key (dpop_jkt), and the token request needs a DPoP proof of that key.");
+        }
+
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
         // Consume first, so the code is single-use no matter which of the following checks fails.
@@ -325,13 +334,6 @@ public sealed class IssueTokenService(
         {
             // PKCE was made required again after the code was issued.
             throw new OAuthException(OAuthErrors.InvalidGrant, "PKCE is required, but the authorization request contained no code_challenge.");
-        }
-
-        // RFC 9449, Section 10: a code bound with dpop_jkt is only exchanged with a proof of that key.
-        if (authorizationCode.DpopJkt is { } boundKey && !string.Equals(boundKey, dpopKey, StringComparison.Ordinal))
-        {
-            logger.DpopKeyMismatch(client.Id, dpopKey, $"Authorization Code {authorizationCode.Id}", boundKey);
-            throw new OAuthException(OAuthErrors.InvalidGrant, "The Authorization Code is bound to a key (dpop_jkt), and the token request needs a DPoP proof of that key.");
         }
 
         // Multi-factor authentication was required for the Client after the code was issued without it.
@@ -452,6 +454,15 @@ public sealed class IssueTokenService(
             throw invalidToken;
         }
 
+        // RFC 9449, Section 5: a bound Refresh Token is only exchanged with a proof of its key. Checked before reuse
+        // detection and before it is consumed, so a stolen token, spent or not, cannot end the Client's Grant or
+        // invalidate the token without the key.
+        if (refreshToken.JwkThumbprint is { } boundKey && !string.Equals(boundKey, dpopKey, StringComparison.Ordinal))
+        {
+            logger.DpopKeyMismatch(client.Id, dpopKey, $"Refresh Token {refreshToken.Id}", boundKey);
+            throw new OAuthException(OAuthErrors.InvalidGrant, "The Refresh Token is bound to a key, and the token request needs a DPoP proof of that key.");
+        }
+
         if (grant.IsRevoked)
         {
             throw invalidToken;
@@ -469,14 +480,6 @@ public sealed class IssueTokenService(
         if (refreshToken.IsExpired(now) || grant.IsExpired(now))
         {
             throw invalidToken;
-        }
-
-        // RFC 9449, Section 5: a bound Refresh Token is only exchanged with a proof of its key. Checked before it is
-        // consumed, so a stolen token without the key cannot invalidate it for the Client.
-        if (refreshToken.JwkThumbprint is { } boundKey && !string.Equals(boundKey, dpopKey, StringComparison.Ordinal))
-        {
-            logger.DpopKeyMismatch(client.Id, dpopKey, $"Refresh Token {refreshToken.Id}", boundKey);
-            throw new OAuthException(OAuthErrors.InvalidGrant, "The Refresh Token is bound to a key, and the token request needs a DPoP proof of that key.");
         }
 
         var scopes = grant.Scopes;
