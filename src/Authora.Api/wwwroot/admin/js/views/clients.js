@@ -160,6 +160,7 @@ export async function detail(context, id) {
                     ['Consent', client.isFirstParty ? 'First-party: not asked' : 'Asked on every sign-in'],
                     ['PKCE', client.isPkceOptional ? badge('Optional', 'warn') : 'Required'],
                     ['Multi-factor authentication', client.requiresMfa ? 'Required' : 'Optional'],
+                    ['Pushed authorization requests', client.requiresPushedAuthorizationRequests ? 'Required' : 'Optional'],
                     ['Grant Types', h('span', { class: 'badge-row' }, client.grantTypes.map(grantType => h('code', { class: 'token', text: grantType })))],
                     ['Access Token lifetime', duration(client.accessTokenTTL)],
                     ['Refresh Token lifetime', duration(client.refreshTokenTTL)],
@@ -192,6 +193,13 @@ export async function detail(context, id) {
                     type: 'checkbox',
                     value: client.backchannelLogoutSessionRequired,
                     help: 'Authora always sends sid; this records what the Client expects.'
+                },
+                {
+                    name: 'requiresPushedAuthorizationRequests',
+                    label: 'Require pushed authorization requests',
+                    type: 'checkbox',
+                    value: client.requiresPushedAuthorizationRequests,
+                    help: 'The Client must send its authorization requests to POST /oauth/par first (RFC 9126), so the browser only carries the request_uri.'
                 }
             ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context))) : null),
         redirectUrisPanel(context, client, canUpdate),

@@ -16,7 +16,7 @@ namespace Authora.Api.OAuth;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <see cref="PolicyName"/> (token and revocation endpoints) allows the origins of the Redirect URIs of all
+///         <see cref="PolicyName"/> (token, pushed authorization request and revocation endpoints) allows the origins of the Redirect URIs of all
 ///         enabled Clients, only <c>POST</c> and only the <c>Content-Type</c> header. <see cref="UserInfoPolicyName"/>
 ///         allows the same origins, <c>GET</c> and <c>POST</c> and only the <c>Authorization</c> header, which carries
 ///         the Access Token. Neither allows credentials (cookies), so the Session cookie is never sent along. The

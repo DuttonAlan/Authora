@@ -126,6 +126,11 @@ public sealed class UpdateClientService(
             client.SetMaxAccessTokenLifetime(maxAccessTokenLifetime);
         }
 
+        if (request.RequiresPushedAuthorizationRequests is { } requiresPushedAuthorizationRequests)
+        {
+            client.SetRequiresPushedAuthorizationRequests(requiresPushedAuthorizationRequests);
+        }
+
         auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.Updated, client.Id, GetUpdatedDetails(client)));
 
         // Only changed values are written; ModifiedAt is set when saving.
@@ -156,7 +161,9 @@ public sealed class UpdateClientService(
             ? "no Back-Channel Logout URI"
             : $"Back-Channel Logout URI {Quote(client.BackchannelLogoutUri)}";
 
-        return $"Name '{client.Name}', {resource}, {backchannelLogout}";
+        var pushedAuthorizationRequests = client.RequiresPushedAuthorizationRequests ? "required" : "optional";
+
+        return $"Name '{client.Name}', pushed authorization requests {pushedAuthorizationRequests}, {resource}, {backchannelLogout}";
     }
 
     private static string Quote(string uri)

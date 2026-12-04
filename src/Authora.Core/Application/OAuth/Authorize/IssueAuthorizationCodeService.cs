@@ -16,6 +16,7 @@ namespace Authora.Core.Application.OAuth.Authorize;
 /// <param name="authorizationCodeRepository">An Instance of a IAuthorizationCodeRepository to store the code.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="consentRepository">An Instance of a IConsentRepository to bind the code to the Consent of the User.</param>
+/// <param name="pushedAuthorizationRequestRepository">An Instance of a IPushedAuthorizationRequestRepository to consume a pushed request.</param>
 /// <param name="secretGenerator">The generator for the random code.</param>
 /// <param name="secretHasher">The hasher for the stored code.</param>
 /// <param name="timeProvider">The TimeProvider for the creation time and expiry.</param>
@@ -25,6 +26,7 @@ public sealed class IssueAuthorizationCodeService(
     IAuthorizationCodeRepository authorizationCodeRepository,
     IUserRepository userRepository,
     IConsentRepository consentRepository,
+    IPushedAuthorizationRequestRepository pushedAuthorizationRequestRepository,
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
@@ -40,9 +42,12 @@ public sealed class IssueAuthorizationCodeService(
     /// <param name="authenticatedAt">When the User last authenticated in the Session (UTC), for <c>auth_time</c> in the ID Token.</param>
     /// <param name="authenticationMethods">The authentication methods the User completed in the Session, e.g. <c>pwd</c>.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The plain-text code, which is only sent to the Client.</returns>
+    /// <returns>
+    ///     The plain-text code, which is only sent to the Client, or null if the request was pushed and its reference
+    ///     was used for another response or has expired in the meantime.
+    /// </returns>
     /// <exception cref="InvalidOperationException">Thrown when the User does not exist or cannot sign in.</exception>
-    public async Task<string> ExecuteAsync(
+    public async Task<string?> ExecuteAsync(
         ValidatedAuthorizationRequest request,
         Guid userId,
         Guid sessionId,
@@ -85,7 +90,25 @@ public sealed class IssueAuthorizationCodeService(
             authorizationCode.BindToConsent(consent);
         }
 
+        // A pushed request is consumed together with saving the code, so it leads to exactly one code.
+        await using var transaction = request.PushedAuthorizationRequestId is null
+            ? null
+            : await pushedAuthorizationRequestRepository.BeginTransactionAsync(cancellationToken);
+
+        if (request.PushedAuthorizationRequestId is { } pushedRequestId
+            && !await pushedAuthorizationRequestRepository.TryConsume(pushedRequestId, authorizationCode.CreatedAt, cancellationToken))
+        {
+            logger.RequestUriRejected(request.Client.Id.ToString(), "was already used or has expired");
+
+            return null;
+        }
+
         await authorizationCodeRepository.CreateAuthorizationCode(authorizationCode, cancellationToken);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         logger.AuthorizationCodeIssued(authorizationCode.Id, request.Client.Id, user.Id, authorizationCode.Scope);
 

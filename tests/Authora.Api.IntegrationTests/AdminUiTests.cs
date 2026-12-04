@@ -91,13 +91,23 @@ public sealed class AdminUiTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Contains("httponly", signInCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=lax", signInCookie, StringComparison.OrdinalIgnoreCase);
 
-        // The verifier never leaves the server, only its challenge.
+        // The request is pushed (RFC 9126), so the browser only gets its reference; the verifier never leaves the server.
         var location = start.Headers.Location!.OriginalString;
         var authorize = QueryHelpers.ParseQuery(location[location.IndexOf('?', StringComparison.Ordinal)..]);
         Assert.StartsWith("/oauth/authorize?", location, StringComparison.Ordinal);
-        Assert.Equal(RedirectUri, authorize["redirect_uri"].Single());
-        Assert.Equal("S256", authorize["code_challenge_method"].Single());
-        Assert.False(authorize.ContainsKey("code_verifier"));
+        Assert.Equal(["client_id", "request_uri"], authorize.Keys.Order(StringComparer.Ordinal));
+        Assert.StartsWith("urn:ietf:params:oauth:request_uri:", authorize["request_uri"].Single(), StringComparison.Ordinal);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var pushed = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().PushedAuthorizationRequests
+                .OrderByDescending(request => request.CreatedAt)
+                .FirstAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal([RedirectUri], pushed.GetValues("redirect_uri"));
+            Assert.Equal(["S256"], pushed.GetValues("code_challenge_method"));
+            Assert.DoesNotContain("code_verifier", pushed.Parameters, StringComparison.Ordinal);
+        }
 
         // First-party: no consent screen.
         using var authorization = await SendAsync(HttpMethod.Get, location, $"{SessionCookie.Name}={sessionToken}");

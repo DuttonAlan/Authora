@@ -60,4 +60,19 @@ public sealed class OAuthOptions
     ///     <see langword="false"/> outside Development.
     /// </summary>
     public bool AllowHttpResourceIdentifiers { get; set; }
+
+    /// <summary>
+    ///     Whether every Client must push its authorization requests to the pushed authorization request endpoint (RFC
+    ///     9126). Defaults to <see langword="false"/>: pushing is optional, unless the Client requires it
+    ///     (<see cref="Client.RequiresPushedAuthorizationRequests"/>).
+    /// </summary>
+    public bool RequirePushedAuthorizationRequests { get; set; }
+
+    /// <summary>
+    ///     How long the <c>request_uri</c> of a pushed authorization request may wait for its first use at the
+    ///     /authorize endpoint (<c>expires_in</c>). Defaults to 60 seconds, at most
+    ///     <see cref="PushedAuthorizationRequest.MaxLifetime"/>. From its first use on, the User has
+    ///     <see cref="PushedAuthorizationRequest.InteractionLifetime"/> to complete the request.
+    /// </summary>
+    public TimeSpan PushedAuthorizationRequestLifetime { get; set; } = TimeSpan.FromSeconds(60);
 }

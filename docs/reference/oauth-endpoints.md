@@ -6,6 +6,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 |---|---|---|
 | `GET /oauth/authorize` | Browser | Authorization endpoint. |
 | `POST /oauth/authorize` | Browser | Submits the consent form. A POST without the consent form's fields is an authorization request sent as a form, see below. |
+| `POST /oauth/par` | Client | Pushed authorization request endpoint ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)): the Client sends the authorization request from its backend and gets a `request_uri` for the browser. See [Pushed authorization requests](#pushed-authorization-requests). |
 | `POST /oauth/token` | Client | Token endpoint: `authorization_code` and `refresh_token`. |
 | `POST /oauth/revoke` | Client | Revocation ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)). |
 | `POST /oauth/introspect` | Resource server | Introspection ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)). |
@@ -31,15 +32,15 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 
 ## Common rules
 
-- `/oauth/token`, `/oauth/revoke` and `/oauth/introspect` take `application/x-www-form-urlencoded` bodies.
+- `/oauth/token`, `/oauth/par`, `/oauth/revoke` and `/oauth/introspect` take `application/x-www-form-urlencoded` bodies.
 - Errors are JSON: `{"error": "…", "error_description": "…"}`. A failed Client authentication returns `401` with `WWW-Authenticate: Basic`; all other errors return `400`.
 - Responses carry `Cache-Control: no-store`.
-- **Rate limit:** `/oauth/token`, `/oauth/revoke` and `/oauth/introspect` share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute); requests over it get `429 Too Many Requests`. A resource server that introspects tokens should cache the result for a short time.
-- **CORS:** `/oauth/token` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the header `Content-Type`, and no credentials. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
+- **Rate limit:** `/oauth/token`, `/oauth/par`, `/oauth/revoke` and `/oauth/introspect` (and the start of the admin interface's sign-in, `/admin/signin`) share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute); requests over it get `429 Too Many Requests`. A resource server that introspects tokens should cache the result for a short time.
+- **CORS:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the header `Content-Type`, and no credentials. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
 
 ## Client authentication
 
-| Client type | Authentication at `/oauth/token`, `/oauth/revoke`, `/oauth/introspect` |
+| Client type | Authentication at `/oauth/token`, `/oauth/par`, `/oauth/revoke`, `/oauth/introspect` |
 |---|---|
 | Confidential | `client_secret_basic` (HTTP Basic) or `client_secret_post` (`client_id` and `client_secret` in the body). One active, unexpired Secret must match. Sending both methods is rejected. |
 | Public | `client_id` in the body, no Secret. |
@@ -62,6 +63,7 @@ A disabled Client cannot obtain tokens, but can still revoke its tokens.
 | `response_mode` | Optional. Only `query`. |
 | `nonce`, `prompt`, `max_age`, `acr_values` | OpenID Connect parameters, see [OpenID Connect](openid-connect.md#authorization-request). |
 | `resource` | Optional, repeatable (at most 10). The APIs the tokens are meant for, see [Resources](#resources). |
+| `request_uri` | Only a reference from `POST /oauth/par`, sent with `client_id`; all other parameters are then ignored. See [Pushed authorization requests](#pushed-authorization-requests). Any other value is rejected with `request_uri_not_supported`. |
 
 - Unknown parameters are ignored; parameters without a value count as omitted; a parameter sent twice is rejected, except `resource`.
 - Until `client_id` and `redirect_uri` are valid, errors are shown to the User. After that, they are sent to the Redirect URI with `error`, `error_description`, `state` and `iss`.
@@ -91,7 +93,7 @@ Every Client must send PKCE by default. An administrator can make it optional fo
 
 A `303 See Other` redirect to the Redirect URI with `code`, `state` (if sent) and `iss` ([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)).
 
-Error codes: `invalid_request`, `unauthorized_client`, `access_denied`, `unsupported_response_type`, `invalid_scope`, `invalid_target`, and the OpenID Connect codes `login_required`, `interaction_required`, `consent_required`, `request_not_supported`, `request_uri_not_supported`, `registration_not_supported`.
+Error codes: `invalid_request`, `unauthorized_client`, `access_denied`, `unsupported_response_type`, `invalid_scope`, `invalid_target`, and the OpenID Connect codes `login_required`, `interaction_required`, `consent_required`, `request_not_supported`, `request_uri_not_supported`, `registration_not_supported`. `invalid_request_uri` (a rejected reference of a pushed request) is only shown to the User.
 
 ### Resources
 
@@ -100,6 +102,29 @@ Error codes: `invalid_request`, `unauthorized_client`, `access_denied`, `unsuppo
 - Each value must be the Resource Identifier of an enabled API or `{Issuer}/api`, an absolute URI without fragment, compared character by character. Otherwise: `invalid_target`.
 - Every requested Scope that is not a System Scope must be served by one of the resources, and every resource must serve one of the Scopes. Otherwise: `invalid_target`. System Scopes need not be covered: they are approved for the ID Token, but left out of Access Tokens whose audience does not include `{Issuer}/api`.
 - The resources are stored with the code and the Grant. The consent screen is unchanged: it is about Scopes, not resources.
+
+### Pushed authorization requests
+
+`POST /oauth/par` ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)) lets a Client send the authorization request from its backend instead of through the browser, so the browser can neither read nor change its parameters. Optional by default; it can be required for one Client (`requiresPushedAuthorizationRequests` in the [admin API](admin-api.md#clients)) or for all (`Authora:OAuth:RequirePushedAuthorizationRequests`, see [Configuration](configuration.md#oauth)). Then a request to `/oauth/authorize` without `request_uri` is answered with `invalid_request` at the Redirect URI.
+
+**Request:** the parameters of an [authorization request](#authorization-request) as a form, with [Client authentication](#client-authentication) like at the token endpoint (`client_id` in the body may be left out with `client_secret_basic`). They are validated exactly like at `/oauth/authorize`, but every error is returned as JSON (`400`, or `401 invalid_client`) instead of a redirect. `request_uri` must not be sent (`invalid_request`), `request` is rejected with `request_not_supported`. All names and values together may have at most 8192 characters. Only the parameters of the authorization request are stored, never the Secret.
+
+**Response:** `201 Created`
+
+```json
+{
+  "request_uri": "urn:ietf:params:oauth:request_uri:…",
+  "expires_in": 60
+}
+```
+
+**Use:** the browser opens `/oauth/authorize?client_id={client_id}&request_uri={request_uri}`. Other query parameters are ignored.
+
+- The `request_uri` must be used within `expires_in` seconds (`Authora:OAuth:PushedAuthorizationRequestLifetime`, 60 by default). Its first use starts the sign-in, which may then take up to 30 minutes: the sign-in, second factor and consent pages return to the same reference.
+- It is **single use**: it is consumed when the authorization response is sent, the code or an error such as `access_denied`. Using it again, after it expired, with another `client_id` or without `client_id` shows an error page (`invalid_request_uri`) and sends nothing to the Client, because the Redirect URI is not trusted for an unknown reference.
+- The stored parameters are validated again on every use, so a Client that was disabled or lost a Scope in the meantime gets the error like any other request.
+- `prompt=login`, `prompt=select_account` and `max_age` are satisfied by a sign-in after the first use of the reference.
+- Authora stores the request with only a hash of the `request_uri`, and deletes it once it is used or expired (see [Configuration](configuration.md#cleanup)).
 
 ## Token request
 

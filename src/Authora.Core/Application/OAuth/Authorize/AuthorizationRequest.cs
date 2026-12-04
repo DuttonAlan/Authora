@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain.Entities;
+
 namespace Authora.Core.Application.OAuth.Authorize;
 
 /// <summary>
@@ -30,6 +32,10 @@ namespace Authora.Core.Application.OAuth.Authorize;
 ///     The values of <c>resource</c> (RFC 8707), which may be sent more than once, in the order sent. Empty values are
 ///     left out.
 /// </param>
+/// <param name="RequestUri">
+///     The <c>request_uri</c>, or null. A value with <see cref="PushedAuthorizationRequest.RequestUriPrefix"/> refers
+///     to a pushed authorization request (RFC 9126), any other value is not supported.
+/// </param>
 public sealed record AuthorizationRequest(
     string? ClientId,
     string? RedirectUri,
@@ -45,8 +51,14 @@ public sealed record AuthorizationRequest(
     string? AcrValues,
     string? UnsupportedParameter,
     IReadOnlyCollection<string> DuplicateParameters,
-    IReadOnlyList<string> Resources)
+    IReadOnlyList<string> Resources,
+    string? RequestUri = null)
 {
+    /// <summary>
+    ///     Name of the <c>request_uri</c> parameter.
+    /// </summary>
+    public const string RequestUriParameter = "request_uri";
+
     /// <summary>
     ///     Name of the repeatable <c>resource</c> parameter (RFC 8707).
     /// </summary>
@@ -76,7 +88,7 @@ public sealed record AuthorizationRequest(
     ///     OpenID Connect parameters Authora does not support. They change the meaning of the request, so OpenID
     ///     Connect Core 1.0, Section 3.1.2.6, requires an error instead of ignoring them.
     /// </summary>
-    public static readonly IReadOnlyList<string> UnsupportedParameterNames = ["request", "request_uri", "registration"];
+    public static readonly IReadOnlyList<string> UnsupportedParameterNames = ["request", RequestUriParameter, "registration"];
 
     /// <summary>
     ///     Creates the request from its parameters.
@@ -117,6 +129,42 @@ public sealed record AuthorizationRequest(
             Get("acr_values"),
             UnsupportedParameterNames.FirstOrDefault(name => getValues(name).Any(value => !string.IsNullOrEmpty(value))),
             duplicates,
-            getValues(ResourceParameter).Where(value => !string.IsNullOrEmpty(value)).Select(value => value!).ToList());
+            getValues(ResourceParameter).Where(value => !string.IsNullOrEmpty(value)).Select(value => value!).ToList(),
+            Get(RequestUriParameter));
+    }
+
+    /// <summary>
+    ///     Whether the request refers to a pushed authorization request with its <c>request_uri</c> (RFC 9126).
+    /// </summary>
+    public bool IsPushedReference => RequestUri?.StartsWith(PushedAuthorizationRequest.RequestUriPrefix, StringComparison.Ordinal) == true;
+
+    /// <summary>
+    ///     The parameters of <see cref="ParameterNames"/> that were sent, without <c>request_uri</c> and the other
+    ///     unsupported ones: the single-valued ones first, then every <c>resource</c>.
+    /// </summary>
+    /// <returns>The names and values, to send the request again or to store it.</returns>
+    public List<KeyValuePair<string, string>> ToParameters()
+    {
+        var parameters = new List<KeyValuePair<string, string?>>
+        {
+            new("client_id", ClientId),
+            new("redirect_uri", RedirectUri),
+            new("response_type", ResponseType),
+            new("scope", Scope),
+            new("state", State),
+            new("code_challenge", CodeChallenge),
+            new("code_challenge_method", CodeChallengeMethod),
+            new("response_mode", ResponseMode),
+            new("nonce", Nonce),
+            new("prompt", Prompt),
+            new("max_age", MaxAge),
+            new("acr_values", AcrValues)
+        };
+
+        return parameters
+            .Where(parameter => parameter.Value is not null)
+            .Select(parameter => new KeyValuePair<string, string>(parameter.Key, parameter.Value!))
+            .Concat(Resources.Select(resource => new KeyValuePair<string, string>(ResourceParameter, resource)))
+            .ToList();
     }
 }

@@ -28,7 +28,9 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 | `scopes_supported` | `openid`, `profile`, `email`, `groups` |
 | `prompt_values_supported` | `none`, `login`, `consent`, `select_account` |
 | `acr_values_supported` | `urn:authora:acr:pwd`, `urn:authora:acr:mfa`, `phr` (passkeys) |
-| `request_parameter_supported`, `request_uri_parameter_supported`, `claims_parameter_supported` | `false` |
+| `request_parameter_supported`, `request_uri_parameter_supported`, `claims_parameter_supported` | `false`: request objects are not supported, `request_uri` only takes references of pushed authorization requests |
+| `pushed_authorization_request_endpoint` | `{Issuer}/oauth/par`, see [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests) |
+| `require_pushed_authorization_requests` | `Authora:OAuth:RequirePushedAuthorizationRequests` (`false` by default). A Client can be required to push its requests even if this is `false`. |
 | `authorization_response_iss_parameter_supported` | `true` |
 | `end_session_endpoint` | `{Issuer}/oauth/logout` |
 | `backchannel_logout_supported`, `backchannel_logout_session_supported` | `true`, see [Back-channel logout](#back-channel-logout) |

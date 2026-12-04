@@ -86,6 +86,12 @@ public static class OAuthErrors
     public const string RequestUriNotSupported = "request_uri_not_supported";
 
     /// <summary>
+    ///     The <c>request_uri</c> of a pushed authorization request is unknown, expired, already used or belongs to
+    ///     another Client (OpenID Connect, RFC 9126).
+    /// </summary>
+    public const string InvalidRequestUri = "invalid_request_uri";
+
+    /// <summary>
     ///     The <c>registration</c> parameter is not supported (OpenID Connect).
     /// </summary>
     public const string RegistrationNotSupported = "registration_not_supported";

@@ -61,6 +61,8 @@ using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.Claims;
 using Authora.Core.Application.OAuth.ClientAuthentication;
 using Authora.Core.Application.OAuth.Introspect;
+using Authora.Core.Application.OAuth.PushedAuthorization.Consume;
+using Authora.Core.Application.OAuth.PushedAuthorization.Push;
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.OAuth.Revoke;
 using Authora.Core.Application.OAuth.Token;
@@ -254,6 +256,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<TokenIssuer>();
         serviceCollection.AddTransient<ApplicationClaimsReader>();
         serviceCollection.AddTransient<ValidateAuthorizationRequestService>();
+        serviceCollection.AddTransient<PushAuthorizationRequestService>();
+        serviceCollection.AddTransient<ConsumePushedAuthorizationRequestService>();
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcOptionsValidator>());
         serviceCollection.AddTransient<GetUserInfoService>();

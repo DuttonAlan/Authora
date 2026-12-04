@@ -49,7 +49,10 @@ public sealed class OidcController(
     [ResponseCache(Duration = MetadataCacheDurationSeconds, Location = ResponseCacheLocation.Any)]
     public IActionResult Discovery()
     {
-        return Ok(DiscoveryDocument.Create(options.Value.Issuer, secondFactors.All.Select(factor => factor.Method)));
+        return Ok(DiscoveryDocument.Create(
+            options.Value.Issuer,
+            secondFactors.All.Select(factor => factor.Method),
+            options.Value.RequirePushedAuthorizationRequests));
     }
 
     /// <summary>
