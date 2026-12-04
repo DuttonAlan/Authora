@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - If an API switches to JWT Access Tokens, keep a replaced signing key in the JWKS for at least its maximum JWT Access Token lifetime, see [Rotate signing keys](docs/how-to/rotate-signing-keys.md).
 - Apply the new migration `ApiRolesAndReleasedGroups`. It adds the tables `identity.api_roles`, `identity.user_api_roles` and `identity.group_api_roles` and the Group column `IsReleased` (`false` for existing Groups, so no Group is released until you choose to).
 - The new System Scope `groups` is created at startup. **Authora refuses to start if a regular Scope named `groups` exists**: delete it through the admin API of the previous version first (Scope Names cannot change, and its Clients lose it). `groups` also appears in `scopes_supported` and `claims_supported` of the discovery document.
+- Apply the new migration `PushedAuthorizationRequests`. It adds the table `auth.pushed_authorization_requests` and the Client column `RequiresPushedAuthorizationRequests` (`false` for existing Clients).
+- The discovery document now lists `pushed_authorization_request_endpoint`. Libraries that use pushed authorization requests whenever they are available, e.g. ASP.NET Core 9 and later by default, start sending their authorization requests to `/oauth/par` (rate limited like `/oauth/token`).
 
 ### Added
 
@@ -26,6 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - API Roles and released Groups as token claims ([#57](https://github.com/DuttonAlan/Authora/issues/57)). An API defines its own Roles (admin API `GET`, `POST`, `PUT`, `DELETE /api/clients/{id}/api-roles`, Permissions `clients.read` and `clients.update`; **Roles** panel on the API's Client page), which are assigned to Users (`/api/users/{id}/api-roles`, `users.assign-roles`; listed with `users.read`) and Groups (`/api/groups/{id}/api-roles`, `groups.assign-roles`), and released as `roles` only in Access Tokens meant for that API: live in introspection responses to the API, at issue time in JWT Access Tokens. A Group marked **Released to applications** (`isReleased` at `PUT /api/groups/{id}`) appears in the claim `groups` for Clients granted the new System Scope `groups`: in the ID Token, at UserInfo, at introspection and in JWT Access Tokens. Authora's admin Roles and Permissions are still never released. See [the access model](docs/explanation/access-model.md#api-roles-and-released-groups-authorization-for-applications).
 - Audit events `api-role.created`, `api-role.updated`, `api-role.deleted`, `user.api-role-assigned`, `user.api-role-removed`, `group.api-role-assigned` and `group.api-role-removed`, and log events 21001 – 21007.
 - `resourceIdentifier` in the list of Clients (`GET /api/clients`), and `isReleased` and `apiRoles` in the Groups of the admin API.
+- Pushed authorization requests ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126), [#92](https://github.com/DuttonAlan/Authora/issues/92)): `POST /oauth/par` takes an authorization request from an authenticated Client, validates it like `/oauth/authorize` and returns a single-use `request_uri` that expires after `Authora:OAuth:PushedAuthorizationRequestLifetime` (60 seconds) unless used; the browser then only sends `client_id` and `request_uri`, and the sign-in, second factor and consent pages return to the reference until the authorization response is sent. Optional by default; required per Client (`requiresPushedAuthorizationRequests` in the admin API and interface) or for all Clients (`Authora:OAuth:RequirePushedAuthorizationRequests`, `require_pushed_authorization_requests` in discovery).
+- Log events 6021 – 6023 (stored and rejected pushed requests, rejected references) and 8007 (cleanup of pushed requests).
 
 ### Changed
 
@@ -33,6 +37,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The admin API and UserInfo accept only Access Tokens with Authora (`{Issuer}/api`) in their audience (`401 invalid_token` otherwise).
 - The audit events `client.updated` (Resource Identifier and settings, including the Access Token format and the maximum JWT Access Token lifetime) and `client.token-issued` (audience) and the log events 6002, 6003 and 6014 (audience) contain more details.
 - The audit event `group.updated` names whether the Group is released (`IsReleased`).
+- The admin interface pushes its authorization request (`/admin/signin`), so it signs in when pushed authorization requests are required. `/admin/signin` shares the rate limit of `/oauth/token`.
+- `/oauth/authorize` accepts a `request_uri` issued by `/oauth/par`; any other `request_uri` is still rejected with `request_uri_not_supported`.
+- The audit event `client.updated` names whether pushed authorization requests are required.
 
 ## [0.4.0] - 2026-11-24
 

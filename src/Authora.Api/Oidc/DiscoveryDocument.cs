@@ -109,13 +109,21 @@ internal sealed record DiscoveryDocument
     [JsonPropertyName("authorization_response_iss_parameter_supported")]
     public bool AuthorizationResponseIssParameterSupported { get; } = true;
 
+    // RFC 9126, Section 5. Clients may also be required to push one by one, which is not published.
+    [JsonPropertyName("pushed_authorization_request_endpoint")]
+    public required string PushedAuthorizationRequestEndpoint { get; init; }
+
+    [JsonPropertyName("require_pushed_authorization_requests")]
+    public required bool RequirePushedAuthorizationRequests { get; init; }
+
     /// <summary>
     ///     Creates the document for an Issuer. All endpoints are below the Issuer, so they stay consistent with it.
     /// </summary>
     /// <param name="issuer">The Issuer Identifier, without a trailing slash.</param>
     /// <param name="secondFactorMethods">The methods of the registered second factors, e.g. <c>otp</c>.</param>
+    /// <param name="requirePushedAuthorizationRequests">Whether every Client must push its authorization requests.</param>
     /// <returns>The discovery document.</returns>
-    public static DiscoveryDocument Create(string issuer, IEnumerable<string> secondFactorMethods)
+    public static DiscoveryDocument Create(string issuer, IEnumerable<string> secondFactorMethods, bool requirePushedAuthorizationRequests)
     {
         var strongest = AuthenticationContextClasses.Rank(
             AuthenticationContextClasses.Of([AuthenticationMethods.Password, .. secondFactorMethods]));
@@ -130,7 +138,9 @@ internal sealed record DiscoveryDocument
             JwksUri = $"{issuer}/.well-known/jwks.json",
             RevocationEndpoint = $"{issuer}/oauth/revoke",
             IntrospectionEndpoint = $"{issuer}/oauth/introspect",
-            EndSessionEndpoint = $"{issuer}/oauth/logout"
+            EndSessionEndpoint = $"{issuer}/oauth/logout",
+            PushedAuthorizationRequestEndpoint = $"{issuer}/oauth/par",
+            RequirePushedAuthorizationRequests = requirePushedAuthorizationRequests
         };
     }
 }

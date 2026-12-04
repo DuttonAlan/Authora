@@ -11,6 +11,7 @@ using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.OAuth.Authorize;
 
@@ -21,15 +22,31 @@ namespace Authora.Core.Application.OAuth.Authorize;
 ///     The Client and the Redirect URI are validated first. Until both are valid, errors are only shown to the User.
 ///     After that, errors are sent to the Redirect URI. The request is validated again when the User submits the
 ///     consent form, because the form fields come from the browser.
+///     A request with a <c>request_uri</c> Authora issued is loaded from the pushed authorization request (RFC 9126)
+///     instead, and all other parameters except <c>client_id</c> are ignored. Its stored parameters are validated
+///     again on every use, because the Client may have changed since they were pushed.
 /// </remarks>
 /// <param name="clientRepository">An Instance of a IClientRepository to load the Client.</param>
+/// <param name="pushedAuthorizationRequestRepository">An Instance of a IPushedAuthorizationRequestRepository to load pushed requests.</param>
 /// <param name="resourceResolver">Resolves and checks the <c>resource</c> parameter.</param>
+/// <param name="secretHasher">The hasher for the <c>request_uri</c>.</param>
+/// <param name="timeProvider">The TimeProvider to check the expiry of pushed requests.</param>
+/// <param name="options">The OAuth settings, whether pushed authorization requests are required.</param>
 /// <param name="logger">The Logger to record rejected requests.</param>
 public sealed class ValidateAuthorizationRequestService(
     IClientRepository clientRepository,
+    IPushedAuthorizationRequestRepository pushedAuthorizationRequestRepository,
     ResourceResolver resourceResolver,
+    ISecretHasher secretHasher,
+    TimeProvider timeProvider,
+    IOptions<OAuthOptions> options,
     ILogger<ValidateAuthorizationRequestService> logger)
 {
+    /// <summary>
+    ///     The description of every rejected <c>request_uri</c>, so it does not tell whether the reference exists.
+    /// </summary>
+    private const string InvalidRequestUriDescription = "The request_uri is unknown, expired, already used or belongs to another Client.";
+
     /// <summary>
     ///     The only supported <c>response_type</c>.
     /// </summary>
@@ -41,7 +58,7 @@ public sealed class ValidateAuthorizationRequestService(
     public const string ResponseModeQuery = "query";
 
     /// <summary>
-    ///     Validates an authorization request.
+    ///     Validates a request to the /authorize endpoint, or loads and validates the pushed request it refers to.
     /// </summary>
     /// <param name="request">The parameters of the request.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -52,7 +69,9 @@ public sealed class ValidateAuthorizationRequestService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var result = await ValidateAsync(request, cancellationToken);
+        var result = request.IsPushedReference
+            ? await LoadPushedAsync(request, cancellationToken)
+            : await ValidateAsync(request, pushed: false, cancellationToken);
 
         if (!result.IsValid)
         {
@@ -62,8 +81,104 @@ public sealed class ValidateAuthorizationRequestService(
         return result;
     }
 
+    /// <summary>
+    ///     Validates the parameters of a request a Client pushes to the pushed authorization request endpoint (RFC
+    ///     9126), exactly like a request to the /authorize endpoint, except that pushing is never required.
+    /// </summary>
+    /// <param name="request">The parameters of the request, without <c>request_uri</c>.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The valid request, or the error, which is returned to the Client directly.</returns>
+    public async Task<AuthorizationRequestValidationResult> ValidatePushedAsync(
+        AuthorizationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var result = await ValidateAsync(request, pushed: true, cancellationToken);
+
+        if (!result.IsValid)
+        {
+            logger.PushedAuthorizationRequestRejected(request.ClientId ?? "(none)", result.Error);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    ///     Loads the pushed request a <c>request_uri</c> refers to and validates its parameters. Until the reference is
+    ///     known to belong to the Client, the Redirect URI is not trusted, so errors are only shown to the User.
+    /// </summary>
+    private async Task<AuthorizationRequestValidationResult> LoadPushedAsync(
+        AuthorizationRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.DuplicateParameters.Contains("client_id") || request.DuplicateParameters.Contains(AuthorizationRequest.RequestUriParameter))
+        {
+            return AuthorizationRequestValidationResult.NotRedirectable(
+                OAuthErrors.InvalidRequest,
+                "The client_id and request_uri parameters must not be sent more than once.");
+        }
+
+        // RFC 9126, Section 4: client_id is required, so the reference cannot be used by another Client.
+        if (request.ClientId is null)
+        {
+            return AuthorizationRequestValidationResult.NotRedirectable(
+                OAuthErrors.InvalidRequest,
+                "The client_id parameter is required with a request_uri.");
+        }
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        var pushedRequest = await pushedAuthorizationRequestRepository.GetPushedAuthorizationRequestByHash(
+            secretHasher.Hash(request.RequestUri!),
+            cancellationToken);
+
+        string? reason = null;
+
+        if (pushedRequest is null)
+        {
+            reason = "is unknown";
+        }
+        else if (!Guid.TryParseExact(request.ClientId, "D", out var clientId) || clientId != pushedRequest.ClientId)
+        {
+            reason = $"belongs to Client {pushedRequest.ClientId}";
+        }
+        else if (pushedRequest.ConsumedAt is not null)
+        {
+            reason = "was already used";
+        }
+        else if (!pushedRequest.IsUsable(now))
+        {
+            reason = "has expired";
+        }
+
+        if (pushedRequest is null || reason is not null)
+        {
+            logger.RequestUriRejected(request.ClientId, reason!);
+
+            return AuthorizationRequestValidationResult.NotRedirectable(OAuthErrors.InvalidRequestUri, InvalidRequestUriDescription);
+        }
+
+        // The first use starts the interaction with the User, which may take longer than the reference may wait.
+        var interactionStartedAt = pushedRequest.InteractionStartedAt ?? now;
+
+        if (pushedRequest.InteractionStartedAt is null)
+        {
+            await pushedAuthorizationRequestRepository.StartInteraction(
+                pushedRequest.Id,
+                now,
+                now + PushedAuthorizationRequest.InteractionLifetime,
+                cancellationToken);
+        }
+
+        var stored = AuthorizationRequest.FromParameters(pushedRequest.GetValues);
+        var result = await ValidateAsync(stored, pushed: true, cancellationToken);
+
+        return result.FromPushedRequest(pushedRequest, interactionStartedAt);
+    }
+
     private async Task<AuthorizationRequestValidationResult> ValidateAsync(
         AuthorizationRequest request,
+        bool pushed,
         CancellationToken cancellationToken)
     {
         if (request.DuplicateParameters.Contains("client_id") || request.DuplicateParameters.Contains("redirect_uri"))
@@ -127,6 +242,14 @@ public sealed class ValidateAuthorizationRequestService(
         AuthorizationRequestValidationResult Fail(string error, string description)
         {
             return AuthorizationRequestValidationResult.Redirectable(error, description, redirectUri, state);
+        }
+
+        // RFC 9126, Section 5: the parameters in the URL may have been changed in the browser.
+        if (!pushed && (options.Value.RequirePushedAuthorizationRequests || client.RequiresPushedAuthorizationRequests))
+        {
+            return Fail(
+                OAuthErrors.InvalidRequest,
+                "The Client must push the authorization request to the pushed authorization request endpoint and send its request_uri.");
         }
 
         if (request.DuplicateParameters.Count > 0)

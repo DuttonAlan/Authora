@@ -67,6 +67,15 @@ public sealed class OAuthOptionsValidator : IValidateOptions<OAuthOptions>
                 + $"and at most {OAuthOptions.MaxGrantLifetime}. Use the format d.hh:mm:ss, e.g. 90.00:00:00.");
         }
 
+        // expires_in is sent in whole seconds.
+        if (options.PushedAuthorizationRequestLifetime < TimeSpan.FromSeconds(1)
+            || options.PushedAuthorizationRequestLifetime > PushedAuthorizationRequest.MaxLifetime)
+        {
+            failures.Add(
+                $"'{OAuthOptions.SectionName}:{nameof(OAuthOptions.PushedAuthorizationRequestLifetime)}' must be at least 1 second "
+                + $"and at most {PushedAuthorizationRequest.MaxLifetime}.");
+        }
+
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;
     }
 }

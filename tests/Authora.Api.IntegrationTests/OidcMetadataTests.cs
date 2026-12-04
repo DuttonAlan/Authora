@@ -56,6 +56,10 @@ public sealed class OidcMetadataTests(AuthoraApiFactory factory) : IClassFixture
         Assert.False(document.GetProperty("request_uri_parameter_supported").GetBoolean());
         Assert.False(document.GetProperty("request_parameter_supported").GetBoolean());
         Assert.False(document.GetProperty("claims_parameter_supported").GetBoolean());
+
+        // Pushed authorization requests (RFC 9126) are optional unless configured otherwise.
+        Assert.Equal($"{AuthoraApiFactory.Issuer}/oauth/par", document.GetProperty("pushed_authorization_request_endpoint").GetString());
+        Assert.False(document.GetProperty("require_pushed_authorization_requests").GetBoolean());
     }
 
     [Theory]

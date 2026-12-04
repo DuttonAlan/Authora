@@ -181,6 +181,13 @@ public sealed class Client
     public bool RequiresMfa { get; private set; }
 
     /// <summary>
+    ///     Whether the Client must push its authorization requests to the pushed authorization request endpoint (RFC
+    ///     9126) and send only the reference to the /authorize endpoint. Defaults to <see langword="false"/>. Set via
+    ///     <see cref="SetRequiresPushedAuthorizationRequests(bool)"/>.
+    /// </summary>
+    public bool RequiresPushedAuthorizationRequests { get; private set; }
+
+    /// <summary>
     ///     The Back-Channel Logout URI of the Client (OpenID Connect Back-Channel Logout 1.0), to which Authora sends a
     ///     Logout Token when a Session ends in which the Client received tokens, or <see langword="null"/> if the Client
     ///     is not notified. Set via <see cref="SetBackchannelLogoutUri(string?, bool)"/>.
@@ -415,6 +422,15 @@ public sealed class Client
     public void SetRequiresMfa(bool requiresMfa)
     {
         RequiresMfa = requiresMfa;
+    }
+
+    /// <summary>
+    ///     Requires pushed authorization requests (RFC 9126) for the Client, or no longer requires them.
+    /// </summary>
+    /// <param name="requiresPushedAuthorizationRequests">True to reject authorization requests that were not pushed.</param>
+    public void SetRequiresPushedAuthorizationRequests(bool requiresPushedAuthorizationRequests)
+    {
+        RequiresPushedAuthorizationRequests = requiresPushedAuthorizationRequests;
     }
 
     /// <summary>

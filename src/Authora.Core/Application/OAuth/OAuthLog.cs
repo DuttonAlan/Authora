@@ -70,4 +70,13 @@ internal static partial class OAuthLog
 
     [LoggerMessage(EventId = 6020, Level = LogLevel.Information, Message = "Request of Client {ClientId} was rejected with invalid_target for the resource '{Resource}': {Reason}")]
     public static partial void ResourceRejected(this ILogger logger, Guid clientId, string resource, string reason);
+
+    [LoggerMessage(EventId = 6021, Level = LogLevel.Information, Message = "Pushed authorization request {PushedRequestId} of Client {ClientId} was stored. Its request_uri expires at {ExpiresAt:O}.")]
+    public static partial void PushedAuthorizationRequestStored(this ILogger logger, Guid pushedRequestId, Guid clientId, DateTime expiresAt);
+
+    [LoggerMessage(EventId = 6022, Level = LogLevel.Information, Message = "Pushed authorization request of Client {ClientId} was rejected: {Error}.")]
+    public static partial void PushedAuthorizationRequestRejected(this ILogger logger, string clientId, string error);
+
+    [LoggerMessage(EventId = 6023, Level = LogLevel.Information, Message = "Authorization request of Client {ClientId} was rejected, because its request_uri {Reason}.")]
+    public static partial void RequestUriRejected(this ILogger logger, string clientId, string reason);
 }

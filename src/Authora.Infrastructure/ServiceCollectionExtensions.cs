@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IMfaRepository, MfaRepository>();
         serviceCollection.AddTransient<IPasskeyRepository, PasskeyRepository>();
         serviceCollection.AddTransient<IPermissionRepository, PermissionRepository>();
+        serviceCollection.AddTransient<IPushedAuthorizationRequestRepository, PushedAuthorizationRequestRepository>();
         serviceCollection.AddTransient<IRoleRepository, RoleRepository>();
         serviceCollection.AddTransient<IScopeRepository, ScopeRepository>();
         serviceCollection.AddTransient<ISessionRepository, SessionRepository>();

@@ -17,7 +17,7 @@ namespace Authora.Infrastructure.Cleanup;
 
 /// <summary>
 ///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions and email tokens that expired or were revoked more
-///     than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins and passkey challenges as soon as they expired, and audit events older
+///     than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins and passkey challenges as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
 ///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain.
 /// </summary>
 /// <remarks>
@@ -119,6 +119,16 @@ public sealed class ExpiredDataCleaner(
             cancellationToken);
 
         logger.PasskeyChallengesDeleted(passkeyChallenges, now);
+
+        // Without the retention as well: an expired or consumed pushed authorization request can never be used again.
+        var pushedRequests = await DeleteInBatchesAsync(
+            context.PushedAuthorizationRequests
+                .Where(request => request.ExpiresAt < now || request.ConsumedAt != null)
+                .Select(request => request.Id),
+            ids => context.PushedAuthorizationRequests.Where(request => ids.Contains(request.Id)),
+            cancellationToken);
+
+        logger.PushedAuthorizationRequestsDeleted(pushedRequests, now);
 
         var auditCutoff = now - options.Value.AuditRetention;
         var auditEvents = await DeleteAuditEventsAsync(auditCutoff, cancellationToken);

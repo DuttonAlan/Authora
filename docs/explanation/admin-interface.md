@@ -4,7 +4,7 @@ The admin interface at `/admin/` lets administrators manage Users, Groups, Roles
 
 ## An application like any other
 
-The admin interface has no special access. It is registered as a Client, `Authora Admin UI`, which Authora creates at startup, and it signs in through the same Authorization Code flow with PKCE as every other application. The admin API then checks its Access Token exactly like any other Client's.
+The admin interface has no special access. It is registered as a Client, `Authora Admin UI`, which Authora creates at startup, and it signs in through the same Authorization Code flow with PKCE (and a pushed authorization request) as every other application. The admin API then checks its Access Token exactly like any other Client's.
 
 This means the admin API has a single way in. There is no separate admin login and no session-based shortcut that would need its own protection.
 
@@ -23,7 +23,8 @@ sequenceDiagram
     B->>A: GET /api/me (X-Authora-Admin: 1)
     A-->>B: 401, no cookie yet
     B->>A: GET /admin/signin
-    A-->>B: Redirect to /oauth/authorize (state and PKCE kept on the server)
+    Note over A: Pushes the authorization request to itself (RFC 9126)
+    A-->>B: Redirect to /oauth/authorize?client_id=…&request_uri=… (state and PKCE kept on the server)
     Note over B,A: Sign-in page if needed, no consent screen (first-party)
     A-->>B: Redirect to /admin/callback?code=…
     Note over A: Checks state and iss, exchanges the code on the server
@@ -32,7 +33,7 @@ sequenceDiagram
     Note over A: The cookie becomes "Authorization: Bearer …"
 ```
 
-- The server runs the flow, keeps `state` and the PKCE verifier, and exchanges the code itself.
+- The server runs the flow, keeps `state` and the PKCE verifier, and exchanges the code itself. It pushes the authorization request ([pushed authorization requests](../reference/oauth-endpoints.md#pushed-authorization-requests)), so the browser only carries a reference, and signing in works when Authora requires pushed requests for all Clients.
 - The tokens live only in an encrypted, `HttpOnly` cookie. JavaScript cannot read it.
 - For each `/api/*` request, Authora turns the cookie into a Bearer token before authentication, so the admin API code is unchanged.
 

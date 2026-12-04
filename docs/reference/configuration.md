@@ -23,6 +23,8 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 | `Authora:OAuth:AuthorizationCodeLifetime` | `00:01:00` | at most 10 minutes | Lifetime of Authorization Codes. |
 | `Authora:OAuth:GrantLifetime` | `90.00:00:00` | at most 365 days | Absolute lifetime of a Grant, counted from the code exchange. No token of the Grant expires later, so rotating Refresh Tokens cannot keep it alive; afterwards the User has to approve the Client again. |
 | `Authora:OAuth:CorsOriginsCacheDuration` | `00:01:00` | at most 1 hour | How long the allowed CORS origins (from the Redirect URIs of enabled Clients) are cached. `00:00:00` disables the cache. |
+| `Authora:OAuth:RequirePushedAuthorizationRequests` | `false` | | Whether every Client must push its authorization requests to `POST /oauth/par` ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)); a request to `/oauth/authorize` without `request_uri` is then rejected. Published as `require_pushed_authorization_requests` in the discovery document. Can also be required per Client, see [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests). The admin interface always pushes its requests. |
+| `Authora:OAuth:PushedAuthorizationRequestLifetime` | `00:01:00` | 1 second to 10 minutes | How long the `request_uri` of a pushed authorization request may wait for its first use (`expires_in`). From then on the User has 30 minutes to sign in and consent. |
 
 Lifetimes of Access and Refresh Tokens are set per Client, in the admin interface or API: Access Tokens 3600 seconds by default (at most 1 day), Refresh Tokens 86400 seconds by default (at most 90 days, and always longer than the Access Token lifetime).
 
@@ -174,7 +176,7 @@ A background service deletes expired data.
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:Cleanup:Interval` | `01:00:00` | 1 minute to 1 day | How often the cleanup runs. The first run is one interval after startup. |
-| `Authora:Cleanup:Retention` | `7.00:00:00` | at least 1 day | How long Authorization Codes, Grants, tokens, Sessions and the one-time tokens of email links are kept after they expired or were revoked. Reuse of a consumed code or Refresh Token is only detected while its row exists. Grants approved in a Session that is not revoked are kept until it is, so its Clients can still be notified (back-channel logout). |
+| `Authora:Cleanup:Retention` | `7.00:00:00` | at least 1 day | How long Authorization Codes, Grants, tokens, Sessions and the one-time tokens of email links are kept after they expired or were revoked. Pending sign-ins, passkey challenges and pushed authorization requests are deleted as soon as they expired (or, for pushed requests, were used). Reuse of a consumed code or Refresh Token is only detected while its row exists. Grants approved in a Session that is not revoked are kept until it is, so its Clients can still be notified (back-channel logout). |
 | `Authora:Cleanup:BatchSize` | `1000` | 1 to 10000 | Rows deleted per statement. |
 | `Authora:Cleanup:AuditRetention` | `365.00:00:00` | at least 30 days | How long audit events are kept. |
 

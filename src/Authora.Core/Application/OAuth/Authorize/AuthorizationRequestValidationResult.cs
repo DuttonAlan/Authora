@@ -4,6 +4,8 @@
 
 using System.Diagnostics.CodeAnalysis;
 
+using Authora.Core.Domain.Entities;
+
 namespace Authora.Core.Application.OAuth.Authorize;
 
 /// <summary>
@@ -44,6 +46,12 @@ public sealed class AuthorizationRequestValidationResult
     ///     The <c>state</c> to return with a redirected error, or null.
     /// </summary>
     public string? State { get; private init; }
+
+    /// <summary>
+    ///     Id of the pushed authorization request (RFC 9126) the request was loaded from, or null. A redirected error
+    ///     consumes it like any authorization response.
+    /// </summary>
+    public Guid? PushedAuthorizationRequestId { get; private init; }
 
     /// <summary>
     ///     Whether the request is valid.
@@ -90,6 +98,29 @@ public sealed class AuthorizationRequestValidationResult
             ErrorDescription = description,
             ErrorRedirectUri = redirectUri,
             State = state
+        };
+    }
+
+    /// <summary>
+    ///     Marks the result as that of a pushed authorization request.
+    /// </summary>
+    /// <param name="pushedRequest">The pushed authorization request the parameters were loaded from.</param>
+    /// <param name="interactionStartedAt">When its reference was first used at the /authorize endpoint (UTC).</param>
+    /// <returns>A copy of the result that refers to the pushed request.</returns>
+    public AuthorizationRequestValidationResult FromPushedRequest(PushedAuthorizationRequest pushedRequest, DateTime interactionStartedAt)
+    {
+        ArgumentNullException.ThrowIfNull(pushedRequest);
+
+        return new AuthorizationRequestValidationResult
+        {
+            Request = Request is null
+                ? null
+                : Request with { PushedAuthorizationRequestId = pushedRequest.Id, InteractionStartedAt = interactionStartedAt },
+            Error = Error,
+            ErrorDescription = ErrorDescription,
+            ErrorRedirectUri = ErrorRedirectUri,
+            State = State,
+            PushedAuthorizationRequestId = pushedRequest.Id
         };
     }
 }

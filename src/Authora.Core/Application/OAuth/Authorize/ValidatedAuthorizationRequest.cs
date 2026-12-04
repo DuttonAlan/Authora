@@ -44,6 +44,23 @@ public sealed record ValidatedAuthorizationRequest(
     IReadOnlyList<Guid> Resources)
 {
     /// <summary>
+    ///     Id of the pushed authorization request (RFC 9126) the request was loaded from, or null if its parameters
+    ///     came with the request itself. It must be consumed with the authorization response.
+    /// </summary>
+    public Guid? PushedAuthorizationRequestId { get; init; }
+
+    /// <summary>
+    ///     For a pushed request: when its reference was first used at the /authorize endpoint (UTC). A sign-in since
+    ///     then belongs to this request, see <see cref="RequiresSignIn(DateTime, DateTime)"/>. Null otherwise.
+    /// </summary>
+    public DateTime? InteractionStartedAt { get; init; }
+
+    /// <summary>
+    ///     Whether the request was loaded from a pushed authorization request.
+    /// </summary>
+    public bool IsPushed => PushedAuthorizationRequestId is not null;
+
+    /// <summary>
     ///     The weakest level of <see cref="AcrValues"/>: a Session that reaches it satisfies the request, because any
     ///     of the requested values is acceptable. Null if no known value was requested.
     /// </summary>
@@ -72,11 +89,29 @@ public sealed record ValidatedAuthorizationRequest(
     ///     Whether the User must sign in again, even if signed in: <c>prompt=login</c> or <c>prompt=select_account</c>
     ///     was sent, or the sign-in was longer ago than <see cref="MaxAge"/>.
     /// </summary>
+    /// <remarks>
+    ///     A request in the URL leaves these parameters out on its way back from the sign-in page. A pushed request
+    ///     cannot be changed, so a sign-in after <see cref="InteractionStartedAt"/> satisfies them instead.
+    /// </remarks>
     /// <param name="authenticatedAt">When the User signed in (UTC).</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <returns>True if the User must sign in again.</returns>
     public bool RequiresSignIn(DateTime authenticatedAt, DateTime now)
     {
+        static DateTime RoundUpToSeconds(DateTime value)
+        {
+            var fraction = value.Ticks % TimeSpan.TicksPerSecond;
+
+            return fraction == 0 ? value : value.AddTicks(TimeSpan.TicksPerSecond - fraction);
+        }
+
+        // The Session records the sign-in rounded down to whole seconds, so the start is rounded up: a sign-in from
+        // earlier in the same second must not pass. A sign-in in that second after the start is asked for once more.
+        if (InteractionStartedAt is { } startedAt && authenticatedAt >= RoundUpToSeconds(startedAt))
+        {
+            return false;
+        }
+
         return Prompts.Contains(PromptValues.Login)
             || Prompts.Contains(PromptValues.SelectAccount)
             || (MaxAge is not null && now - authenticatedAt > MaxAge);

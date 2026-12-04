@@ -11,9 +11,9 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 3001 – 3003 | Scopes |
 | 4001 – 4022 | Clients |
 | 5001 – 5027 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027) |
-| 6001 – 6020 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019, see below) |
+| 6001 – 6023 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8006 | Cleanup of expired data (including email tokens and, as 8005 and 8006, pending sign-ins and passkey challenges) and audit events |
+| 8001 – 8007 | Cleanup of expired data (including email tokens and, as 8005 – 8007, pending sign-ins, passkey challenges and pushed authorization requests) and audit events |
 | 9001 – 9005 | Signing keys |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
@@ -91,6 +91,17 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 6019 | Information | Authorization Code … was rejected, because Client … requires multi-factor authentication … | The code was issued before *Require MFA* was turned on for the Client. |
 | 8005 | Information | Deleted … pending sign-ins that expired before … | Written by the cleanup, without the retention. |
 | 8006 | Information | Deleted … passkey challenges that expired before … | Written by the cleanup, without the retention. |
+
+## Pushed authorization requests
+
+See [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests).
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 6021 | Information | Pushed authorization request … of Client … was stored. Its request_uri expires at … | `POST /oauth/par` succeeded. |
+| 6022 | Information | Pushed authorization request of Client … was rejected: … | `POST /oauth/par` answered with the error, e.g. `invalid_scope`. A failed Client authentication is 6007. |
+| 6023 | Information | Authorization request of Client … was rejected, because its request_uri … | The reference is unknown, expired, already used (also when two tabs complete the same request) or belongs to another Client. Shown to the User as an error page. |
+| 8007 | Information | Deleted … pushed authorization requests that expired before … or were used | Written by the cleanup, without the retention. |
 
 ## Multi-factor authentication
 

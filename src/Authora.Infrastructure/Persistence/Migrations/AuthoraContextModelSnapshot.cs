@@ -350,6 +350,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RequiresMfa")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("RequiresPushedAuthorizationRequests")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("RequiresResourceIndicator")
                         .HasColumnType("boolean");
 
@@ -784,6 +787,47 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("permissions", "identity");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("InteractionStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Parameters")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("RequestUriHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("RequestUriHash")
+                        .IsUnique();
+
+                    b.ToTable("pushed_authorization_requests", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.RecoveryCode", b =>
@@ -1436,6 +1480,15 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasOne("Authora.Core.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

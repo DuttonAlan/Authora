@@ -55,6 +55,9 @@ public sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.Property(x => x.RequiresMfa)
             .IsRequired();
 
+        builder.Property(x => x.RequiresPushedAuthorizationRequests)
+            .IsRequired();
+
         builder.Property(x => x.BackchannelLogoutUri)
             .HasMaxLength(Client.BackchannelLogoutUriMaxLength);
 

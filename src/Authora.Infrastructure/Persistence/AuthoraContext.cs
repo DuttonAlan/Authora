@@ -94,6 +94,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<AuthorizationCode> AuthorizationCodes => Set<AuthorizationCode>();
 
     /// <summary>
+    ///     The pushed authorization requests (RFC 9126) Table in the <c>auth</c> schema.
+    /// </summary>
+    public DbSet<PushedAuthorizationRequest> PushedAuthorizationRequests => Set<PushedAuthorizationRequest>();
+
+    /// <summary>
     ///     The Grants Table in the <c>auth</c> schema.
     /// </summary>
     public DbSet<Grant> Grants => Set<Grant>();
