@@ -71,7 +71,8 @@ public sealed class Branding
     public Guid Id { get; private set; } = SingletonId;
 
     /// <summary>
-    ///     The name shown at the top of every page and in the title of the browser tab instead of "Authora".
+    ///     The name shown at the top of every page and in the title of the browser tab instead of "Authora", e.g. the
+    ///     name of the organization that runs this server. "Powered by Authora" stays at the bottom of every page.
     /// </summary>
     public string ProductName { get; private set; } = DefaultProductName;
 
@@ -100,6 +101,12 @@ public sealed class Branding
     ///     How the sign-in, consent and sign-out pages are laid out.
     /// </summary>
     public PageLayout Layout { get; private set; } = PageLayout.Centered;
+
+    /// <summary>
+    ///     Whether the sign-in and two-step verification pages name the application the User signs in to, with its
+    ///     logo and the address they return to. The consent screen always names it, because the User decides there.
+    /// </summary>
+    public bool ShowSignInTarget { get; private set; } = true;
 
     /// <summary>
     ///     The link to the privacy policy, shown at the bottom of every page, or null.
@@ -222,6 +229,15 @@ public sealed class Branding
         CornerStyle = cornerStyle;
         ColorScheme = colorScheme;
         Layout = layout;
+    }
+
+    /// <summary>
+    ///     Sets whether the sign-in pages name the application the User signs in to.
+    /// </summary>
+    /// <param name="showSignInTarget">Whether the application is shown.</param>
+    public void SetSignInTargetVisibility(bool showSignInTarget)
+    {
+        ShowSignInTarget = showSignInTarget;
     }
 
     /// <summary>

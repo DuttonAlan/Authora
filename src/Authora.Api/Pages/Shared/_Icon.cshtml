@@ -1,0 +1,26 @@
+@model string
+@* An outline icon of the account pages, 24x24, drawn by the stroke styles of .icon in site.css. Decoration only:
+   the text next to it says what it means. *@
+@{
+    string[] paths = Model switch
+    {
+        "shield" => ["M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z", "M9 12l2 2 4-4"],
+        "key" => ["M8 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M10.8 13.2 20 4", "M17 7l2.5 2.5", "M14 10l2 2"],
+        "passkey" => ["M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M3 21v-1a6 6 0 0 1 9.5-4.9", "M18 17a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", "M18 17v5", "M18 20h2"],
+        "phone" => ["M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z", "M11 18h2"],
+        "apps" => ["M4 4h6v6H4Z", "M14 4h6v6h-6Z", "M4 14h6v6H4Z", "M14 14h6v6h-6Z"],
+        "link" => ["M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"],
+        "logout" => ["M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3", "M10 17l-5-5 5-5", "M5 12h11"],
+        "monitor" => ["M3 5h18v11H3Z", "M8 20h8", "M12 16v4"],
+        "user" => ["M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M4 21v-1a7 7 0 0 1 16 0v1"],
+        "mail" => ["M3 6h18v12H3Z", "M3 7l9 6 9-6"],
+        "lock" => ["M6 11h12v10H6Z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"],
+        _ => ["M12 12h.01"]
+    };
+}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    @foreach (var path in paths)
+    {
+        <path d="@path" />
+    }
+</svg>

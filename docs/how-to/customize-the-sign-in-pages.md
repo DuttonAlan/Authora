@@ -12,7 +12,7 @@ In the admin interface, open **Settings › Appearance**. The preview on the rig
 
 | Setting | What it changes |
 |---|---|
-| Product name | Shown at the top of every page and in the browser tab instead of "Authora", at most 60 characters. |
+| Organization or product name | Replaces "Authora" at the top of every page and in the browser tab, e.g. the name of your company, at most 60 characters. "Powered by Authora" stays at the bottom of every page. |
 | Accent color | Buttons, links and focus rings. |
 | Greys | The tone of backgrounds, lines and secondary text: warm, neutral or cool. |
 | Corners | Sharp, rounded or round. |
@@ -21,11 +21,12 @@ In the admin interface, open **Settings › Appearance**. The preview on the rig
 
 The accent color must stay readable: white text on it needs a contrast of at least 4.5:1 (WCAG 2, AA). If you pick a lighter color, the page says so and offers a darker shade of it with one click; the API rejects the lighter color. Authora derives the other shades itself, e.g. the lighter accent for the dark appearance and the color of a hovered button.
 
+Under **Application on the sign-in page**, choose whether the sign-in and two-step verification pages name the application a User comes from, see [step 4](#_4-present-your-applications). Turn it off if all your applications look the same to your Users, e.g. a company portal. The consent screen names the application anyway, because the User decides there whom to give access.
 Under **Links at the bottom of every page**, add your privacy policy, terms of use and where Users get help. They must be HTTPS links; help may also be a `mailto:` address. Empty fields are not shown.
 
 Select **Save**. The pages of this instance show the change at once. With several instances, the others load it within 30 seconds.
 
-The admin interface takes over the accent color only. It keeps its own greys and always follows the system's light or dark appearance.
+The admin interface takes over the accent color and the greys, so it looks like the account pages. It keeps its own corners and always follows the system's light or dark appearance.
 
 ## 3. Add a logo and a background image
 
@@ -37,7 +38,7 @@ SVG is not accepted, because an SVG file can contain scripts. Authora serves the
 
 ## 4. Present your applications
 
-When a User comes from an application, the sign-in and two-step verification pages say which one, e.g. "Continue to Notes App", with the address they return to. The consent screen names it too.
+When a User comes from an application, the sign-in and two-step verification pages say which one: a tile with its logo, "Continue to Notes App" and the address they return to. Without a logo, the tile shows the first letter of the name in the accent color. The consent screen names it too. Turn the tile off under **Application on the sign-in page** (step 2).
 
 To make this recognizable, open the Client in the admin interface (**Applications › Clients**) and use the panel **Sign-in page**:
 

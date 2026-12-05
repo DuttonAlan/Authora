@@ -1,9 +1,10 @@
 @using Authora.Api.Appearance
+@using Authora.Api.Authentication
 @using Authora.Core.Domain.Enums
 @inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
 @{
     // Pages that set ViewData["Shell"] = "account" are account settings for a signed-in User: they get a top bar with
-    // the account navigation. Every other page is a step of a flow (sign-in, consent, sign-out) and gets the layout of
+    // the User, a sidebar with the account navigation, and their content in a panel (or own cards). Every other page is a step of a flow (sign-in, consent, sign-out) and gets the layout of
     // the Branding: one column, a card, or split with the background image.
     var isAccount = ViewData["Shell"] as string == "account";
     var path = Context.Request.Path;
@@ -36,24 +37,54 @@
 </head>
 @if (isAccount)
 {
+    // The signed-in User, shown in the top bar with the first letter of the email as avatar.
+    var email = User.FindFirst(SessionClaimTypes.Email)?.Value;
+    // Account: name and Email. Security: how the User signs in, with the password and its sub-pages.
+    var onAccount = string.Equals(path.Value?.TrimEnd('/'), "/account", StringComparison.OrdinalIgnoreCase)
+        || path.StartsWithSegments("/account/email");
+    var onSecurity = path.StartsWithSegments("/account/security") || path.StartsWithSegments("/account/password");
+    var onConsents = path.StartsWithSegments("/account/consents");
+    // Pages that set ViewData["AccountCards"] lay out their own cards; every other account page is one panel.
+    var ownCards = ViewData["AccountCards"] is true;
     <body class="account-shell">
         <header class="topbar">
-            <a class="brand" href="/account/security">
-                @if (logoUrl is not null)
+            <div class="topbar-inner">
+                <a class="brand" href="/account">
+                    @if (logoUrl is not null)
+                    {
+                        <img src="@logoUrl" alt="" />
+                    }
+                    <span>@branding.ProductName</span>
+                </a>
+                @if (email is not null)
                 {
-                    <img src="@logoUrl" alt="" />
+                    <p class="user-chip">
+                        <span class="avatar" aria-hidden="true">@email[..1].ToUpperInvariant()</span>
+                        <span class="user-email">@email</span>
+                    </p>
                 }
-                <span>@branding.ProductName</span>
-            </a>
-            <nav class="account-nav" aria-label="Account">
-                <a href="/account/security" aria-current="@(path.StartsWithSegments("/account/security") || path.StartsWithSegments("/account/password") ? "page" : null)">Security</a>
-                <a href="/account/consents" aria-current="@(path.StartsWithSegments("/account/consents") ? "page" : null)">Connected apps</a>
-                <a href="/account/logout">Sign out</a>
-            </nav>
+            </div>
         </header>
-        <main class="account-main">
-            @RenderBody()
-        </main>
+        <div class="account-layout">
+            <nav class="account-nav" aria-label="Account">
+                <a href="/account" aria-current="@(onAccount ? "page" : null)"><partial name="_Icon" model="@("user")" /><span>Account</span></a>
+                <a href="/account/security" aria-current="@(onSecurity ? "page" : null)"><partial name="_Icon" model="@("shield")" /><span>Security</span></a>
+                <a href="/account/consents" aria-current="@(onConsents ? "page" : null)"><partial name="_Icon" model="@("apps")" /><span>Connected apps</span></a>
+                <a class="account-nav-out" href="/account/logout"><partial name="_Icon" model="@("logout")" /><span>Sign out</span></a>
+            </nav>
+            <main class="account-main">
+                @if (ownCards)
+                {
+                    @RenderBody()
+                }
+                else
+                {
+                    <div class="account-panel">
+                        @RenderBody()
+                    </div>
+                }
+            </main>
+        </div>
         <partial name="_Footer" model="branding" />
     </body>
 }

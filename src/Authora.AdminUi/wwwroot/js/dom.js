@@ -81,6 +81,13 @@ export function toast(message, kind = 'success') {
         icon(kind === 'error' ? 'alert' : 'check'),
         h('span', { text: message }));
 
+    // The container is a popover in the top layer. Shown again before each message, it moves above a dialog that
+    // was opened after it; it is never hidden, so it stays a live region that screen readers follow.
+    if (container.matches(':popover-open')) {
+        container.hidePopover();
+    }
+
+    container.showPopover();
     container.appendChild(element);
     setTimeout(() => element.remove(), kind === 'error' ? 8000 : 4000);
 }
@@ -424,6 +431,57 @@ export function onceOnlyValue(label, value) {
             h('div', { class: 'secret' },
                 h('code', { text: value }),
                 button('Copy', () => copy(value), 'small'))));
+}
+
+/**
+ * Shows a form in a modal dialog, e.g. to create a record without leaving the list. Escape, the close button and
+ * the Cancel button of the form close it; a click next to it does not, so typed values are not lost by accident.
+ * @param {object} options The content.
+ * @param {string} options.title The title, e.g. "New Scope".
+ * @param {string} [options.description] A line below the title.
+ * @param {boolean} [options.wide] Whether the form needs more room, e.g. for long option labels.
+ * @param {(close: () => void) => Node} options.content Builds the content; gets the function that closes the dialog.
+ * @returns {() => void} The function that closes the dialog.
+ */
+export function formDialog({ title, description, wide = false, content }) {
+    const titleId = `dialog-title-${Math.random().toString(36).slice(2, 8)}`;
+    const previousFocus = document.activeElement;
+    const closeButton = h('button', { type: 'button', class: 'icon-button', 'aria-label': 'Close' }, icon('close'));
+    const dialog = h('dialog', { class: wide ? 'dialog form-dialog wide' : 'dialog form-dialog', 'aria-labelledby': titleId });
+
+    const close = () => {
+        if (!dialog.isConnected) {
+            return;
+        }
+
+        dialog.close();
+        dialog.remove();
+
+        // Back to the button that opened it, unless the page was replaced meanwhile.
+        if (previousFocus?.isConnected) {
+            previousFocus.focus();
+        }
+    };
+
+    dialog.append(
+        h('header', { class: 'dialog-header' },
+            h('div', {}, h('h2', { id: titleId, text: title }), description ? h('p', { text: description }) : null),
+            closeButton),
+        h('div', { class: 'dialog-body' }, content(close)));
+
+    closeButton.addEventListener('click', close);
+    dialog.addEventListener('cancel', event => {
+        event.preventDefault();
+        close();
+    });
+    // Leaving the page, e.g. with the back button of the browser, closes it too.
+    window.addEventListener('hashchange', close, { once: true });
+
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    dialog.querySelector('.dialog-body :is(input, select, textarea):not([type="hidden"]):not(:disabled)')?.focus();
+
+    return close;
 }
 
 /**

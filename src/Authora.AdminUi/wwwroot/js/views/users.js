@@ -3,7 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 import { api, query } from '../api.js';
-import { badge, button, details, entityHeader, form, formatDate, h, hint, initials, pageHeader, pager, panel, relativeTime, table } from '../dom.js';
+import { badge, button, details, entityHeader, form, formatDate, formDialog, h, hint, initials, pageHeader, pager, panel, relativeTime, table } from '../dom.js';
 import { icon } from '../icons.js';
 import { apiColumn, apiRolePicker, loadApis } from './api-roles.js';
 import { auditLink, confirmed, run } from './common.js';
@@ -65,8 +65,7 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Users', 'People who sign in with Authora.',
-            context.can('users.create') ? button('New User', () => context.navigate('/users?new=1'), 'primary') : null),
-        context.parameters.has('new') && context.can('users.create') ? createPanel(context) : null,
+            context.can('users.create') ? button('New User', () => openCreate(context), 'primary') : null),
         h('section', { class: 'panel flush' },
             h('form', {
                 class: 'toolbar-row', role: 'search', onSubmit: event => {
@@ -85,22 +84,27 @@ export async function list(context) {
             pager(page, pageSize, result.total, next => show({ page: String(next) }))));
 }
 
-function createPanel(context) {
-    return panel('New User', form([
-        { name: 'email', label: 'Email', type: 'email', required: true, maxLength: 254 },
-        { name: 'firstName', label: 'First name', required: true, maxLength: 100 },
-        { name: 'lastName', label: 'Last name', required: true, maxLength: 100 },
-        {
-            name: 'password', label: 'Initial password', type: 'password', required: true, minLength: 12, maxLength: 128,
-            autocomplete: 'new-password', help: '12 to 128 characters. Give it to the User through a secure channel.'
-        }
-    ], 'Create User', async values => {
-        const created = await run(() => api('POST', '/users', values), 'The User was created.');
+function openCreate(context) {
+    formDialog({
+        title: 'New User',
+        description: 'Assign Roles and Groups after the User was created.',
+        content: close => form([
+            { name: 'email', label: 'Email', type: 'email', required: true, maxLength: 254 },
+            { name: 'firstName', label: 'First name', required: true, maxLength: 100 },
+            { name: 'lastName', label: 'Last name', required: true, maxLength: 100 },
+            {
+                name: 'password', label: 'Initial password', type: 'password', required: true, minLength: 12, maxLength: 128,
+                autocomplete: 'new-password', help: '12 to 128 characters. Give it to the User through a secure channel.'
+            }
+        ], 'Create User', async values => {
+            const created = await run(() => api('POST', '/users', values), 'The User was created.');
 
-        if (created) {
-            context.navigate(`/users/${created.id}`);
-        }
-    }, { onCancel: () => context.navigate('/users') }));
+            if (created) {
+                close();
+                context.navigate(`/users/${created.id}`);
+            }
+        }, { onCancel: close })
+    });
 }
 
 /**

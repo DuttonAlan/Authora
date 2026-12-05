@@ -5,6 +5,7 @@
 using System.ComponentModel.DataAnnotations;
 
 using Authora.Api.Authorization;
+using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
 using Authora.Core.Application.Authorization;
@@ -17,9 +18,10 @@ using Microsoft.AspNetCore.Mvc;
 namespace Authora.Api.Controllers;
 
 /// <summary>
-///     Provides the Endpoints to search the audit log and to verify its hash chain.
+///     Provides the Endpoints to search the audit log, count its events and verify its hash chain.
 /// </summary>
 /// <param name="searchAuditEventsService">The Service to search the audit log.</param>
+/// <param name="getAuditActivityService">The Service to count the events per hour.</param>
 /// <param name="verifyAuditChainService">The Service to verify the hash chain of the audit log.</param>
 [ApiController]
 [Authorize(AuthorizationPolicies.AdminApi)]
@@ -27,6 +29,7 @@ namespace Authora.Api.Controllers;
 [Tags("Audit")]
 public sealed class AuditEventsController(
     SearchAuditEventsService searchAuditEventsService,
+    GetAuditActivityService getAuditActivityService,
     VerifyAuditChainService verifyAuditChainService) : ControllerBase
 {
     /// <summary>
@@ -74,6 +77,38 @@ public sealed class AuditEventsController(
             cancellationToken);
 
         return Ok(events);
+    }
+
+    /// <summary>
+    ///     Counts the events of the audit log per hour, Type and outcome.
+    /// </summary>
+    /// <remarks>
+    ///     For charts such as sign-ins per day: the hours are counted from <c>from</c>, rounded down to the full
+    ///     minute, so a client that sends the local midnight gets its own hours, also at an offset such as +05:30, and
+    ///     can add them up into its days. Hours without events are left out. The period may be at most 92 days long.
+    /// </remarks>
+    /// <param name="from" example="2026-11-21T00:00:00Z">The start of the period, inclusive.</param>
+    /// <param name="to" example="2026-12-05T00:00:00Z">The end of the period, exclusive.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <param name="type" example="account">A Type (e.g. <c>account.sign-in</c>) or an area (e.g. <c>account</c> for all <c>account.*</c> events). All events if left out.</param>
+    /// <returns>200 OK with the counts.</returns>
+    /// <response code="200">Responds with the counts of the hours with events.</response>
+    /// <response code="400">Responds with validation problem details if a query parameter is missing or invalid, <c>from</c> is not before <c>to</c>, or the period is longer than 92 days.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpGet("activity")]
+    [ProducesResponseType<AuditActivityResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Audit.Read)]
+    public async Task<IActionResult> Activity(
+        [FromQuery, Required] DateTimeOffset? from,
+        [FromQuery, Required] DateTimeOffset? to,
+        CancellationToken cancellationToken,
+        [FromQuery, StringLength(100), RegularExpression("^[a-z0-9.-]+$")] string? type = null)
+    {
+        var activity = await getAuditActivityService.ExecuteAsync(from!.Value, to!.Value, type, cancellationToken);
+
+        return Ok(activity);
     }
 
     /// <summary>

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Paging;
 using Authora.Core.Domain.Entities;
@@ -89,6 +90,58 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
                 .ThenByDescending(auditEvent => auditEvent.Id)
                 .Take(1))
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<AuditActivityBucket>> CountPerHour(
+        DateTime from,
+        DateTime to,
+        string? type,
+        CancellationToken cancellationToken = default)
+    {
+        var query = context.AuditEvents
+            .AsNoTracking()
+            .Where(auditEvent => auditEvent.OccurredAt >= from && auditEvent.OccurredAt < to);
+
+        if (!string.IsNullOrWhiteSpace(type))
+        {
+            var exact = type.Trim();
+            var area = $"{exact}.";
+            query = query.Where(auditEvent => auditEvent.Type == exact || auditEvent.Type.StartsWith(area));
+        }
+
+        // The hours start at the minute of 'from' (e.g. :30 for a client at +05:30): the times are shifted back by it,
+        // grouped by their UTC hour, and the hours shifted forward again.
+        var shift = from.Minute;
+
+        // Grouped in the database, so only the counts are read, not the events.
+        var rows = await query
+            .Select(auditEvent => new
+            {
+                Shifted = auditEvent.OccurredAt.AddMinutes(-shift),
+                auditEvent.Type,
+                auditEvent.Outcome
+            })
+            .GroupBy(auditEvent => new
+            {
+                auditEvent.Shifted.Date,
+                auditEvent.Shifted.Hour,
+                auditEvent.Type,
+                auditEvent.Outcome
+            })
+            .Select(group => new { group.Key.Date, group.Key.Hour, group.Key.Type, group.Key.Outcome, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(row => new AuditActivityBucket(
+                DateTime.SpecifyKind(row.Date, DateTimeKind.Utc).AddHours(row.Hour).AddMinutes(shift),
+                row.Type,
+                row.Outcome,
+                row.Count))
+            .OrderBy(bucket => bucket.Hour)
+            .ThenBy(bucket => bucket.Type, StringComparer.Ordinal)
+            .ThenBy(bucket => bucket.Outcome)
+            .ToList();
     }
 
     // The Email and Client Name are looked up when reading, so they are current and are not copied into the log.

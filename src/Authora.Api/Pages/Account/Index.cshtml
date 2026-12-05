@@ -1,0 +1,109 @@
+@page "/account"
+@model Authora.Api.Pages.Account.AccountModel
+@{
+    ViewData["Title"] = "Account";
+    ViewData["Shell"] = "account";
+    ViewData["AccountCards"] = true;
+    var profile = Model.Profile;
+}
+
+@* Who the User is: name and Email, as applications see them. How they sign in is at /account/security. *@
+<section class="profile" aria-labelledby="account-title">
+    <span class="avatar avatar-lg" aria-hidden="true">@(profile.FirstName.Length > 0 ? profile.FirstName[..1].ToUpperInvariant() : profile.Email[..1].ToUpperInvariant())</span>
+    <div class="profile-text">
+        <h1 id="account-title">@profile.FirstName @profile.LastName</h1>
+        <p class="lede">@profile.Email</p>
+    </div>
+</section>
+
+@if (Model.CanRequestEmailVerification)
+{
+    <partial name="_EmailVerificationNotice" />
+}
+
+@if (Model.StatusMessage is not null)
+{
+    <p class="success" role="status">@Model.StatusMessage</p>
+}
+
+@if (Model.ErrorMessage is not null)
+{
+    <p class="error" role="alert">@Model.ErrorMessage</p>
+}
+
+<section class="card" aria-labelledby="personal">
+    <div class="card-head">
+        <div>
+            <h2 id="personal">Personal information</h2>
+            <p>Your name as applications you sign in to see it.</p>
+        </div>
+    </div>
+
+    <form class="card-body" method="post">
+        <div class="field-row">
+            <div>
+                <label asp-for="FirstName">First name</label>
+                <input asp-for="FirstName" type="text" autocomplete="given-name" maxlength="@Authora.Core.Domain.Entities.User.NameMaxLength" required />
+            </div>
+            <div>
+                <label asp-for="LastName">Last name</label>
+                <input asp-for="LastName" type="text" autocomplete="family-name" maxlength="@Authora.Core.Domain.Entities.User.NameMaxLength" required />
+            </div>
+        </div>
+        <div class="card-actions">
+            <button type="submit" class="primary small">Save</button>
+        </div>
+    </form>
+</section>
+
+<section class="card" aria-labelledby="email">
+    <div class="card-head">
+        <div>
+            <h2 id="email">Email address</h2>
+            <p>You sign in with it, and emails about your account go there.</p>
+        </div>
+    </div>
+
+    <ul class="rows">
+        <li class="row">
+            <span class="row-icon"><partial name="_Icon" model="@("mail")" /></span>
+            <div class="row-text">
+                <strong>@profile.Email</strong>
+                @if (profile.EmailVerifiedAt is { } verifiedAt)
+                {
+                    <span class="description">Confirmed on @verifiedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture).</span>
+                }
+                else
+                {
+                    <span class="description">Not confirmed yet.</span>
+                }
+                @if (!profile.HasPassword)
+                {
+                    <span class="description">To change it, <a href="@Authora.Api.Pages.Account.PasswordModel.PagePath">set a password</a> first.</span>
+                }
+            </div>
+            <div class="row-aside">
+                <span class="state @(profile.EmailVerifiedAt is not null ? "on" : "off")">@(profile.EmailVerifiedAt is not null ? "Confirmed" : "Not confirmed")</span>
+                @if (profile.HasPassword)
+                {
+                    <a class="button small" href="@Authora.Api.Pages.Account.ChangeEmailModel.PagePath">Change email</a>
+                }
+            </div>
+        </li>
+    </ul>
+</section>
+
+<section class="card" aria-labelledby="membership">
+    <ul class="rows">
+        <li class="row">
+            <span class="row-icon"><partial name="_Icon" model="@("user")" /></span>
+            <div class="row-text">
+                <strong id="membership">Member since</strong>
+                <span class="description">@profile.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</span>
+            </div>
+            <div class="row-aside">
+                <a class="button small" href="/account/security">Security settings</a>
+            </div>
+        </li>
+    </ul>
+</section>

@@ -4,9 +4,11 @@
 
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Account.AddPassword;
+using Authora.Core.Application.Account.ChangeEmail;
 using Authora.Core.Application.Account.ChangePassword;
 using Authora.Core.Application.Account.CompleteSignIn;
 using Authora.Core.Application.Account.PendingSignIn;
+using Authora.Core.Application.Account.Profile;
 using Authora.Core.Application.Account.RequestEmailVerification;
 using Authora.Core.Application.Account.RequestPasswordReset;
 using Authora.Core.Application.Account.ResetPassword;
@@ -31,6 +33,7 @@ using Authora.Core.Application.ApiRoles.Create;
 using Authora.Core.Application.ApiRoles.Delete;
 using Authora.Core.Application.ApiRoles.GetAll;
 using Authora.Core.Application.ApiRoles.Update;
+using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
@@ -183,7 +186,10 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<PasswordResetOptions>, PasswordResetOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>());
         serviceCollection.AddTransient<AddPasswordService>();
+        serviceCollection.AddTransient<ChangeEmailService>();
         serviceCollection.AddTransient<ChangePasswordService>();
+        serviceCollection.AddTransient<GetProfileService>();
+        serviceCollection.AddTransient<UpdateProfileService>();
         serviceCollection.AddTransient<CompleteSignInService>();
         serviceCollection.AddTransient<GetAccountSecurityService>();
         serviceCollection.AddTransient<GetSignInMethodsService>();
@@ -258,6 +264,7 @@ public static class ServiceCollectionExtensions
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AuditChainOptions>, AuditChainOptionsValidator>());
         serviceCollection.AddTransient<SearchAuditEventsService>();
+        serviceCollection.AddTransient<GetAuditActivityService>();
         serviceCollection.AddTransient<VerifyAuditChainService>();
 
         serviceCollection.AddTransient<GetAdminUiSettingsService>();

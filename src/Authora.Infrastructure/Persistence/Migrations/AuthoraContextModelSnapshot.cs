@@ -360,6 +360,11 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<bool>("ShowSignInTarget")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("SupportUrl")
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");

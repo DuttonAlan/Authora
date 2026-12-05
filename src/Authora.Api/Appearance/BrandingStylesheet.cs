@@ -16,8 +16,8 @@ namespace Authora.Api.Appearance;
 /// <remarks>
 ///     The Content Security Policy of the pages forbids inline styles, so the Branding reaches them as a stylesheet of
 ///     their own origin. It only sets CSS custom properties, from values the Branding validated, so it cannot change
-///     anything else. The sign-in and account pages get all of them; the admin interface only the accent, because it
-///     keeps its own greys and follows the system's appearance.
+///     anything else. The sign-in and account pages get all of them; the admin interface the accent and the greys under
+///     its own names, so both look alike, but it keeps its corners and always follows the system's appearance.
 /// </remarks>
 public static class BrandingStylesheet
 {
@@ -45,10 +45,17 @@ public static class BrandingStylesheet
 
         css.AppendLine("/* The Branding of Authora, generated. Changed in the admin interface under Appearance. */");
 
-        // The admin interface: the accent only, light or dark as the system is.
-        AppendBlock(css, ":root", Accent(light));
+        // The admin interface: the accent and the greys, so it looks like the account pages. Light or dark as the
+        // system is, whatever the Branding chose for the pages.
+        AppendBlock(css, ":root", [.. AdminNeutrals(light), .. Accent(light)]);
         css.Append(DarkMedia).AppendLine(" {");
-        AppendBlock(css, ":root", Accent(dark));
+        AppendBlock(css, ":root", [.. AdminNeutrals(dark), .. Accent(dark)]);
+        css.AppendLine("}");
+        css.Append(MoreContrastMedia).AppendLine(" {");
+        AppendBlock(css, ":root", AdminMoreContrast(dark: false));
+        css.AppendLine("}");
+        css.Append(MoreContrastMedia).AppendLine(" and (prefers-color-scheme: dark) {");
+        AppendBlock(css, ":root", AdminMoreContrast(dark: true));
         css.AppendLine("}");
 
         var radius = string.Create(CultureInfo.InvariantCulture, $"{Radius(branding.CornerStyle)}px");
@@ -103,6 +110,35 @@ public static class BrandingStylesheet
             CornerStyle.Round => 14,
             _ => 8
         };
+    }
+
+    /// <summary>
+    ///     The greys under the names of the admin interface (admin.css).
+    /// </summary>
+    private static IEnumerable<(string Name, string Value)> AdminNeutrals(ThemeColors colors)
+    {
+        yield return ("--bg", colors.Background.ToString());
+        yield return ("--surface", colors.Surface.ToString());
+        yield return ("--surface-2", colors.Surface2.ToString());
+        yield return ("--text", colors.Text.ToString());
+        yield return ("--text-2", colors.Muted.ToString());
+        yield return ("--line", colors.Border.ToString());
+        yield return ("--line-strong", colors.BorderStrong.ToString());
+    }
+
+    /// <summary>
+    ///     <see cref="MoreContrast"/> under the names of the admin interface.
+    /// </summary>
+    private static IEnumerable<(string Name, string Value)> AdminMoreContrast(bool dark)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["--muted"] = "--text-2",
+            ["--border"] = "--line",
+            ["--border-strong"] = "--line-strong"
+        };
+
+        return MoreContrast(dark).Select(declaration => (names[declaration.Name], declaration.Value));
     }
 
     private static IEnumerable<(string Name, string Value)> Accent(ThemeColors colors)

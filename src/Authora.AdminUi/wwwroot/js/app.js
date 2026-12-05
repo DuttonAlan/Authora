@@ -6,7 +6,7 @@
 // of the current address (hash routing, e.g. #/users/{id}).
 
 import { api } from './api.js';
-import { basePath, signIn, signOut, takeSignInError } from './auth.js';
+import { signIn, signOut, takeSignInError } from './auth.js';
 import { h, initials, replace, toast } from './dom.js';
 import { icon } from './icons.js';
 import * as appearance from './views/appearance.js';
@@ -76,6 +76,7 @@ const scrim = document.getElementById('scrim');
 const menuButton = document.getElementById('menu-button');
 const content = document.querySelector('.content');
 const narrow = window.matchMedia('(max-width: 899px)');
+const listAddresses = new Map();
 let me = null;
 let renderCount = 0;
 
@@ -113,16 +114,12 @@ async function start() {
     document.getElementById('account-email').textContent = me.email;
     document.getElementById('account').hidden = false;
 
-    // The page of Authora itself, which offers to come back here afterwards.
-    const changePassword = document.getElementById('change-password');
-    changePassword.href = `${basePath()}/account/password?returnUrl=${encodeURIComponent(`${basePath()}/admin/`)}`;
-    changePassword.appendChild(icon('password'));
-
     const signOutButton = document.getElementById('sign-out');
     signOutButton.appendChild(icon('signOut'));
     signOutButton.addEventListener('click', () => signOut());
 
-    window.addEventListener('hashchange', async () => {
+    window.addEventListener('hashchange', async event => {
+        rememberList(event.oldURL);
         closeDrawer(false);
         const ticket = await render();
 
@@ -191,11 +188,29 @@ function show(ticket, path, content) {
         return;
     }
 
+    const section = sectionOf(path);
+
+    // A page below a list leads back to it, also when the page could not be shown.
+    if (section && path !== section.path) {
+        content.prepend(h('a', { class: 'back-link', href: listAddresses.get(section.path) ?? `#${section.path}` },
+            icon('back'), h('span', { text: `Back to ${section.label}` })));
+    }
+
     replace(main, content);
 
     const title = main.querySelector('h1')?.textContent ?? 'Authora';
     document.title = `${title} – Authora Admin`;
     renderBreadcrumb(path, title);
+}
+
+// The address of each list as it was left, with its search, filters and page, for the back link of its pages.
+function rememberList(url) {
+    const hash = new URL(url).hash.replace(/^#/, '') || '/';
+    const [path] = hash.split('?');
+
+    if (navigation.some(group => group.items.some(item => item.path === path && item.path !== '/'))) {
+        listAddresses.set(path, `#${hash}`);
+    }
 }
 
 function message(title, text, ...actions) {
@@ -239,7 +254,7 @@ function renderBreadcrumb(path, title) {
 
     replace(element, h('ol', {},
         isDetail
-            ? [h('li', {}, h('a', { href: `#${section.path}` }, section.label)), h('li', {}, h('span', { 'aria-current': 'page', text: title }))]
+            ? [h('li', {}, h('a', { href: listAddresses.get(section.path) ?? `#${section.path}` }, section.label)), h('li', {}, h('span', { 'aria-current': 'page', text: title }))]
             : h('li', {}, h('span', { 'aria-current': 'page', text: section?.label ?? (path === '/' ? 'Overview' : title) }))));
 }
 

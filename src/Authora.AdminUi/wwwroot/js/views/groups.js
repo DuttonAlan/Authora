@@ -3,10 +3,10 @@
 // See the LICENSE file in the project root for license information.
 
 import { api, query } from '../api.js';
-import { badge, button, details, entityHeader, form, formatDate, h, hint, initials, pageHeader, pager, panel, replace, table } from '../dom.js';
+import { badge, button, details, entityHeader, form, formatDate, formDialog, h, hint, initials, pageHeader, pager, panel, replace, table } from '../dom.js';
 import { icon } from '../icons.js';
 import { apiColumn, apiRolePicker, loadApis } from './api-roles.js';
-import { auditLink, confirmed, emptyToNull, run } from './common.js';
+import { auditLink, confirmed, emptyToNull, filteredTable, run } from './common.js';
 import { stateBadge, userCell } from './users.js';
 
 const pageSize = 25;
@@ -21,30 +21,48 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Groups', 'Every member of a Group has all Roles of the Group.',
-            context.can('groups.create') ? button('New Group', () => context.navigate('/groups?new=1'), 'primary') : null),
-        context.parameters.has('new') && context.can('groups.create') ? createPanel(context) : null,
-        h('section', { class: 'panel flush' }, table([
-            { label: 'Group', render: group => h('span', { class: 'strong', text: group.displayName }) },
-            { label: 'Name', render: group => h('code', { text: group.name }) },
-            { label: 'Description', class: 'secondary', render: group => group.description ?? '' },
-            { label: 'Released', render: group => group.isReleased ? badge('Released', 'ok') : '' }
-        ], groups, { href: group => `#/groups/${group.id}`, empty: 'No Groups exist yet.' })));
+            context.can('groups.create') ? button('New Group', () => openCreate(context), 'primary') : null),
+        filteredTable(context, {
+            rows: groups,
+            columns: [
+                { label: 'Group', render: group => h('span', { class: 'strong', text: group.displayName }) },
+                { label: 'Name', render: group => h('code', { text: group.name }) },
+                { label: 'Description', class: 'secondary', render: group => group.description ?? '' },
+                { label: 'Released', render: group => group.isReleased ? badge('Released', 'ok') : '' }
+            ],
+            href: group => `#/groups/${group.id}`,
+            empty: 'No Groups exist yet.',
+            placeholder: 'Search by name or description',
+            searchIn: group => [group.name, group.displayName, group.description],
+            filters: [{
+                name: 'released',
+                label: 'Released to applications',
+                all: 'Released or not',
+                options: [{ value: 'yes', label: 'Released' }, { value: 'no', label: 'Not released' }],
+                test: (group, value) => group.isReleased === (value === 'yes')
+            }]
+        }));
 }
 
-function createPanel(context) {
-    return panel('New Group', form([
-        { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'Lowercase letters, digits, ".", "_" and "-", e.g. support-team.' },
-        { name: 'displayName', label: 'Display name', required: true, maxLength: 100 },
-        { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
-    ], 'Create Group', async values => {
-        const created = await run(
-            () => api('POST', '/groups', { ...values, description: emptyToNull(values.description) }),
-            'The Group was created.');
+function openCreate(context) {
+    formDialog({
+        title: 'New Group',
+        description: 'Every member of the Group gets its Roles.',
+        content: close => form([
+            { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'Lowercase letters, digits, ".", "_" and "-", e.g. support-team.' },
+            { name: 'displayName', label: 'Display name', required: true, maxLength: 100 },
+            { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
+        ], 'Create Group', async values => {
+            const created = await run(
+                () => api('POST', '/groups', { ...values, description: emptyToNull(values.description) }),
+                'The Group was created.');
 
-        if (created) {
-            context.navigate(`/groups/${created.id}`);
-        }
-    }, { onCancel: () => context.navigate('/groups') }));
+            if (created) {
+                close();
+                context.navigate(`/groups/${created.id}`);
+            }
+        }, { onCancel: close })
+    });
 }
 
 /**
