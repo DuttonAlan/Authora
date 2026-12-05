@@ -500,6 +500,28 @@ public static class AuditEventTypes
     }
 
     /// <summary>
+    ///     Changes to the appearance of the sign-in and account pages. The Target is the only Branding, by its fixed
+    ///     Id.
+    /// </summary>
+    public static class Branding
+    {
+        /// <summary>The product name, the colors, the corners, the color scheme, the layout or the footer links were changed.</summary>
+        public const string Updated = "branding.updated";
+
+        /// <summary>A logo was uploaded; the Details name its type and size.</summary>
+        public const string LogoChanged = "branding.logo-changed";
+
+        /// <summary>The logo was removed.</summary>
+        public const string LogoRemoved = "branding.logo-removed";
+
+        /// <summary>A background image was uploaded; the Details name its type and size.</summary>
+        public const string BackgroundChanged = "branding.background-changed";
+
+        /// <summary>The background image was removed.</summary>
+        public const string BackgroundRemoved = "branding.background-removed";
+    }
+
+    /// <summary>
     ///     Events of Authora itself.
     /// </summary>
     public static class System

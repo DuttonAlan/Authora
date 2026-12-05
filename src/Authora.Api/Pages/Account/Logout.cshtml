@@ -1,5 +1,6 @@
 @page "/account/logout"
 @model Authora.Api.Pages.Account.LogoutModel
+@inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
 @{
     ViewData["Title"] = "Sign out";
 }
@@ -12,7 +13,7 @@
 else
 {
     <h1>Sign out</h1>
-    <p>Do you want to sign out of Authora?</p>
+    <p>Do you want to sign out of @((await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName)?</p>
 
     <form method="post">
         <div class="actions">

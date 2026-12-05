@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Authora.AdminUi\Authora.AdminUi.csproj" />
     <ProjectReference Include="..\Authora.Core\Authora.Core.csproj" />
     <ProjectReference Include="..\Authora.Infrastructure\Authora.Infrastructure.csproj" />
   </ItemGroup>

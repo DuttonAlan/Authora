@@ -42,6 +42,7 @@ Using Authora:
 - [Add an external identity provider](how-to/add-an-external-identity-provider.md)
 - [Call the admin API](how-to/call-the-admin-api.md)
 - [Check the integrity of the audit log](how-to/verify-the-audit-log.md)
+- [Customize the sign-in pages](how-to/customize-the-sign-in-pages.md)
 
 ## Reference
 

@@ -23,12 +23,15 @@ using Authora.Core.Application.Clients.Enable;
 using Authora.Core.Application.Clients.Get;
 using Authora.Core.Application.Clients.GetAll;
 using Authora.Core.Application.Clients.Register;
+using Authora.Core.Application.Clients.RemoveLogo;
 using Authora.Core.Application.Clients.RemovePostLogoutRedirectUri;
 using Authora.Core.Application.Clients.RemoveRedirectUri;
 using Authora.Core.Application.Clients.RevokeSecret;
 using Authora.Core.Application.Clients.SetFirstParty;
+using Authora.Core.Application.Clients.SetLogo;
 using Authora.Core.Application.Clients.SetMfaRequired;
 using Authora.Core.Application.Clients.SetPkceOptional;
+using Authora.Core.Application.Clients.SetPresentation;
 using Authora.Core.Application.Clients.ServeScope;
 using Authora.Core.Application.Clients.StopServingScope;
 using Authora.Core.Application.Clients.Update;
@@ -66,6 +69,9 @@ namespace Authora.Api.Controllers;
 /// <param name="stopServingScopeService">The Service to stop serving a Scope.</param>
 /// <param name="updateApiRoleService">The Service to update an API Role of the API.</param>
 /// <param name="updateClientService">The Service to update the Client.</param>
+/// <param name="setClientPresentationService">The Service to set the links of the application.</param>
+/// <param name="setClientLogoService">The Service to set the logo of the application.</param>
+/// <param name="removeClientLogoService">The Service to remove the logo of the application.</param>
 [ApiController]
 [Authorize(AuthorizationPolicies.AdminApi)]
 [Route("api/clients")]
@@ -94,7 +100,10 @@ public sealed class ClientsController(
     SetPkceOptionalService setPkceOptionalService,
     StopServingScopeService stopServingScopeService,
     UpdateApiRoleService updateApiRoleService,
-    UpdateClientService updateClientService) : ControllerBase
+    UpdateClientService updateClientService,
+    SetClientPresentationService setClientPresentationService,
+    SetClientLogoService setClientLogoService,
+    RemoveClientLogoService removeClientLogoService) : ControllerBase
 {
     /// <summary>
     ///     Registers a Client.
@@ -903,6 +912,89 @@ public sealed class ClientsController(
         CancellationToken cancellationToken)
     {
         await revokeClientSecretService.ExecuteAsync(id, secretId, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Sets the homepage, privacy policy and terms of service of the application.
+    /// </summary>
+    /// <remarks>
+    ///     The sign-in and consent pages show them next to the name of the Client. All three are replaced; null or an
+    ///     empty string removes a link. Each must be an absolute HTTPS link.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4c963f66afa6">Id of the Client.</param>
+    /// <param name="request">The links.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content.</returns>
+    /// <response code="204">Responds with no content once the links were set.</response>
+    /// <response code="400">Responds with validation problem details if a link is not an absolute HTTPS link or too long.</response>
+    /// <response code="404">Responds with problem details if no Client with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpPut("{id:guid}/presentation")]
+    [Consumes("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Clients.Update)]
+    public async Task<IActionResult> SetPresentation(Guid id, SetClientPresentationRequest request, CancellationToken cancellationToken)
+    {
+        await setClientPresentationService.ExecuteAsync(id, request, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Sets the logo of the application.
+    /// </summary>
+    /// <remarks>
+    ///     The sign-in and consent pages show it next to the name of the Client. The image is sent Base64-encoded:
+    ///     PNG, JPEG or WebP, at most 256 KiB, recognized from its content; SVG is not accepted. Authora serves it at
+    ///     <c>/clients/{id}/logo</c>, so the pages load no images from other sites.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4c963f66afa6">Id of the Client.</param>
+    /// <param name="request">The image.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content.</returns>
+    /// <response code="204">Responds with no content once the logo was set.</response>
+    /// <response code="400">Responds with validation problem details if the image is not valid Base64, too large or of another type.</response>
+    /// <response code="404">Responds with problem details if no Client with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpPut("{id:guid}/logo")]
+    [Consumes("application/json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Clients.Update)]
+    public async Task<IActionResult> SetLogo(Guid id, SetClientLogoRequest request, CancellationToken cancellationToken)
+    {
+        await setClientLogoService.ExecuteAsync(id, request, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Removes the logo of the application.
+    /// </summary>
+    /// <remarks>
+    ///     This operation is idempotent: removing a logo that is not set also succeeds.
+    /// </remarks>
+    /// <param name="id" example="0199d1a2-7c3e-7b4a-9f10-4c963f66afa6">Id of the Client.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content.</returns>
+    /// <response code="204">Responds with no content once the logo was removed, or if none was set.</response>
+    /// <response code="404">Responds with problem details if no Client with the given Id exists.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpDelete("{id:guid}/logo")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Clients.Update)]
+    public async Task<IActionResult> RemoveLogo(Guid id, CancellationToken cancellationToken)
+    {
+        await removeClientLogoService.ExecuteAsync(id, cancellationToken);
 
         return NoContent();
     }

@@ -35,6 +35,10 @@ namespace Authora.Core.Application.Clients.Get;
 /// <param name="Secrets">Secrets of the Client, including expired and revoked ones. Only metadata, never the Secret itself.</param>
 /// <param name="CreatedAt">Point in time (UTC) when the Client was created.</param>
 /// <param name="ModifiedAt">Point in time (UTC) when the Client was last modified, or null if it was never modified.</param>
+/// <param name="ClientUri" example="https://notes.example.com">The homepage, shown with the name on the sign-in and consent pages, or null.</param>
+/// <param name="PolicyUri" example="https://notes.example.com/privacy">The privacy policy, linked on the sign-in and consent pages, or null.</param>
+/// <param name="TosUri" example="https://notes.example.com/terms">The terms of service, linked on the sign-in and consent pages, or null.</param>
+/// <param name="LogoUrl" example="/clients/0199d1a2-7c3e-7b4a-9f10-4c963f66afa6/logo?v=3f2a9c1d0b7e4a65">The address of the logo, or null without a logo.</param>
 public sealed record GetClientResponse(
     Guid Id,
     string Name,
@@ -61,4 +65,8 @@ public sealed record GetClientResponse(
     IReadOnlyList<ClientScopeResponse> ServedScopes,
     IReadOnlyList<ClientSecretResponse> Secrets,
     DateTime CreatedAt,
-    DateTime? ModifiedAt);
+    DateTime? ModifiedAt,
+    string? ClientUri,
+    string? PolicyUri,
+    string? TosUri,
+    string? LogoUrl);

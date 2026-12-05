@@ -49,6 +49,16 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<Scope> Scopes => Set<Scope>();
 
     /// <summary>
+    ///     The appearance of the sign-in and account pages, at most one row.
+    /// </summary>
+    public DbSet<Branding> Branding => Set<Branding>();
+
+    /// <summary>
+    ///     The logos of Clients.
+    /// </summary>
+    public DbSet<ClientLogo> ClientLogos => Set<ClientLogo>();
+
+    /// <summary>
     ///     The authenticator apps of Users, with their encrypted secrets.
     /// </summary>
     public DbSet<TotpAuthenticator> TotpAuthenticators => Set<TotpAuthenticator>();

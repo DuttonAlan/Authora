@@ -85,7 +85,7 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         Assert.Equal("Authenticator app, 10 recovery codes", enrolled.Details);
 
         var overview = await GetPageAsync(SecurityModel.PagePath, sessionToken);
-        Assert.Contains("Authenticator app: on", overview, StringComparison.Ordinal);
+        Assert.Matches("(?s)<strong>Authenticator app</strong>.*?<span class=\"state on\">On</span>", overview);
         Assert.Contains("10 of 10 left", overview, StringComparison.Ordinal);
     }
 

@@ -209,6 +209,24 @@ public sealed class Client
     public bool BackchannelLogoutSessionRequired { get; private set; }
 
     /// <summary>
+    ///     The homepage of the application (<c>client_uri</c>, RFC 7591), shown with its name on the sign-in and consent
+    ///     pages, or <see langword="null"/>. Set via <see cref="SetPresentationLinks(string?, string?, string?)"/>.
+    /// </summary>
+    public string? ClientUri { get; private set; }
+
+    /// <summary>
+    ///     The privacy policy of the application (<c>policy_uri</c>, RFC 7591), linked on the sign-in and consent pages,
+    ///     or <see langword="null"/>.
+    /// </summary>
+    public string? PolicyUri { get; private set; }
+
+    /// <summary>
+    ///     The terms of service of the application (<c>tos_uri</c>, RFC 7591), linked on the sign-in and consent pages,
+    ///     or <see langword="null"/>.
+    /// </summary>
+    public string? TosUri { get; private set; }
+
+    /// <summary>
     ///     The Resource Identifier of the Client (RFC 8707), e.g. <c>https://api.example.com</c>, or
     ///     <see langword="null"/>. A Client with one is an <em>API</em>: Clients name it in the <c>resource</c>
     ///     parameter to get Access Tokens meant for it. Only Confidential Clients can have one, and it is unique among
@@ -447,6 +465,20 @@ public sealed class Client
     public void SetRequiresDpop(bool requiresDpop)
     {
         RequiresDpop = requiresDpop;
+    }
+
+    /// <summary>
+    ///     Sets the links Users see next to the name of the application. A null or empty link removes it.
+    /// </summary>
+    /// <param name="clientUri">The homepage: an absolute HTTPS link.</param>
+    /// <param name="policyUri">The privacy policy: an absolute HTTPS link.</param>
+    /// <param name="tosUri">The terms of service: an absolute HTTPS link.</param>
+    /// <exception cref="DomainValidationException">Thrown when a link is too long or not an absolute HTTPS link.</exception>
+    public void SetPresentationLinks(string? clientUri, string? policyUri, string? tosUri)
+    {
+        ClientUri = WebLink.Normalize(clientUri, "Homepage", nameof(clientUri));
+        PolicyUri = WebLink.Normalize(policyUri, "Privacy policy link", nameof(policyUri));
+        TosUri = WebLink.Normalize(tosUri, "Terms of service link", nameof(tosUri));
     }
 
     /// <summary>

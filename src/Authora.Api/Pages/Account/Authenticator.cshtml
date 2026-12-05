@@ -2,6 +2,7 @@
 @model Authora.Api.Pages.Account.AuthenticatorModel
 @{
     ViewData["Title"] = "Set up an authenticator app";
+    ViewData["Shell"] = "account";
 }
 
 @if (Model.RecoveryCodes.Count > 0)

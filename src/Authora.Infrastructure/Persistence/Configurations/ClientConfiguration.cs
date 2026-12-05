@@ -64,6 +64,15 @@ public sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.Property(x => x.BackchannelLogoutUri)
             .HasMaxLength(Client.BackchannelLogoutUriMaxLength);
 
+        builder.Property(x => x.ClientUri)
+            .HasMaxLength(WebLink.MaxLength);
+
+        builder.Property(x => x.PolicyUri)
+            .HasMaxLength(WebLink.MaxLength);
+
+        builder.Property(x => x.TosUri)
+            .HasMaxLength(WebLink.MaxLength);
+
         builder.Property(x => x.BackchannelLogoutSessionRequired)
             .IsRequired();
 

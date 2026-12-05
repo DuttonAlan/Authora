@@ -21,12 +21,12 @@ flowchart TD
 
 One process serves everything: the OAuth and OpenID Connect endpoints, the sign-in and consent pages, the admin API and the admin interface. Background services in the same process clean up expired data, seal audit events and reload signing keys. Several instances can run side by side; they coordinate through the database.
 
-## Three projects
+## Four projects
 
-The code is split into three projects with a strict dependency direction:
+The code is split into three projects with a strict dependency direction, plus the admin interface:
 
 ```
-Authora.Api  →  Authora.Core  ←  Authora.Infrastructure
+Authora.AdminUi  ←  Authora.Api  →  Authora.Core  ←  Authora.Infrastructure
 ```
 
 **Authora.Core** knows nothing about HTTP or databases. It contains:
@@ -38,6 +38,8 @@ Authora.Api  →  Authora.Core  ←  Authora.Infrastructure
 **Authora.Infrastructure** implements those abstractions with Entity Framework Core and PostgreSQL, loads keys from files, and runs the background services.
 
 **Authora.Api** is the thin outer layer: controllers and Razor Pages that translate HTTP into calls to Core services, plus authentication, rate limiting, security headers and the wiring in `Program.cs`.
+
+**Authora.AdminUi** holds the [admin interface](admin-interface.md): HTML, CSS and JavaScript modules without a build step, packaged as static files that Authora.Api serves under `/admin/`. It has no code of its own; the backend that signs administrators in stays in Authora.Api.
 
 This split keeps the security rules in one place. Whether a request comes through the token endpoint, the admin API or the admin interface's backend, the same Core service applies the same checks.
 

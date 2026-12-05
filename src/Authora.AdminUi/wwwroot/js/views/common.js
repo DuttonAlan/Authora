@@ -68,3 +68,48 @@ export function emptyToNull(value) {
     const trimmed = (value ?? '').trim();
     return trimmed === '' ? null : trimmed;
 }
+
+/**
+ * A file field for an image that is sent to the API Base64-encoded, e.g. a logo.
+ * @param {object} options The field.
+ * @param {string} options.id The id of the input.
+ * @param {string} options.label The label.
+ * @param {string} options.help What the image must be.
+ * @param {number} options.maxBytes The largest size the server accepts.
+ * @param {(image: string) => Promise<any>} options.onImage Called with the Base64-encoded image.
+ * @param {boolean} [options.disabled] Whether the field is disabled.
+ * @returns {HTMLElement} The field.
+ */
+export function imageField({ id, label, help, maxBytes, onImage, disabled = false }) {
+    const input = h('input', { id, type: 'file', accept: 'image/png,image/jpeg,image/webp', disabled, 'aria-describedby': `${id}-help` });
+
+    input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+
+        if (!file) {
+            return;
+        }
+
+        if (file.size > maxBytes) {
+            toast(`The image must not be larger than ${maxBytes >= 1024 * 1024 ? `${maxBytes / 1024 / 1024} MiB` : `${maxBytes / 1024} KiB`}.`, 'error');
+            input.value = '';
+            return;
+        }
+
+        await onImage(await readBase64(file));
+    });
+
+    return h('div', { class: 'field' },
+        h('label', { for: id, text: label }),
+        input,
+        h('p', { class: 'help', id: `${id}-help`, text: help }));
+}
+
+function readBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '');
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+    });
+}

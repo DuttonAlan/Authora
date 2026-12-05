@@ -95,7 +95,7 @@ Every endpoint above that ends Sessions revokes them explicitly, with the Grants
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/clients` | `clients.read` | List, with `resourceIdentifier` for APIs. |
-| `GET /api/clients/{id}` | `clients.read` | Details, including Redirect URIs, Post-logout Redirect URIs, Scopes, Secrets (without values), `isFirstParty`, `isPkceOptional`, `requiresMfa`, `requiresPushedAuthorizationRequests`, `requiresDpop`, `isAdminInterface` (the Client of the admin interface), `backchannelLogoutUri`, `backchannelLogoutSessionRequired`, `resourceIdentifier`, `requiresResourceIndicator`, `accessTokenFormat` and `maxAccessTokenLifetime`. |
+| `GET /api/clients/{id}` | `clients.read` | Details, including Redirect URIs, Post-logout Redirect URIs, Scopes, Secrets (without values), `isFirstParty`, `isPkceOptional`, `requiresMfa`, `requiresPushedAuthorizationRequests`, `requiresDpop`, `isAdminInterface` (the Client of the admin interface), `backchannelLogoutUri`, `backchannelLogoutSessionRequired`, `resourceIdentifier`, `requiresResourceIndicator`, `accessTokenFormat`, `maxAccessTokenLifetime`, and how Users see the application: `clientUri`, `policyUri`, `tosUri` and `logoUrl` (`null` without a logo). |
 | `POST /api/clients` | `clients.create` | Register, with `name`, `type` (`Public` or `Confidential`), and optionally `grantTypes` (`authorization_code`, `refresh_token`, `client_credentials`; default the first two, see below), `accessTokenTTL`, `refreshTokenTTL` (seconds), `redirectUris`, `postLogoutRedirectUris`, `scopeIds`. For a Confidential Client, the response contains its first Secret, once. |
 | `PUT /api/clients/{id}` | `clients.update` | Change name, Grant Types, token lifetimes, the back-channel logout, the API settings or whether pushed authorization requests or DPoP are required; omitted or `null` members stay unchanged. `client_credentials` cannot be newly allowed while first-party (`409`); keeping or removing it can. `backchannelLogoutUri`: absolute, without fragment or user information, HTTPS (`400` otherwise), or `""` to remove it; see [Back-channel logout](openid-connect.md#back-channel-logout). `backchannelLogoutSessionRequired` only records whether the Client needs `sid`, which Authora always sends. `resourceIdentifier` makes a Confidential Client an API ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)), named by other Clients with `resource`: absolute, HTTPS (HTTP only with `Authora:OAuth:AllowHttpResourceIdentifiers`), without query, fragment or user information, not `{Issuer}/api` (`400` otherwise, also for a Public Client), unique (`409`), or `""` to remove it, which also resets `requiresResourceIndicator`, `accessTokenFormat` and `maxAccessTokenLifetime`. Like serving a Scope, it decides which tokens the Client sees at introspection. `requiresResourceIndicator`: tokens are meant for the API only if `resource` named it; needs a Resource Identifier (`400`). See [Resources](oauth-endpoints.md#resources). `accessTokenFormat`: `Opaque` (default) or `Jwt` ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)) for tokens meant for exactly this API; `Jwt` needs a Resource Identifier (`400`). `maxAccessTokenLifetime`: seconds, 1 to 86400, default 900; caps the lifetime of JWT Access Tokens for the API; needs a Resource Identifier (`400`). See [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens). `requiresPushedAuthorizationRequests`: the Client must push its authorization requests to `POST /oauth/par` ([RFC 9126](https://www.rfc-editor.org/rfc/rfc9126)); `/oauth/authorize` without `request_uri` is rejected with `invalid_request`. See [Pushed authorization requests](oauth-endpoints.md#pushed-authorization-requests). `requiresDpop`: every token request of the Client must carry a DPoP proof ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)), so all its Access Tokens are bound to its key; a request without one is rejected with `invalid_dpop_proof`. It cannot be set for the admin interface's Client, which sends no proofs (`409`); it only protects the tokens at APIs that check the proofs. See [DPoP](oauth-endpoints.md#dpop). |
 | `DELETE /api/clients/{id}` | `clients.delete` | Delete, with all its codes, Grants and API Roles. |
@@ -104,6 +104,9 @@ Every endpoint above that ends Sessions revokes them explicitly, with the Grants
 | `PUT /api/clients/{id}/first-party` | `clients.manage-first-party` | Mark as first-party: no consent screen. **Equivalent to administrator**, see [Permissions](#permissions). |
 | `DELETE /api/clients/{id}/first-party` | `clients.manage-first-party` | Mark as third-party again. |
 | `PUT /api/clients/{id}/pkce-optional` | `clients.update` | Let a Confidential Client send authorization requests without PKCE; `400` for a Public Client, `409` while first-party. See [PKCE](oauth-endpoints.md#pkce). |
+| `PUT /api/clients/{id}/presentation` | `clients.update` | Set the homepage, privacy policy and terms of service the sign-in and consent pages show next to the name, body `{"clientUri", "policyUri", "tosUri"}` (RFC 7591 names). All three are replaced; `null` or `""` removes one. Each must be an absolute HTTPS link (`400` otherwise, e.g. for `javascript:` or `http:`). |
+| `PUT /api/clients/{id}/logo` | `clients.update` | Set the logo shown next to the name, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 256 KiB, recognized from the content; `400` for SVG. Served publicly at `/clients/{id}/logo`. |
+| `DELETE /api/clients/{id}/logo` | `clients.update` | Remove the logo. Succeeds also without one. Deleting the Client deletes its logo. |
 | `DELETE /api/clients/{id}/pkce-optional` | `clients.update` | Require PKCE again. |
 | `PUT /api/clients/{id}/mfa-required` | `clients.update` | Require multi-factor authentication: Users step up or set up an authenticator app before the Client gets a code; `interaction_required` with `prompt=none`. Codes issued before without it can no longer be exchanged, and Grants issued before without it are revoked at their next refresh (`invalid_grant`), so the User signs in again with a second factor. See [Step-up and required MFA](openid-connect.md#step-up-and-required-mfa). |
 | `DELETE /api/clients/{id}/mfa-required` | `clients.update` | No longer require multi-factor authentication. |
@@ -144,6 +147,19 @@ External OpenID Connect providers through which Users with a linked account sign
 | `PUT /api/identity-providers/{id}/secret` | `identity-providers.manage` | Set the Client Secret, body `{"clientSecret": "…"}` (at most 500 characters). |
 | `DELETE /api/identity-providers/{id}/secret` | `identity-providers.manage` | Remove the Client Secret: Authora then authenticates at the provider with its Client Id and PKCE only. |
 
+## Branding
+
+The appearance of the sign-in, consent and account pages: one for the whole server, see [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Until it is changed, the defaults apply (`Authora`, `#3451b2`, `Cool`, `Rounded`, `System`, `Centered`, no links or images).
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/branding` | `branding.read` | `productName`, `accentColor` (`#rrggbb`), `neutralTone` (`Warm`, `Neutral` or `Cool`), `cornerStyle` (`Sharp`, `Rounded` or `Round`), `colorScheme` (`System`, `Light` or `Dark`), `layout` (`Centered`, `Card` or `Split`), the footer links `privacyUrl`, `termsUrl` and `supportUrl`, `logoContentType` and `logoUrl`, `backgroundContentType` and `backgroundUrl` (`null` when not set), `modifiedAt`. |
+| `PUT /api/branding` | `branding.update` | Change all values at once: `productName` (at most 60 characters), `accentColor`, `neutralTone`, `cornerStyle` and `colorScheme` are required; `layout` defaults to `Centered`; a missing or `null` footer link is removed. The footer links must be absolute HTTPS links, `supportUrl` may also be a `mailto:` address (`400` otherwise). White text on `accentColor` must reach a contrast of 4.5:1, otherwise `400` with a darker shade that works. This instance shows the change at once, other instances within 30 seconds. |
+| `PUT /api/branding/logo` | `branding.update` | Set the logo, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 256 KiB, recognized from the content. `400` for SVG or any other type. |
+| `DELETE /api/branding/logo` | `branding.update` | Remove the logo. Succeeds also without one. |
+| `PUT /api/branding/background` | `branding.update` | Set the background image of the `Card` and `Split` layouts, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 1 MiB; `400` for SVG. |
+| `DELETE /api/branding/background` | `branding.update` | Remove the background image; `Split` then shows the accent color. Succeeds also without one. |
+
 ## Audit log and health
 
 | Endpoint | Permission | Description |
@@ -165,6 +181,7 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Scopes | `scopes.read`, `scopes.create`, `scopes.update`, `scopes.delete` |
 | Clients | `clients.read`, `clients.create`, `clients.update`, `clients.delete`, `clients.manage-secrets`, `clients.manage-first-party` |
 | Identity providers | `identity-providers.read`, `identity-providers.manage` |
+| Branding | `branding.read`, `branding.update` |
 | Health | `health.read` |
 | Audit | `audit.read`, `audit.verify` |
 
