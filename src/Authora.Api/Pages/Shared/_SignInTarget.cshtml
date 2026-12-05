@@ -1,20 +1,27 @@
 @model Authora.Core.Application.OAuth.SignInTarget.SignInTarget
-@* The application the User signs in to: only what an administrator configured, see GetSignInTargetService. *@
+@* The application the User signs in to: only what an administrator configured, see GetSignInTargetService. Hidden
+   when the Branding turns it off, see SignInTargetReader. Without a logo, the first letter of the name stands in. *@
 <div class="sign-in-target">
     @if (Model.LogoUrl is not null)
     {
         <img class="sign-in-target-logo" src="@Model.LogoUrl" alt="" />
     }
-    <p class="sign-in-target-text">
-        <span class="muted">Continue to</span>
-        @if (Model.ClientUri is not null)
-        {
-            <a href="@Model.ClientUri" target="_blank" rel="noopener noreferrer"><strong>@Model.ClientName</strong></a>
-        }
-        else
-        {
-            <strong>@Model.ClientName</strong>
-        }
+    else
+    {
+        <span class="sign-in-target-monogram" aria-hidden="true">@Model.Monogram</span>
+    }
+    <div class="sign-in-target-body">
+        <p class="sign-in-target-label">Continue to</p>
+        <p class="sign-in-target-name">
+            @if (Model.ClientUri is not null)
+            {
+                <a href="@Model.ClientUri" target="_blank" rel="noopener noreferrer"><strong>@Model.ClientName</strong></a>
+            }
+            else
+            {
+                <strong>@Model.ClientName</strong>
+            }
+        </p>
         @if (Model.Origin is not null)
         {
             <span class="sign-in-target-origin">@Model.Origin</span>
@@ -32,5 +39,5 @@
                 }
             </span>
         }
-    </p>
+    </div>
 </div>

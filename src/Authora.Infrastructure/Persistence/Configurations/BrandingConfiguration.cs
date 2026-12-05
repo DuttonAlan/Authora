@@ -46,6 +46,12 @@ public sealed class BrandingConfiguration : IEntityTypeConfiguration<Branding>
         builder.Property(x => x.Layout)
             .IsRequired();
 
+        // Existing settings keep showing the application. The sentinel is the default itself, so EF still writes false.
+        builder.Property(x => x.ShowSignInTarget)
+            .IsRequired()
+            .HasDefaultValue(true)
+            .HasSentinel(true);
+
         builder.Property(x => x.PrivacyUrl)
             .HasMaxLength(WebLink.MaxLength);
 

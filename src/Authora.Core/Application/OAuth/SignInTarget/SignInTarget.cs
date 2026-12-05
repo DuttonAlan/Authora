@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Globalization;
+
 namespace Authora.Core.Application.OAuth.SignInTarget;
 
 /// <summary>
@@ -26,4 +28,12 @@ public sealed record SignInTarget(
     ///     Whether the application has a privacy policy or terms of service to link.
     /// </summary>
     public bool HasLegalLinks => PolicyUri is not null || TosUri is not null;
+
+    /// <summary>
+    ///     The first letter of the name in upper case, shown in place of a logo. A whole text element, so a letter
+    ///     with an accent or an emoji is not cut in half.
+    /// </summary>
+    public string Monogram => string.IsNullOrWhiteSpace(ClientName)
+        ? "?"
+        : StringInfo.GetNextTextElement(ClientName.TrimStart()).ToUpperInvariant();
 }

@@ -12,9 +12,9 @@ const minimumContrast = 4.5;
 
 // The light greys of each tone, as the server derives them (BrandingPalette), for the preview.
 const tones = {
-    Warm: { background: '#f7f7f4', surface: '#ffffff', text: '#1c1d18', muted: '#5e5f56', border: '#e2e2da', borderStrong: '#cfcfc5' },
-    Neutral: { background: '#f7f7f7', surface: '#ffffff', text: '#1b1b1b', muted: '#5f5f5f', border: '#e3e3e3', borderStrong: '#cfcfcf' },
-    Cool: { background: '#f5f7fa', surface: '#ffffff', text: '#171b22', muted: '#5a6270', border: '#dfe3ea', borderStrong: '#c9cfd9' }
+    Warm: { background: '#f7f7f4', surface: '#ffffff', surface2: '#f2f2ed', text: '#1c1d18', muted: '#5e5f56', border: '#e2e2da', borderStrong: '#cfcfc5' },
+    Neutral: { background: '#f7f7f7', surface: '#ffffff', surface2: '#f1f1f1', text: '#1b1b1b', muted: '#5f5f5f', border: '#e3e3e3', borderStrong: '#cfcfcf' },
+    Cool: { background: '#f5f7fa', surface: '#ffffff', surface2: '#eef1f5', text: '#171b22', muted: '#5a6270', border: '#dfe3ea', borderStrong: '#c9cfd9' }
 };
 const radii = { Sharp: '2px', Rounded: '8px', Round: '14px' };
 
@@ -59,7 +59,7 @@ export async function show(context) {
 }
 
 function stylePanel(context, branding, canUpdate, preview) {
-    const productName = h('input', { id: 'branding-name', name: 'productName', required: true, maxlength: 60, value: branding.productName, disabled: !canUpdate });
+    const productName = h('input', { id: 'branding-name', name: 'productName', required: true, maxlength: 60, value: branding.productName, placeholder: 'e.g. Acme Corporation', disabled: !canUpdate });
     const colorPicker = h('input', { id: 'branding-accent-picker', type: 'color', value: branding.accentColor, disabled: !canUpdate, 'aria-label': 'Pick the accent color' });
     const colorText = h('input', { id: 'branding-accent', name: 'accentColor', required: true, pattern: '#[0-9a-fA-F]{6}', maxlength: 7, value: branding.accentColor, disabled: !canUpdate, 'aria-describedby': 'branding-contrast' });
     const contrast = h('p', { class: 'help', id: 'branding-contrast', role: 'status' });
@@ -70,6 +70,7 @@ function stylePanel(context, branding, canUpdate, preview) {
     const privacy = link('privacyUrl', branding.privacyUrl, 'https://example.com/privacy', canUpdate);
     const terms = link('termsUrl', branding.termsUrl, 'https://example.com/terms', canUpdate);
     const support = link('supportUrl', branding.supportUrl, 'https://example.com/help or mailto:help@example.com', canUpdate);
+    const showTarget = checkbox('showSignInTarget', branding.showSignInTarget, canUpdate);
 
     const update = () => {
         const accent = colorText.value.trim().toLowerCase();
@@ -85,7 +86,8 @@ function stylePanel(context, branding, canUpdate, preview) {
             tone: tone.value,
             corners: corners.value,
             layout: layout.value,
-            links: [[privacy, 'Privacy'], [terms, 'Terms'], [support, 'Help']].filter(([input]) => input.value.trim()).map(([, label]) => label)
+            links: [[privacy, 'Privacy'], [terms, 'Terms'], [support, 'Help']].filter(([input]) => input.value.trim()).map(([, label]) => label),
+            showTarget: showTarget.checked
         });
         showContrast(contrast, valid ? accent : null, suggestion => {
             colorText.value = suggestion;
@@ -98,14 +100,14 @@ function stylePanel(context, branding, canUpdate, preview) {
         update();
     });
 
-    for (const input of [productName, colorText, tone, corners, scheme, layout, privacy, terms, support]) {
+    for (const input of [productName, colorText, tone, corners, scheme, layout, privacy, terms, support, showTarget]) {
         input.addEventListener('input', update);
     }
 
     update();
 
     const element = h('form', { class: 'form' },
-        field('branding-name', 'Product name', productName, 'Shown at the top of every page and in the browser tab instead of "Authora".'),
+        field('branding-name', 'Organization or product name', productName, 'Replaces "Authora" at the top of every page and in the browser tab, e.g. the name of your company. "Powered by Authora" stays at the bottom of every page.'),
         h('div', { class: 'field' },
             h('label', { for: 'branding-accent', text: 'Accent color' }),
             h('div', { class: 'inline color-field' }, colorPicker, colorText),
@@ -114,6 +116,10 @@ function stylePanel(context, branding, canUpdate, preview) {
         field(corners.id, 'Corners', corners),
         field(scheme.id, 'Light or dark', scheme, 'The admin interface always follows the system.'),
         field(layout.id, 'Layout', layout, 'For the sign-in, consent and sign-out pages. On narrow screens, Split shows the column only.'),
+        h('div', { class: 'subsection' },
+            h('h3', { text: 'Application on the sign-in page' }),
+            checkField(showTarget, 'Name the application on the sign-in page',
+                'When a User comes from an application, the sign-in and two-step verification pages show its logo, name and address. The consent screen always names it, because the User decides there.')),
         h('div', { class: 'subsection' },
             h('h3', { text: 'Links at the bottom of every page' }),
             field(privacy.id, 'Privacy policy', privacy),
@@ -132,7 +138,8 @@ function stylePanel(context, branding, canUpdate, preview) {
             layout: layout.value,
             privacyUrl: emptyToNull(privacy.value),
             termsUrl: emptyToNull(terms.value),
-            supportUrl: emptyToNull(support.value)
+            supportUrl: emptyToNull(support.value),
+            showSignInTarget: showTarget.checked
         }), 'The appearance was saved. The pages show it at once.', context);
     });
 
@@ -173,12 +180,23 @@ function previewCard(branding) {
     const name = h('span', { text: branding.productName });
     const logo = branding.logoUrl ? h('img', { src: `${basePath()}${branding.logoUrl}`, alt: '' }) : null;
     const asideName = h('span', { text: branding.productName });
-    const footer = h('p', { class: 'brand-preview-footer' });
+    const footerLinks = h('span');
+    // "Powered by Authora" is always shown, whatever the name at the top.
+    const footer = h('p', { class: 'brand-preview-footer' },
+        footerLinks,
+        h('span', { class: 'brand-preview-powered' }, 'Powered by ', h('strong', { text: 'Authora' })));
+    // As _SignInTarget.cshtml renders an application without a logo.
+    const target = h('div', { class: 'brand-preview-target' },
+        h('span', { class: 'brand-preview-mark', text: 'N' }),
+        h('span', { class: 'brand-preview-target-body' },
+            h('span', { class: 'brand-preview-target-label', text: 'Continue to' }),
+            h('strong', { text: 'Notes App' }),
+            h('span', { class: 'brand-preview-origin', text: 'https://notes.example.com' })));
 
     const card = h('div', { class: 'brand-preview' },
         h('p', { class: 'brand-preview-name' }, logo, name),
         h('p', { class: 'brand-preview-title', text: 'Sign in' }),
-        h('p', { class: 'brand-preview-target' }, h('span', { text: 'Continue to ' }), h('strong', { text: 'Notes App' }), h('span', { class: 'brand-preview-origin', text: 'https://notes.example.com' })),
+        target,
         h('span', { class: 'brand-preview-label', text: 'Email' }),
         h('span', { class: 'brand-preview-input', text: 'you@example.com' }),
         h('span', { class: 'brand-preview-label', text: 'Password' }),
@@ -197,11 +215,12 @@ function previewCard(branding) {
 
     return {
         element,
-        update({ productName, accent, tone, corners, layout, links }) {
+        update({ productName, accent, tone, corners, layout, links, showTarget }) {
             name.textContent = productName;
             asideName.textContent = productName;
-            replace(footer, links.join(' · '));
-            footer.hidden = links.length === 0;
+            replace(footerLinks, links.join(' · '));
+            footerLinks.hidden = links.length === 0;
+            target.hidden = !showTarget;
             element.className = `brand-preview-frame preview-${layout.toLowerCase()}`;
 
             const greys = tones[tone] ?? tones.Cool;
@@ -246,6 +265,17 @@ function field(id, label, input, help) {
         h('label', { for: id, text: label }),
         input,
         help ? h('p', { class: 'help', text: help }) : null);
+}
+
+function checkbox(name, value, canUpdate) {
+    // Older servers do not send the value; it is on by default.
+    return h('input', { id: `branding-${name}`, name, type: 'checkbox', checked: value !== false, disabled: !canUpdate, 'aria-describedby': `branding-${name}-help` });
+}
+
+function checkField(input, label, help) {
+    return h('div', { class: 'field' },
+        h('label', { class: 'check' }, input, h('span', { text: label })),
+        h('p', { class: 'help', id: `${input.id}-help`, text: help }));
 }
 
 function link(name, value, placeholder, canUpdate) {

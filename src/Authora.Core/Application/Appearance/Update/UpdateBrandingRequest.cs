@@ -26,6 +26,7 @@ namespace Authora.Core.Application.Appearance.Update;
 /// <param name="PrivacyUrl" example="https://example.com/privacy">The privacy policy linked at the bottom of every page: an absolute HTTPS link, or null for none.</param>
 /// <param name="TermsUrl" example="https://example.com/terms">The terms of use linked at the bottom of every page: an absolute HTTPS link, or null for none.</param>
 /// <param name="SupportUrl" example="mailto:help@example.com">Where Users get help, linked at the bottom of every page: an absolute HTTPS link or a mailto: address, or null for none.</param>
+/// <param name="ShowSignInTarget" example="true">Whether the sign-in and two-step verification pages name the application the User signs in to. Defaults to true. The consent screen always names it.</param>
 public sealed record UpdateBrandingRequest(
     [Required, StringLength(Branding.ProductNameMaxLength, MinimumLength = 1)] string ProductName,
     [Required, RegularExpression("^#[0-9a-fA-F]{6}$")] string AccentColor,
@@ -35,4 +36,5 @@ public sealed record UpdateBrandingRequest(
     PageLayout Layout = PageLayout.Centered,
     [StringLength(WebLink.MaxLength)] string? PrivacyUrl = null,
     [StringLength(WebLink.MaxLength)] string? TermsUrl = null,
-    [StringLength(WebLink.MaxLength)] string? SupportUrl = null);
+    [StringLength(WebLink.MaxLength)] string? SupportUrl = null,
+    bool ShowSignInTarget = true);

@@ -1,21 +1,25 @@
 @model Authora.Core.Application.Appearance.BrandingSnapshot
-@* The links of the Branding at the bottom of every page. They leave Authora, so they open in a new tab. *@
-@if (Model.HasFooterLinks)
-{
-    <footer class="site-footer">
-        <nav aria-label="@Model.ProductName">
-            @if (Model.PrivacyUrl is not null)
-            {
-                <a href="@Model.PrivacyUrl" target="_blank" rel="noopener noreferrer">Privacy</a>
-            }
-            @if (Model.TermsUrl is not null)
-            {
-                <a href="@Model.TermsUrl" target="_blank" rel="noopener noreferrer">Terms</a>
-            }
-            @if (Model.SupportUrl is not null)
-            {
-                <a href="@Model.SupportUrl" target="_blank" rel="noopener noreferrer">Help</a>
-            }
-        </nav>
-    </footer>
-}
+@* The links of the Branding and "Powered by Authora" at the bottom of every page. "Powered by Authora" is always
+   shown, whatever product name the Branding sets. The links leave Authora, so they open in a new tab. *@
+<footer class="site-footer">
+    <div class="site-footer-inner">
+        @if (Model.HasFooterLinks)
+        {
+            <nav aria-label="@Model.ProductName">
+                @if (Model.PrivacyUrl is not null)
+                {
+                    <a href="@Model.PrivacyUrl" target="_blank" rel="noopener noreferrer">Privacy</a>
+                }
+                @if (Model.TermsUrl is not null)
+                {
+                    <a href="@Model.TermsUrl" target="_blank" rel="noopener noreferrer">Terms</a>
+                }
+                @if (Model.SupportUrl is not null)
+                {
+                    <a href="@Model.SupportUrl" target="_blank" rel="noopener noreferrer">Help</a>
+                }
+            </nav>
+        }
+        <p class="powered-by">Powered by <a href="https://authora.alandutton.de/" target="_blank" rel="noopener noreferrer">Authora</a></p>
+    </div>
+</footer>

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Application.Appearance;
 using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.SignInTarget;
 
@@ -14,7 +15,8 @@ namespace Authora.Api.Appearance;
 ///     authorization request.
 /// </summary>
 /// <param name="getSignInTargetService">The Service that looks the application up.</param>
-public sealed class SignInTargetReader(GetSignInTargetService getSignInTargetService)
+/// <param name="brandingCache">The Branding, which may hide the application.</param>
+public sealed class SignInTargetReader(GetSignInTargetService getSignInTargetService, BrandingCache brandingCache)
 {
     /// <summary>
     ///     The path of the authorization endpoint, see <c>Pages/OAuth/Authorize.cshtml</c>.
@@ -26,10 +28,20 @@ public sealed class SignInTargetReader(GetSignInTargetService getSignInTargetSer
     /// </summary>
     /// <param name="returnUrl">The local ReturnUrl of the page, or null.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The application, or null if the ReturnUrl is not an authorization request of a known Client.</returns>
+    /// <returns>
+    ///     The application, or null if the ReturnUrl is not an authorization request of a known Client or the Branding
+    ///     hides the application.
+    /// </returns>
     public async Task<SignInTarget?> ReadAsync(string? returnUrl, CancellationToken cancellationToken = default)
     {
         if (returnUrl is null || !returnUrl.StartsWith(AuthorizePath + "?", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var branding = await brandingCache.GetAsync(cancellationToken);
+
+        if (!branding.ShowSignInTarget)
         {
             return null;
         }

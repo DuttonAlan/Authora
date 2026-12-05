@@ -53,12 +53,13 @@ public sealed class UpdateBrandingService(
         branding.SetAccentColor(request.AccentColor);
         branding.SetStyle(request.NeutralTone, request.CornerStyle, request.ColorScheme, request.Layout);
         branding.SetFooterLinks(request.PrivacyUrl, request.TermsUrl, request.SupportUrl);
+        branding.SetSignInTargetVisibility(request.ShowSignInTarget);
 
         auditLog.Record(AuditEntry.ForBranding(
             AuditEventTypes.Branding.Updated,
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"Product name '{branding.ProductName}', accent {branding.AccentColor}, {branding.NeutralTone} greys, {branding.CornerStyle} corners, color scheme {branding.ColorScheme}, layout {branding.Layout}, privacy {Describe(branding.PrivacyUrl)}, terms {Describe(branding.TermsUrl)}, support {Describe(branding.SupportUrl)}")));
+                $"Product name '{branding.ProductName}', accent {branding.AccentColor}, {branding.NeutralTone} greys, {branding.CornerStyle} corners, color scheme {branding.ColorScheme}, layout {branding.Layout}, application {(branding.ShowSignInTarget ? "shown" : "hidden")},privacy {Describe(branding.PrivacyUrl)}, terms {Describe(branding.TermsUrl)}, support {Describe(branding.SupportUrl)}")));
 
         await brandingRepository.SaveChangesAsync(cancellationToken);
         brandingCache.Invalidate();
