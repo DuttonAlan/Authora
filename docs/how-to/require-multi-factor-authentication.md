@@ -65,7 +65,7 @@ For an application that handles sensitive data, require a second factor for ever
 curl -X PUT -H "Authorization: Bearer $TOKEN" "https://auth.example.com/api/clients/$CLIENT_ID/mfa-required"
 ```
 
-From then on, a User whose Session has only the password completes a second factor before the application gets a code, and a User without one sets one up first. Requests with `prompt=none` get `interaction_required` instead. The change is recorded as `client.mfa-required`. **Allow without MFA** (`DELETE …/mfa-required`) turns it off again.
+From then on, a User whose Session has only the password completes a second factor before the application gets a code, and a User without one sets one up first. Requests with `prompt=none` get `interaction_required` instead. Users the application already signed in without a second factor keep their tokens only until the next refresh: it fails with `invalid_grant` and revokes the Grant (log event 6024), so they sign in again with a second factor. The change is recorded as `client.mfa-required`. **Allow without MFA** (`DELETE …/mfa-required`) turns it off again.
 
 ## Let an application ask for it
 

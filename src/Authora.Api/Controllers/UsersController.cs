@@ -665,15 +665,15 @@ public sealed class UsersController(
     /// </summary>
     /// <remarks>
     ///     API Roles hold no Permissions of Authora, so any caller with the Permission may assign them, as long as the
-    ///     caller holds all Permissions of the User. This operation is idempotent: assigning an API Role that is
-    ///     already assigned also succeeds.
+    ///     caller holds all Permissions of the User and is not the User: only an administrator can assign API Roles
+    ///     to themselves. This operation is idempotent: assigning an API Role that is already assigned also succeeds.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="apiRoleId" example="0199d1a2-7c3e-7b4a-9f10-5d2e8c1a4b77">Id of the API Role.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>204 No Content once the API Role is assigned.</returns>
     /// <response code="204">Responds with no content once the API Role was assigned.</response>
-    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <response code="403">Responds with problem details if the User is the caller, has the administrator Role or has Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User or no API Role with the given Id exists.</response>
     /// <response code="409">Responds with problem details if the User is deleted.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
@@ -683,7 +683,7 @@ public sealed class UsersController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.AssignRoles)]
+    [Authorize(PermissionNames.Users.AssignApiRoles)]
     public async Task<IActionResult> AssignApiRole(
         Guid id,
         Guid apiRoleId,
@@ -716,7 +716,7 @@ public sealed class UsersController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
-    [Authorize(PermissionNames.Users.AssignRoles)]
+    [Authorize(PermissionNames.Users.AssignApiRoles)]
     public async Task<IActionResult> RemoveApiRole(
         Guid id,
         Guid apiRoleId,

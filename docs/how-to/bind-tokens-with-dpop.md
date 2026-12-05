@@ -94,7 +94,9 @@ curl -X PUT https://auth.example.com/api/clients/$APP_CLIENT_ID \
   -d '{"requiresDpop": true}'
 ```
 
-Do not require it for the Client of the admin interface (`Authora Admin UI`): it keeps its tokens on the server and sends no proofs.
+The Client of the admin interface (`Authora Admin UI`) cannot require it (`409 Conflict`): it keeps its tokens on the server and sends no proofs, so requiring them would lock every administrator out.
+
+Requiring DPoP makes every token of the Client bound, but a binding only protects a token at an API that checks the proof. An API that introspects tokens and only looks at `active` accepts a stolen bound token like a Bearer token. Before you rely on DPoP, make sure every API the Client calls [accepts DPoP-bound tokens](#accept-dpop-bound-tokens-in-an-api), and rejects a token with `cnf` that comes without a proof.
 
 ## 3. Call APIs with the bound token
 

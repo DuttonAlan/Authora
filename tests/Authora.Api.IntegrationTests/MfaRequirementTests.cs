@@ -11,6 +11,7 @@ using Authora.Api.Authentication;
 using Authora.Api.Pages.Account;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Infrastructure.Persistence;
 
@@ -259,6 +260,45 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task ClientRequiringMfa_GrantIssuedBeforeWithoutMfa_IsRevokedOnRefresh()
+    {
+        var adminToken = await IssueAdminTokenAsync();
+        var userId = await factory.CreateUserAsync();
+        var sessionToken = await factory.CreateSessionAsync(userId);
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
+
+        var code = await AuthorizationCodeFlow.GetCodeAsync(_client, AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid"), sessionToken);
+        var tokens = await AuthorizationCodeFlow.ExchangeAsync(_client, clientId, redirectUri, code);
+        var refreshToken = tokens.GetProperty("refresh_token").GetString()!;
+        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(HttpMethod.Put, $"/api/clients/{clientId}/mfa-required", adminToken));
+
+        Assert.Equal("invalid_grant", await RefreshAsync(clientId, refreshToken));
+
+        // Revoked, not only refused: it stays unusable when MFA is no longer required, and so does its Access Token.
+        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(HttpMethod.Delete, $"/api/clients/{clientId}/mfa-required", adminToken));
+        Assert.Equal("invalid_grant", await RefreshAsync(clientId, refreshToken));
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/oauth/userinfo");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.GetProperty("access_token").GetString());
+        using var userInfo = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, userInfo.StatusCode);
+    }
+
+    [Fact]
+    public async Task ClientRequiringMfa_MultiFactorGrant_CanBeRefreshed()
+    {
+        var userId = await factory.CreateUserAsync();
+        var sessionToken = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.OneTimeCode]);
+        var (clientId, redirectUri) = await CreateClientRequiringMfaAsync();
+
+        var code = await AuthorizationCodeFlow.GetCodeAsync(_client, AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid"), sessionToken);
+        var tokens = await AuthorizationCodeFlow.ExchangeAsync(_client, clientId, redirectUri, code);
+
+        Assert.Null(await RefreshAsync(clientId, tokens.GetProperty("refresh_token").GetString()!));
+    }
+
+    [Fact]
     public async Task RequireMfa_IsShownRecordedAndCanBeUndone()
     {
         var adminToken = await IssueAdminTokenAsync();
@@ -431,6 +471,22 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
     private WebApplicationFactory<Program> RequireMfaForAdministrators()
     {
         return factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:Mfa:RequireForAdministrators", "true"));
+    }
+
+    // The error code of the refresh, or null if it succeeded.
+    private async Task<string?> RefreshAsync(Guid clientId, string refreshToken)
+    {
+        using var content = new FormUrlEncodedContent(
+        [
+            new("grant_type", "refresh_token"),
+            new("client_id", clientId.ToString()),
+            new("refresh_token", refreshToken)
+        ]);
+
+        using var response = await _client.PostAsync("/oauth/token", content, TestContext.Current.CancellationToken);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+        return response.IsSuccessStatusCode ? null : json.GetProperty("error").GetString();
     }
 
     private async Task<(Guid Id, string Email)> CreateEnrolledUserAsync()

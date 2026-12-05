@@ -215,7 +215,7 @@ public sealed class ClientsController(
     /// <response code="204">Responds with no content once the Client was updated.</response>
     /// <response code="400">Responds with validation problem details if the request body is invalid, e.g. an invalid Grant Type, TTL or Resource Identifier, or JWT Access Tokens for a Client without Resource Identifier.</response>
     /// <response code="404">Responds with problem details if no Client with the given Id exists.</response>
-    /// <response code="409">Responds with problem details if <c>client_credentials</c> should be allowed for a first-party Client, or another Client has the Resource Identifier.</response>
+    /// <response code="409">Responds with problem details if <c>client_credentials</c> should be allowed for a first-party Client, another Client has the Resource Identifier, or DPoP should be required for the Client of the admin interface, which sends no proofs.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}")]
     [Consumes("application/json")]
@@ -476,7 +476,7 @@ public sealed class ClientsController(
     /// <response code="204">Responds with no content once the Redirect URI was registered.</response>
     /// <response code="400">Responds with problem details if the Redirect URI is not absolute, contains a fragment or does not use HTTPS.</response>
     /// <response code="404">Responds with problem details if no Client with the given Id exists.</response>
-    /// <response code="409">Responds with problem details if the Client is first-party.</response>
+    /// <response code="409">Responds with problem details if the Client is first-party, or requires DPoP and the Redirect URI is that of the admin interface.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/redirect-uris")]
     [Consumes("application/json")]

@@ -45,9 +45,17 @@ internal static class AdvisoryLockKeys
     public const int Mfa = 0x4D46_4155; // "MFAU"
 
     /// <summary>
-    ///     First key of the two-key locks that serialize changes to the API settings of one Client (Resource Identifier
-    ///     and whether the resource parameter is required), which are checked against each other. The second key is
-    ///     derived from the Client's Id.
+    ///     First key of the two-key locks that serialize changes to the settings of one Client that are checked against
+    ///     each other: the API settings (Resource Identifier and whether the resource parameter is required), and
+    ///     whether DPoP is required against the Redirect URI of the admin interface. The second key is derived from the
+    ///     Client's Id.
     /// </summary>
-    public const int ApiSettings = 0x4150_4953; // "APIS"
+    public const int ClientSettings = 0x4150_4953; // "APIS"
+
+    /// <summary>
+    ///     First key of the two-key locks that serialize linking accounts through one identity provider with changing
+    ///     its Issuer, so a link is never saved for subjects of another Issuer. The second key is derived from the
+    ///     provider's Id.
+    /// </summary>
+    public const int IdentityProviderLinks = 0x4944_504C; // "IDPL"
 }

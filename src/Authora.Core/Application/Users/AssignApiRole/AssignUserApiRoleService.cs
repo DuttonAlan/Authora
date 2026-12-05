@@ -32,7 +32,8 @@ public sealed class AssignUserApiRoleService(
     /// </summary>
     /// <remarks>
     ///     API Roles hold no Authora Permissions, so there is nothing to compare with the caller's. The caller must
-    ///     still hold all Permissions of the User, like for any change to a User.
+    ///     still hold all Permissions of the User, like for any change to a User, and only an administrator can assign
+    ///     API Roles to themselves.
     /// </remarks>
     /// <param name="userId">Id of the User.</param>
     /// <param name="apiRoleId">Id of the API Role.</param>
@@ -40,7 +41,7 @@ public sealed class AssignUserApiRoleService(
     /// <returns>A Task that completes once the API Role is assigned.</returns>
     /// <exception cref="NotFoundException">Thrown when the User or the API Role does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User, or is the User and no administrator.</exception>
     public async Task ExecuteAsync(
         Guid userId,
         Guid apiRoleId,
@@ -67,6 +68,7 @@ public sealed class AssignUserApiRoleService(
             user.Id,
             $"API Role '{apiRole.Name}' ({apiRole.Id}) of API '{apiRole.Client?.Name}' ({apiRole.ClientId})");
 
+        await privilegeGuard.EnsureCanAssignApiRoleToUserAsync(user.Id, entry, cancellationToken);
         await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
         user.AssignApiRole(apiRole);

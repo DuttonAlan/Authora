@@ -18,6 +18,7 @@ namespace Authora.Core.Application.Clients.Get;
 /// <param name="RequiresMfa" example="false">Whether Users must sign in with multi-factor authentication to use the Client.</param>
 /// <param name="RequiresPushedAuthorizationRequests" example="false">Whether the Client must push its authorization requests to POST /oauth/par (RFC 9126). Authora:OAuth:RequirePushedAuthorizationRequests requires it for all Clients.</param>
 /// <param name="RequiresDpop" example="false">Whether every token request of the Client must carry a DPoP proof (RFC 9449), so all its Access Tokens are bound to its key.</param>
+/// <param name="IsAdminInterface" example="false">Whether the Client is the Client of the admin interface (a Public Client with the Redirect URI {Issuer}/admin/callback), for which DPoP cannot be required.</param>
 /// <param name="GrantTypes" example="[&quot;authorization_code&quot;, &quot;refresh_token&quot;]">Allowed Grant Types.</param>
 /// <param name="AccessTokenTTL" example="3600">Lifetime of Access Tokens in seconds.</param>
 /// <param name="RefreshTokenTTL" example="86400">Lifetime of Refresh Tokens in seconds.</param>
@@ -44,6 +45,7 @@ public sealed record GetClientResponse(
     bool RequiresMfa,
     bool RequiresPushedAuthorizationRequests,
     bool RequiresDpop,
+    bool IsAdminInterface,
     IReadOnlyList<string> GrantTypes,
     int AccessTokenTTL,
     int RefreshTokenTTL,

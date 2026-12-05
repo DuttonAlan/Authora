@@ -71,10 +71,11 @@ public sealed class ClientRepository(AuthoraContext context) : IClientRepository
     }
 
     /// <inheritdoc/>
-    public async Task<ITransaction> BeginApiSettingsChangeAsync(Guid clientId, CancellationToken cancellationToken = default)
+    public async Task<ITransaction> BeginSettingsChangeAsync(Guid clientId, CancellationToken cancellationToken = default)
     {
         // Without the lock, clearing the Resource Identifier and requiring the resource parameter at the same time
-        // could both pass their checks and save a Client that requires a parameter nobody can name it with.
+        // could both pass their checks and save a Client that requires a parameter nobody can name it with; likewise
+        // requiring DPoP and adding the Redirect URI of the admin interface.
         var transaction = context.Database.CurrentTransaction is null
             ? await context.Database.BeginTransactionAsync(cancellationToken)
             : null;
@@ -82,7 +83,7 @@ public sealed class ClientRepository(AuthoraContext context) : IClientRepository
         try
         {
             await context.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.ApiSettings}, {LockKey(clientId)})",
+                $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.ClientSettings}, {LockKey(clientId)})",
                 cancellationToken);
         }
         catch
@@ -172,7 +173,7 @@ public sealed class ClientRepository(AuthoraContext context) : IClientRepository
     }
 
     /// <summary>
-    ///     The second key of the API settings lock, derived from the Client's Id.
+    ///     The second key of the settings lock, derived from the Client's Id.
     /// </summary>
     private static int LockKey(Guid clientId)
     {

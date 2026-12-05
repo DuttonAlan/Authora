@@ -114,9 +114,26 @@ public sealed class CompletePendingLinkService(
         // The lock that deleting the User holds while it removes the links, see CompleteExternalSignInService.
         await using var transaction = await mfaRepository.BeginMfaChangeAsync(user.Id, cancellationToken);
 
+        // Joins the transaction above: the lock that a change of the Issuer holds while it counts the links.
+        await using var links = await providerRepository.BeginLinkChangeAsync(provider.Id, cancellationToken);
+
         if (await userRepository.IsUserDeleted(user.Id, cancellationToken))
         {
             return await RefuseAsync(pending, user.Id, "The User was deleted", CompletePendingLinkResult.Failed, cancellationToken);
+        }
+
+        // OpenID Connect Core 1.0, Section 2: sub is only unique within its Issuer. A link saved after a change of the
+        // Issuer would let whoever controls the new one sign in as the User with the subject of the old one.
+        var savedIssuer = await providerRepository.GetSavedIssuer(provider.Id, cancellationToken);
+
+        if (!string.Equals(savedIssuer, pending.Issuer, StringComparison.Ordinal))
+        {
+            return await RefuseAsync(
+                pending,
+                user.Id,
+                "The Issuer of the provider was changed since the account arrived",
+                CompletePendingLinkResult.Failed,
+                cancellationToken);
         }
 
         var existing = await externalIdentityRepository.FindIdentity(provider.Id, pending.Subject, cancellationToken);

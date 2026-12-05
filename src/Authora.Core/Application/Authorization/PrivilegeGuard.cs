@@ -15,7 +15,8 @@ namespace Authora.Core.Application.Authorization;
 /// <summary>
 ///     Enforces that nobody grants more than they hold: a caller who is not an administrator can only give out
 ///     Permissions they hold themselves, and can only act on Users whose Permissions are a subset of their own.
-///     Only an administrator can assign the administrator Role or act on an administrator.
+///     Only an administrator can assign the administrator Role or act on an administrator, and only an administrator
+///     can give themselves API Roles, directly or through a Group.
 /// </summary>
 /// <remarks>
 ///     The caller is the User of the current request (<see cref="IAuditActorAccessor"/>). Without one, or if that
@@ -26,12 +27,14 @@ namespace Authora.Core.Application.Authorization;
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to load the caller and the target User.</param>
 /// <param name="roleRepository">An Instance of a IRoleRepository to load the Roles of a Group.</param>
+/// <param name="groupRepository">An Instance of a IGroupRepository to check whether the caller is a member of a Group.</param>
 /// <param name="actorAccessor">Provides the caller of the current request.</param>
 /// <param name="auditLog">The audit log to record denied attempts.</param>
 /// <param name="logger">The Logger to record denied attempts.</param>
 public sealed class PrivilegeGuard(
     IUserRepository userRepository,
     IRoleRepository roleRepository,
+    IGroupRepository groupRepository,
     IAuditActorAccessor actorAccessor,
     IAuditLog auditLog,
     ILogger<PrivilegeGuard> logger)
@@ -83,6 +86,170 @@ public sealed class PrivilegeGuard(
             cancellationToken);
 
         await EnsureCanGrantRolesAsync(roles, attempt, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Ensures that the caller may assign an API Role to a User: the caller is an administrator, or the User is
+    ///     someone else. API Roles hold no Permissions of Authora, so there is nothing to compare, but nobody except an
+    ///     administrator may give themselves rights in an application.
+    /// </summary>
+    /// <param name="userId">Id of the User who gets the API Role.</param>
+    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the check passed.</returns>
+    /// <exception cref="ForbiddenException">Thrown when the caller would give themselves the API Role.</exception>
+    public async Task EnsureCanAssignApiRoleToUserAsync(Guid userId, AuditEntry attempt, CancellationToken cancellationToken = default)
+    {
+        var caller = await GetCallerAsync(attempt, cancellationToken);
+
+        if (!caller.IsAdministrator && caller.Id == userId)
+        {
+            throw await DenyAsync(caller.Id, attempt, "Only an administrator can assign API Roles to themselves.", cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     Ensures that the caller may assign an API Role to a Group: the caller is an administrator, or neither a
+    ///     member of the Group nor able to become one by signing up, so nobody except an administrator gives themselves
+    ///     rights in an application through a Group. A default Group of an identity provider counts as the caller's own,
+    ///     because the caller could sign up through the provider, see <see cref="EnsureCanSetDefaultGroupAsync"/>.
+    /// </summary>
+    /// <param name="groupId">Id of the Group.</param>
+    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the check passed.</returns>
+    /// <exception cref="ForbiddenException">Thrown when the caller is a member of the Group or it is a default Group.</exception>
+    public async Task EnsureCanAssignApiRoleToGroupAsync(Guid groupId, AuditEntry attempt, CancellationToken cancellationToken = default)
+    {
+        var caller = await GetCallerAsync(attempt, cancellationToken);
+
+        if (caller.IsAdministrator)
+        {
+            return;
+        }
+
+        if (await groupRepository.IsMember(groupId, caller.Id, cancellationToken))
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can assign API Roles to a Group they are a member of.",
+                cancellationToken);
+        }
+
+        if (await groupRepository.IsDefaultGroupOfIdentityProvider(groupId, cancellationToken))
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can assign API Roles to a default Group of an identity provider: the caller could sign up through the provider.",
+                cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     Ensures that the caller may add a User to a Group with API Roles, which gives the User those API Roles: the
+    ///     caller is an administrator, or holds <see cref="PermissionNames.Groups.AssignApiRoles"/> and adds someone
+    ///     else. Does nothing if the Group has no API Roles.
+    /// </summary>
+    /// <param name="group">The Group, with its API Roles loaded.</param>
+    /// <param name="userId">Id of the User who joins the Group.</param>
+    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the check passed.</returns>
+    /// <exception cref="ForbiddenException">Thrown when the caller may not give the User the API Roles of the Group.</exception>
+    public async Task EnsureCanGrantApiRolesOfGroupAsync(
+        Group group,
+        Guid userId,
+        AuditEntry attempt,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+
+        if (group.ApiRoles.Count == 0)
+        {
+            return;
+        }
+
+        var caller = await GetCallerAsync(attempt, cancellationToken);
+
+        if (caller.IsAdministrator)
+        {
+            return;
+        }
+
+        if (!caller.Permissions.Contains(PermissionNames.Groups.AssignApiRoles))
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                $"The Group has API Roles, so adding members needs the Permission '{PermissionNames.Groups.AssignApiRoles}'.",
+                cancellationToken);
+        }
+
+        if (caller.Id == userId)
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can add themselves to a Group with API Roles.",
+                cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     Ensures that the caller is an administrator, for a change whose effect cannot be compared with the caller's
+    ///     Permissions, e.g. a new Issuer for an identity provider through which accounts are linked.
+    /// </summary>
+    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
+    /// <param name="reason">Why only an administrator may make the change, for the response and the audit log.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the check passed.</returns>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no administrator.</exception>
+    public async Task EnsureIsAdministratorAsync(AuditEntry attempt, string reason, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(reason);
+
+        var caller = await GetCallerAsync(attempt, cancellationToken);
+
+        if (!caller.IsAdministrator)
+        {
+            throw await DenyAsync(caller.Id, attempt, reason, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     Ensures that the caller may make a Group a default Group of an identity provider, which adds every User who
+    ///     signs up through the provider to it: the caller may grant all Roles of the Group, as for adding a member,
+    ///     and, if the Group has API Roles, the caller is an administrator. The future members are unknown and may be
+    ///     the caller, who can sign up through the provider, and only an administrator gives themselves API Roles.
+    /// </summary>
+    /// <param name="group">The Group, with its Roles and API Roles loaded.</param>
+    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the check passed.</returns>
+    /// <exception cref="ForbiddenException">Thrown when the caller may not make the Group a default Group.</exception>
+    public async Task EnsureCanSetDefaultGroupAsync(Group group, AuditEntry attempt, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+
+        await EnsureCanGrantRolesOfGroupAsync(group, attempt, cancellationToken);
+
+        if (group.ApiRoles.Count == 0)
+        {
+            return;
+        }
+
+        var caller = await GetCallerAsync(attempt, cancellationToken);
+
+        if (!caller.IsAdministrator)
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can make a Group with API Roles a default Group: the caller could sign up through the provider.",
+                cancellationToken);
+        }
     }
 
     /// <summary>

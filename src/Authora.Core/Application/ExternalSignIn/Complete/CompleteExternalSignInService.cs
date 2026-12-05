@@ -248,7 +248,7 @@ public sealed class CompleteExternalSignInService(
 
             return Result(ExternalSignInStatus.LinkRequired, provider, flow) with
             {
-                PendingLink = new PendingExternalLink(provider.Id, provider.Slug, claims.Subject, email!, existing.Id, now, flow.ReturnUrl)
+                PendingLink = new PendingExternalLink(provider.Id, provider.Slug, provider.Issuer, claims.Subject, email!, existing.Id, now, flow.ReturnUrl)
             };
         }
 
@@ -300,6 +300,14 @@ public sealed class CompleteExternalSignInService(
             return await RefuseSignUpAsync(provider, flow, "Sign-up refused: the Email of the provider is not valid in Authora", cancellationToken);
         }
 
+        // The lock that a change of the Issuer holds while it counts the links, see IssuerUnchangedAsync.
+        await using var transaction = await providerRepository.BeginLinkChangeAsync(provider.Id, cancellationToken);
+
+        if (!await IssuerUnchangedAsync(provider.Id, provider.Issuer, cancellationToken))
+        {
+            return await FailAsync(provider, provider.Slug, flow, null, IssuerChangedReason, cancellationToken);
+        }
+
         // The provider verified the Email, and the domain is allowed.
         user.MarkEmailVerified(now);
         user.RecordSuccessfulSignIn(now);
@@ -335,6 +343,8 @@ public sealed class CompleteExternalSignInService(
                 "Sign-up failed: a User with the Email was created, or the account was linked, by another request at the same time",
                 cancellationToken);
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         logger.UserProvisioned(user.Id, provider.Slug, identity.Id);
 
@@ -463,9 +473,17 @@ public sealed class CompleteExternalSignInService(
         // would outlive the User. Inside it, the User is checked again in the database.
         await using var transaction = await mfaRepository.BeginMfaChangeAsync(user.Id, cancellationToken);
 
+        // Joins the transaction above: the lock that a change of the Issuer holds while it counts the links.
+        await using var links = await providerRepository.BeginLinkChangeAsync(provider.Id, cancellationToken);
+
         if (await userRepository.IsUserDeleted(user.Id, cancellationToken))
         {
             return await FailAsync(provider, provider.Slug, flow, user.Id, "The User was deleted", cancellationToken);
+        }
+
+        if (!await IssuerUnchangedAsync(provider.Id, provider.Issuer, cancellationToken))
+        {
+            return await FailAsync(provider, provider.Slug, flow, user.Id, IssuerChangedReason, cancellationToken);
         }
 
         var existing = await externalIdentityRepository.FindIdentity(provider.Id, claims.Subject, cancellationToken);
@@ -504,6 +522,18 @@ public sealed class CompleteExternalSignInService(
         logger.ExternalIdentityLinked(user.Id, identity.Id, provider.Slug);
 
         return Result(ExternalSignInStatus.Linked, provider, flow);
+    }
+
+    private const string IssuerChangedReason = "The Issuer of the provider was changed during the sign-in";
+
+    // OpenID Connect Core 1.0, Section 2: sub is only unique within its Issuer. The subject was verified against the
+    // Issuer the provider had when it was loaded; a link saved after a change of the Issuer would let whoever controls
+    // the new one sign in as the User. Called inside the lock of IIdentityProviderRepository.BeginLinkChangeAsync.
+    private async Task<bool> IssuerUnchangedAsync(Guid providerId, string issuer, CancellationToken cancellationToken)
+    {
+        var saved = await providerRepository.GetSavedIssuer(providerId, cancellationToken);
+
+        return string.Equals(saved, issuer, StringComparison.Ordinal);
     }
 
     private async Task<ExternalSignInResult> FailAsync(

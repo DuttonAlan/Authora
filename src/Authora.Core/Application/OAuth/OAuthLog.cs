@@ -79,4 +79,7 @@ internal static partial class OAuthLog
 
     [LoggerMessage(EventId = 6023, Level = LogLevel.Information, Message = "Authorization request of Client {ClientId} was rejected, because its request_uri {Reason}.")]
     public static partial void RequestUriRejected(this ILogger logger, string clientId, string reason);
+
+    [LoggerMessage(EventId = 6024, Level = LogLevel.Information, Message = "Grant {GrantId} was revoked, because Client {ClientId} requires multi-factor authentication and the User signed in without it.")]
+    public static partial void GrantRevokedForMissingMfa(this ILogger logger, Guid grantId, Guid clientId);
 }

@@ -10,7 +10,7 @@ Every ID Token contains `sid`, the Session at Authora the User signed in with. K
 
 ## 2. Add an endpoint for Logout Tokens
 
-Authora sends `POST` with `Content-Type: application/x-www-form-urlencoded` and one parameter, `logout_token`. Your endpoint must be reachable from Authora's servers (not only from browsers), over HTTPS, and must not require a signed-in user, a cookie or an antiforgery token.
+Authora sends `POST` with `Content-Type: application/x-www-form-urlencoded` and one parameter, `logout_token`. Your endpoint must be reachable from Authora's servers (not only from browsers), over HTTPS, and must not require a signed-in user, a cookie or an antiforgery token. Authora only sends Logout Tokens to public addresses; if your application runs inside the same private network, set `Authora:BackchannelLogout:AllowPrivateNetworks` to `true`, see [Configuration](../reference/configuration.md).
 
 Validate the token like this, and answer `400 Bad Request` if any check fails:
 

@@ -32,7 +32,8 @@ public sealed class AddGroupMemberService(
     /// </summary>
     /// <remarks>
     ///     A caller who is not an administrator can only add Users to a Group whose Roles' Permissions they all hold,
-    ///     and only Users whose Permissions they all hold.
+    ///     and only Users whose Permissions they all hold. To a Group with API Roles they can only add others, and only
+    ///     with the Permission <see cref="PermissionNames.Groups.AssignApiRoles"/>.
     /// </remarks>
     /// <param name="groupId">Id of the Group.</param>
     /// <param name="userId">Id of the User.</param>
@@ -40,7 +41,7 @@ public sealed class AddGroupMemberService(
     /// <returns>A Task that completes once the User is a member.</returns>
     /// <exception cref="NotFoundException">Thrown when the Group or the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
-    /// <exception cref="ForbiddenException">Thrown when the caller may not grant the Roles of the Group or act on the User.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller may not grant the Roles or API Roles of the Group or act on the User.</exception>
     public async Task ExecuteAsync(
         Guid groupId,
         Guid userId,
@@ -65,6 +66,7 @@ public sealed class AddGroupMemberService(
         var entry = AuditEntry.ForGroup(AuditEventTypes.Groups.MemberAdded, group.Id, $"User {user.Id}");
 
         await privilegeGuard.EnsureCanGrantRolesOfGroupAsync(group, entry, cancellationToken);
+        await privilegeGuard.EnsureCanGrantApiRolesOfGroupAsync(group, user.Id, entry, cancellationToken);
         await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
         user.JoinGroup(group);

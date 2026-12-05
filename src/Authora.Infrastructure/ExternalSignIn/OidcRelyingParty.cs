@@ -193,7 +193,8 @@ public sealed class OidcRelyingParty(
         // OpenID Connect Discovery 1.0, Section 4.3: the document must name exactly the Issuer it was fetched for.
         if (!string.Equals(configuration.Issuer, issuer, StringComparison.Ordinal))
         {
-            throw new ExternalSignInException($"The discovery document names the Issuer '{configuration.Issuer}' instead of '{issuer}'.");
+            // The value found is not repeated: the error reaches the admin API, and the document may come from anywhere.
+            throw new ExternalSignInException($"The discovery document names another Issuer than '{issuer}'.");
         }
 
         if (string.IsNullOrEmpty(configuration.AuthorizationEndpoint)

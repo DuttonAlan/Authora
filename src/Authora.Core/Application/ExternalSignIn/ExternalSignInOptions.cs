@@ -44,6 +44,14 @@ public sealed class ExternalSignInOptions
     public bool AllowHttp { get; set; }
 
     /// <summary>
+    ///     Whether providers may be reached at loopback, private, link-local and other non-public addresses, e.g. an
+    ///     identity provider inside the own network. Defaults to <see langword="false"/>, so whoever manages identity
+    ///     providers cannot make Authora send requests into its network, e.g. to a cloud metadata service. Checked on
+    ///     the addresses a host name resolves to when Authora connects; with a proxy, on the proxy's address.
+    /// </summary>
+    public bool AllowPrivateNetworks { get; set; }
+
+    /// <summary>
     ///     How long a request to a provider (discovery, keys, token) may take. Defaults to 10 seconds, between
     ///     <see cref="MinTimeout"/> and <see cref="MaxTimeout"/>.
     /// </summary>

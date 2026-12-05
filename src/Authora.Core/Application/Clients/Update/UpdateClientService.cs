@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.AdminUi;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Exceptions;
@@ -42,8 +43,8 @@ public sealed class UpdateClientService(
     /// <exception cref="NotFoundException">Thrown when the Client does not exist.</exception>
     /// <exception cref="DomainValidationException">Thrown when a value is invalid.</exception>
     /// <exception cref="ConflictException">
-    ///     Thrown when client_credentials should be allowed for a first-party Client, or another Client has the
-    ///     Resource Identifier.
+    ///     Thrown when client_credentials should be allowed for a first-party Client, another Client has the Resource
+    ///     Identifier, or DPoP should be required for the Client of the admin interface.
     /// </exception>
     public async Task ExecuteAsync(
         Guid id,
@@ -52,15 +53,17 @@ public sealed class UpdateClientService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // The Resource Identifier and the settings that require it are checked against each other, and each request
-        // writes only what it changed. Locked before loading, so concurrent changes see each other's saved values.
-        var changesApiSettings = request.ResourceIdentifier is not null
+        // The Resource Identifier and the settings that require it are checked against each other, and so is DPoP against
+        // the Redirect URI of the admin interface (see AddRedirectUriService); each request writes only what it changed.
+        // Locked before loading, so concurrent changes see each other's saved values.
+        var changesCheckedSettings = request.ResourceIdentifier is not null
             || request.RequiresResourceIndicator is not null
             || request.AccessTokenFormat is not null
-            || request.MaxAccessTokenLifetime is not null;
+            || request.MaxAccessTokenLifetime is not null
+            || request.RequiresDpop is not null;
 
-        await using var transaction = changesApiSettings
-            ? await clientRepository.BeginApiSettingsChangeAsync(id, cancellationToken)
+        await using var transaction = changesCheckedSettings
+            ? await clientRepository.BeginSettingsChangeAsync(id, cancellationToken)
             : null;
 
         var client = await clientRepository.GetClientById(id, cancellationToken)
@@ -133,6 +136,14 @@ public sealed class UpdateClientService(
 
         if (request.RequiresDpop is { } requiresDpop)
         {
+            // The admin interface keeps its tokens on the server and sends no proofs: requiring them would lock every
+            // administrator out of it, with no way back through the interface.
+            if (requiresDpop && !client.RequiresDpop && AdminUiOptions.IsAdminUiClient(client, oauthOptions.Value.Issuer))
+            {
+                throw new ConflictException(
+                    $"Client '{id}' is the Client of the admin interface, which sends no DPoP proofs, so DPoP cannot be required.");
+            }
+
             client.SetRequiresDpop(requiresDpop);
         }
 
