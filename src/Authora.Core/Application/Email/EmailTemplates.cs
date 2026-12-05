@@ -98,6 +98,31 @@ public static class EmailTemplates
     }
 
     /// <summary>
+    ///     The email to the previous address of a User that tells them their Email was changed, so they notice if
+    ///     someone else did it.
+    /// </summary>
+    /// <param name="user">The User, with the new address.</param>
+    /// <param name="oldEmail">The previous address, which the email is sent to.</param>
+    /// <param name="changedAt">When the Email was changed (UTC).</param>
+    /// <returns>The email to send to the previous address.</returns>
+    public static EmailMessage EmailChanged(User user, string oldEmail, DateTime changedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(oldEmail);
+
+        var message = Build(
+            user,
+            link: null,
+            subject: "Your email address was changed",
+            intro: $"the email address of your account was changed from {oldEmail} to {user?.Email} on "
+                + $"{changedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC. From now on, you sign "
+                + "in with the new address, and emails about your account go there.",
+            buttonText: null,
+            outro: "If you did not change your email address, contact your administrator right away.");
+
+        return message with { ToAddress = oldEmail };
+    }
+
+    /// <summary>
     ///     Formats a duration for an email, e.g. <c>30 minutes</c> or <c>24 hours</c>.
     /// </summary>
     /// <param name="duration">The duration, at least one minute.</param>

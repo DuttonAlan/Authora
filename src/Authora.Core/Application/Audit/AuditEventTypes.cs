@@ -80,6 +80,18 @@ public static class AuditEventTypes
         public const string EmailVerified = "account.email-verified";
 
         /// <summary>
+        ///     A User changed their own First or Last Name; the Details name the changed fields.
+        /// </summary>
+        public const string ProfileUpdated = "account.profile-updated";
+
+        /// <summary>
+        ///     A User changed their own Email after entering their password (<see cref="Domain.Enums.AuditOutcome.Succeeded"/>;
+        ///     a new address is not verified), or the change failed (<see cref="Domain.Enums.AuditOutcome.Failed"/>, with
+        ///     the reason in the Details). The addresses are not recorded.
+        /// </summary>
+        public const string EmailChanged = "account.email-changed";
+
+        /// <summary>
         ///     A signed-in User asked for a new link to confirm their Email. Succeeded: a link was sent, with its expiry
         ///     in the Details. Failed: no link was sent, with the reason in the Details, e.g. too many links in the last
         ///     hour or the email could not be sent. The confirmation itself is <see cref="EmailVerified"/>.

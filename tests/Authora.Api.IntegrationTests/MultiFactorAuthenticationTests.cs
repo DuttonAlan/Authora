@@ -119,7 +119,7 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         var html = await GetPageAsync(AuthenticatorModel.PagePath, sessionToken);
 
         Assert.Contains("already set up", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("<svg", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg class=\"qr\"", html, StringComparison.Ordinal);
     }
 
     [Theory]

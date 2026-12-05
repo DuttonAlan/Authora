@@ -10,7 +10,7 @@
 {
     <h1>You are signed in</h1>
 
-    <p>Signed in as <strong>@Model.SignedInEmail</strong>.</p>
+    <p>Signed in as <strong>@Model.SignedInEmail</strong>.</p>
 
     @if (Model.CanRequestEmailVerification)
     {
@@ -19,7 +19,7 @@
 
     <div class="actions">
         <a class="button" href="/account/logout">Sign out</a>
-        <a class="button primary" href="/account/security">Account and security</a>
+        <a class="button primary" href="/account">Your account</a>
     </div>
 }
 else

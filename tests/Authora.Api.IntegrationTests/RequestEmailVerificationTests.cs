@@ -44,17 +44,17 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
     }
 
     [Fact]
-    public async Task UnverifiedUser_SeesTheNotice_OnTheOverviewAndAfterSignIn()
+    public async Task UnverifiedUser_SeesTheNotice_OnTheAccountPageAndAfterSignIn()
     {
         var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
         var session = await factory.CreateSessionAsync(userId);
 
-        var (securityStatus, security) = await GetAsync(_client, SecurityModel.PagePath, session);
+        var (accountStatus, account) = await GetAsync(_client, AccountModel.PagePath, session);
         var (loginStatus, login) = await GetAsync(_client, SessionAuthenticationHandler.SignInPath, session);
 
-        Assert.Equal(HttpStatusCode.OK, securityStatus);
+        Assert.Equal(HttpStatusCode.OK, accountStatus);
         Assert.Equal(HttpStatusCode.OK, loginStatus);
-        Assert.Contains(NoticeForm, security, StringComparison.Ordinal);
+        Assert.Contains(NoticeForm, account, StringComparison.Ordinal);
         Assert.Contains(NoticeForm, login, StringComparison.Ordinal);
     }
 
@@ -66,11 +66,11 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
 
         await MarkVerifiedInDatabaseAsync(userId);
 
-        var (_, security) = await GetAsync(_client, SecurityModel.PagePath, session);
+        var (_, account) = await GetAsync(_client, AccountModel.PagePath, session);
         var (_, login) = await GetAsync(_client, SessionAuthenticationHandler.SignInPath, session);
         var (_, page) = await GetAsync(_client, RequestEmailVerificationModel.PagePath, session);
 
-        Assert.DoesNotContain(NoticeForm, security, StringComparison.Ordinal);
+        Assert.DoesNotContain(NoticeForm, account, StringComparison.Ordinal);
         Assert.DoesNotContain(NoticeForm, login, StringComparison.Ordinal);
         Assert.Contains(RequestEmailVerificationModel.AlreadyVerifiedMessage, page, StringComparison.Ordinal);
     }
@@ -211,13 +211,13 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
 
         try
         {
-            var (securityStatus, security) = await GetAsync(_client, SecurityModel.PagePath, session);
+            var (accountStatus, account) = await GetAsync(_client, AccountModel.PagePath, session);
             var (_, login) = await GetAsync(_client, SessionAuthenticationHandler.SignInPath, session);
             var (pageStatus, _) = await GetAsync(_client, RequestEmailVerificationModel.PagePath, session);
             var (postStatus, _) = await PostAsync(_client, session, antiforgery);
 
-            Assert.Equal(HttpStatusCode.OK, securityStatus);
-            Assert.DoesNotContain(NoticeForm, security, StringComparison.Ordinal);
+            Assert.Equal(HttpStatusCode.OK, accountStatus);
+            Assert.DoesNotContain(NoticeForm, account, StringComparison.Ordinal);
             Assert.DoesNotContain(NoticeForm, login, StringComparison.Ordinal);
             Assert.Equal(HttpStatusCode.NotFound, pageStatus);
             Assert.Equal(HttpStatusCode.NotFound, postStatus);

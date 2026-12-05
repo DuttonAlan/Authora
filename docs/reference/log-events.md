@@ -10,7 +10,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 2001 – 2005 | Roles |
 | 3001 – 3003 | Scopes |
 | 4001 – 4025 | Clients |
-| 5001 – 5027 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027) |
+| 5001 – 5031 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
 | 8001 – 8008 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events |
@@ -77,6 +77,10 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 5025 | Information | User … asked for a new email verification link, which was sent | At `/account/email-verification`; logged once the mail server accepted the email. |
 | 5026 | Warning | No email verification link was sent to User … at their request: … | Too many links in the last hour (`Authora:EmailVerification:MaxEmailsPerHour`), or the email could not be sent (14004 has the reason). |
 | 5027 | Information | User …, who had no password, set one in Session … | E.g. after signing up through an identity provider; all other Sessions ended. |
+| 5028 | Information | User … changed their name | At `/account`. |
+| 5029 | Information | User … changed their Email in Session … | At `/account/email`. A new address is not verified until the User opens the link sent to it. |
+| 5030 | Warning | Email change of User … failed: … | Wrong current password, locked out, or the address is used by another User. |
+| 5031 | Warning | The notice of the Email change of User … to the old address was not queued, because the email queue is full | The Email is changed either way. |
 
 ## Second factor and step-up
 

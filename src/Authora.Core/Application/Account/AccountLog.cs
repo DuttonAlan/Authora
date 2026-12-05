@@ -92,4 +92,16 @@ internal static partial class AccountLog
 
     [LoggerMessage(EventId = 5027, Level = LogLevel.Information, Message = "User {UserId}, who had no password, set one in Session {SessionId}.")]
     public static partial void PasswordAdded(this ILogger logger, Guid userId, Guid sessionId);
+
+    [LoggerMessage(EventId = 5028, Level = LogLevel.Information, Message = "User {UserId} changed their name.")]
+    public static partial void ProfileUpdated(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 5029, Level = LogLevel.Information, Message = "User {UserId} changed their Email in Session {SessionId}.")]
+    public static partial void EmailChanged(this ILogger logger, Guid userId, Guid sessionId);
+
+    [LoggerMessage(EventId = 5030, Level = LogLevel.Warning, Message = "Email change of User {UserId} failed: {Reason}.")]
+    public static partial void EmailChangeFailed(this ILogger logger, Guid userId, string reason);
+
+    [LoggerMessage(EventId = 5031, Level = LogLevel.Warning, Message = "The notice of the Email change of User {UserId} to the old address was not queued, because the email queue is full.")]
+    public static partial void EmailChangeNotificationNotQueued(this ILogger logger, Guid userId);
 }

@@ -1,0 +1,48 @@
+@page "/account/email"
+@model Authora.Api.Pages.Account.ChangeEmailModel
+@{
+    ViewData["Title"] = "Change email address";
+    ViewData["Shell"] = "account";
+}
+
+@if (Model.Changed)
+{
+    <h1>Email address changed</h1>
+    <p class="success" role="status">From now on, you sign in with <strong>@Model.NewEmail</strong>.</p>
+    @if (Model.SendsEmail)
+    {
+        <p>We sent a link to the new address to confirm it, and a notice of the change to the old one.</p>
+    }
+    <p><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">Back to your account</a></p>
+}
+else if (!Model.HasPassword)
+{
+    <h1>Change email address</h1>
+    <p>You sign in with a linked account and have no password. To change your email address, <a href="@Authora.Api.Pages.Account.PasswordModel.PagePath">set a password</a> first: you confirm the change with it.</p>
+    <p class="muted"><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">Back</a></p>
+}
+else
+{
+    <h1>Change email address</h1>
+    <p>You sign in with <strong>@Model.SignedInEmail</strong>. After the change, you sign in with the new address, and it needs to be confirmed again.</p>
+
+    @if (Model.ErrorMessage is not null)
+    {
+        <p class="error" role="alert">@Model.ErrorMessage</p>
+    }
+
+    <form method="post">
+        <label asp-for="NewEmail">New email address</label>
+        <input asp-for="NewEmail" type="email" autocomplete="email" maxlength="@Authora.Core.Domain.Entities.User.EmailMaxLength" required autofocus />
+
+        <label asp-for="CurrentPassword">Password</label>
+        <input asp-for="CurrentPassword" type="password" autocomplete="current-password" required />
+        <p class="muted hint">Your current password confirms that it is you.</p>
+
+        <div class="actions">
+            <button type="submit" class="primary">Change email address</button>
+        </div>
+    </form>
+
+    <p class="muted"><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">Cancel</a></p>
+}
