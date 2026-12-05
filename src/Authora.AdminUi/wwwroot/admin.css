@@ -5,7 +5,9 @@
 */
 
 /*
- * Tokens. Quiet neutrals and hairlines carry the layout, so the few colors stand out. One accent (Authora's indigo,
+ * Tokens, shared in look with the sign-in and account pages (Authora.Api/wwwroot/css/site.css): the same cool greys,
+ * corners and faint card shadow, so both read as one product. /branding.css sets the accent and the greys of both.
+ * Quiet neutrals and hairlines carry the layout, so the few colors stand out. One accent (Authora's indigo,
  * from the logo and the website, or the one from Settings > Appearance) marks what you can act on and where you
  * are; teal, red and amber only ever mean a state: succeeded or active, failed or removed, needs a look. The charts
  * have their own two colors (--chart-*), checked for color blindness against both surfaces, so a custom accent
@@ -15,19 +17,21 @@
  * fonts, so the type is the system's: SF on Apple devices, Segoe UI on Windows.
  */
 :root {
-    --bg: #fafafa;
-    --sidebar: #fafafa;
+    /* The greys are those of the sign-in and account pages (site.css, the Cool tone of the Branding); /branding.css
+       replaces them, like the accent, with the tone chosen under Settings > Appearance. */
+    --bg: #f5f7fa;
+    --sidebar: var(--bg);
     --surface: #ffffff;
-    --surface-2: #f4f4f5;
-    --hover: rgb(24 24 27 / 0.045);
-    --text: #18181b;          /* 17.7:1 on --surface */
-    --text-2: #52525b;        /* 7.7:1 on --surface, 7.0:1 on --surface-2 */
-    --text-3: #6b6b74;        /* 5.3:1 on --surface */
-    --line: #ebebee;
-    --line-strong: #d9d9de;
+    --surface-2: #eef1f5;
+    --hover: color-mix(in srgb, var(--text) 5%, transparent);
+    --text: #171b22;          /* 17.0:1 on --surface */
+    --text-2: #5a6270;        /* 6.2:1 on --surface, 5.4:1 on --surface-2 */
+    --text-3: #636b79;        /* 5.4:1 on --surface, 4.7:1 on --surface-2 */
+    --line: #dfe3ea;
+    --line-strong: #c9cfd9;
     --accent: #3451b2;        /* 7.1:1 on --surface, 6.1:1 on --accent-soft */
-    --accent-hover: #2b4499;
-    --accent-soft: #eaeefb;
+    --accent-hover: #2c4597;
+    --accent-soft: #e6eaf6;
     --on-accent: #ffffff;     /* 7.1:1 on --accent */
     --ok: #0d6b63;            /* 6.4:1 on --surface, 5.6:1 on --ok-soft */
     --ok-soft: #e3f3f0;
@@ -37,15 +41,16 @@
     --warn-soft: #fcf1de;
     --chart-1: #3451b2;       /* the series, e.g. succeeded */
     --chart-failed: #c4321f;  /* failed; CVD ΔE 23 to --chart-1 */
-    --shadow: 0 1px 2px rgb(24 24 27 / 0.04);
-    --shadow-raised: 0 12px 32px rgb(24 24 27 / 0.14), 0 2px 6px rgb(24 24 27 / 0.06);
-    --toolbar: rgb(250 250 250 / 0.82);
-    --grid-dot: rgb(24 24 27 / 0.07);
+    /* The faint lift of the cards of the account pages. */
+    --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.04);
+    --shadow-raised: 0 12px 32px rgb(16 24 40 / 0.14), 0 2px 6px rgb(16 24 40 / 0.06);
+    --toolbar: color-mix(in srgb, var(--surface) 90%, transparent);
+    --grid-dot: color-mix(in srgb, var(--text) 7%, transparent);
 
     --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
     --mono: ui-monospace, "SF Mono", "Cascadia Code", "Cascadia Mono", Menlo, Consolas, monospace;
-    --radius: 10px;
-    --radius-sm: 7px;
+    --radius: 12px;
+    --radius-sm: 8px;
     --control: 32px;
     --sidebar-width: 244px;
     --bar-height: 56px;       /* the top bar and the logo above the navigation, so their lines meet */
@@ -55,20 +60,18 @@
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #0b0b0d;
-        --sidebar: #0b0b0d;
-        --surface: #141417;
-        --surface-2: #1b1b1f;
-        --hover: rgb(255 255 255 / 0.055);
-        --text: #ededef;      /* 15.7:1 on --surface */
-        --text-2: #a3a3ab;    /* 7.3:1 on --surface */
-        --text-3: #8c8c95;    /* 5.5:1 on --surface */
-        --line: #232327;
-        --line-strong: #323238;
-        --accent: #93a5ff;    /* 7.9:1 on --surface */
+        --bg: #0f1217;
+        --surface: #171b22;
+        --surface-2: #1d222a;
+        --text: #e6e9ef;      /* 14.4:1 on --surface */
+        --text-2: #a3abb8;    /* 7.4:1 on --surface, 6.9:1 on --surface-2 */
+        --text-3: #8b93a1;    /* 5.6:1 on --surface, 5.2:1 on --surface-2 */
+        --line: #29303b;
+        --line-strong: #39414e;
+        --accent: #93a5ff;    /* 7.3:1 on --surface */
         --accent-hover: #aab8ff;
         --accent-soft: #232a45;
-        --on-accent: #0b0b0d; /* 8.2:1 on --accent */
+        --on-accent: #0f1217; /* 8.3:1 on --accent */
         --ok: #6ee0cf;        /* 11.6:1 on --surface, 8.9:1 on --ok-soft */
         --ok-soft: #14302d;
         --bad: #ff9b91;       /* 9.1:1 on --surface, 7.6:1 on --bad-soft */
@@ -77,28 +80,27 @@
         --warn-soft: #352812;
         --chart-1: #7d8ff0;
         --chart-failed: #ef6a5c; /* CVD ΔE 22 to --chart-1 */
-        --shadow: none;
+        --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
         --shadow-raised: 0 16px 40px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
-        --toolbar: rgb(11 11 13 / 0.8);
-        --grid-dot: rgb(255 255 255 / 0.06);
     }
 }
 
+/* The values of site.css; /branding.css repeats the first three for its tone. */
 @media (prefers-contrast: more) {
     :root {
-        --text-2: #3f3f46;
-        --text-3: #46464e;
-        --line: #bcbcc3;
-        --line-strong: #8f8f99;
+        --text-2: #3d4350;
+        --text-3: #3d4350;
+        --line: #b9bfc9;
+        --line-strong: #8e96a3;
     }
 }
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
     :root {
-        --text-2: #cdcdd3;
-        --text-3: #bcbcc3;
-        --line: #4b4b53;
-        --line-strong: #6b6b74;
+        --text-2: #c9ced8;
+        --text-3: #c9ced8;
+        --line: #4a515e;
+        --line-strong: #69717f;
     }
 }
 
@@ -309,11 +311,10 @@ main:focus, main:focus-visible {
     text-decoration: none;
 }
 
-/* The current page is a raised chip, like a selected tab; the accent icon says where you are. */
+/* The current page is tinted with the accent, as in the navigation of the account pages. */
 .sidebar nav a.active {
-    background: var(--surface);
-    box-shadow: 0 0 0 1px var(--line), var(--shadow);
-    color: var(--text);
+    background: var(--accent-soft);
+    color: var(--accent);
     font-weight: 600;
 }
 
@@ -427,10 +428,14 @@ main:focus, main:focus-visible {
     letter-spacing: 0.02em;
 }
 
+/* The signed-in User and Users in lists: the first letter on the soft accent, as on the account pages. */
 .avatar {
     width: 32px;
     height: 32px;
-    font-size: 12px;
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
 }
 
 .avatar.square {

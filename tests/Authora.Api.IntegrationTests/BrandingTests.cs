@@ -62,6 +62,12 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         Assert.Contains("color-scheme: dark;", css, StringComparison.Ordinal);
         Assert.Contains("--radius: 2px;", css, StringComparison.Ordinal);
 
+        // The admin interface gets the greys of the tone too, under its own names, light and dark as the system is.
+        Assert.Contains("--bg: #f5f7fa;", css, StringComparison.Ordinal);
+        Assert.Contains("--bg: #0f1217;", css, StringComparison.Ordinal);
+        Assert.Contains("--text-2: #5a6270;", css, StringComparison.Ordinal);
+        Assert.Contains("--line: #b9bfc9;", css, StringComparison.Ordinal);
+
         var audit = await GetLatestEventAsync(AuditEventTypes.Branding.Updated);
         Assert.Equal(AuditTargetTypes.Branding, audit.TargetType);
         Assert.Contains("Product name 'Acme Login', accent #1d4ed8", audit.Details, StringComparison.Ordinal);

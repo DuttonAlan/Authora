@@ -26,7 +26,7 @@ Under **Links at the bottom of every page**, add your privacy policy, terms of u
 
 Select **Save**. The pages of this instance show the change at once. With several instances, the others load it within 30 seconds.
 
-The admin interface takes over the accent color only. It keeps its own greys and always follows the system's light or dark appearance.
+The admin interface takes over the accent color and the greys, so it looks like the account pages. It keeps its own corners and always follows the system's light or dark appearance.
 
 ## 3. Add a logo and a background image
 
