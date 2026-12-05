@@ -47,18 +47,19 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out src/Authora.Ap
 
 ## Architecture
 
-Three projects with a strict dependency direction: `Authora.Api` → `Authora.Core` ← `Authora.Infrastructure`.
+Three projects with a strict dependency direction: `Authora.Api` → `Authora.Core` ← `Authora.Infrastructure`, plus `Authora.AdminUi` (static files only), which `Authora.Api` references and serves under `/admin/`.
 
 - **Authora.Core** has no EF/ASP.NET dependency.
   - `Domain/` – rich entities (`User`, `Client`, `Role`, `Grant`, tokens, …) created through static `Create(...)` factories and changed through methods (`client.Enable()`, `user.AssignRole(...)`). Invalid input throws `DomainValidationException`. Timestamps are UTC (`UtcGuard`).
   - `Application/<Area>/<UseCase>/` – one service class per use case (`EnableClientService`, `IssueTokenService`, …) with a single `ExecuteAsync`, plus its `*Request`/`*Response` records. Each new service must be registered in `Core/ServiceCollectionExtensions.cs`.
   - `Abstractions/` – repository and security interfaces (`I*Repository`, `ISecretHasher`, `ISigningKeyProvider`, `ITransaction`) implemented in Infrastructure.
 - **Authora.Infrastructure** – `AuthoraContext` with `IEntityTypeConfiguration`s, repositories, migrations, hashing/key loading (`PemSigningKeyProvider`, reloaded by `SigningKeyReloadService`), `IdentitySeeder`, `AuditLog`, and the `ExpiredDataCleanupService` hosted service. Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens) and `audit` (audit events). Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` (`AdvisoryLockKeys`).
-- **Authora.Api** – thin controllers that call Core services, Razor Pages for the browser flows (`/account/login`, `/account/logout`, `/oauth/authorize` consent), the admin interface as static files in `wwwroot/admin` (plain JavaScript modules, no build step), `SecurityHeadersMiddleware`, and `Program.cs` for wiring.
+- **Authora.Api** – thin controllers that call Core services, Razor Pages for the browser flows (`/account/login`, `/account/logout`, `/oauth/authorize` consent), the backend for frontend of the admin interface, `SecurityHeadersMiddleware`, and `Program.cs` for wiring.
+- **Authora.AdminUi** – the admin interface as static files in `wwwroot` (plain JavaScript modules, no build step), packaged as static web assets with the base path `admin`. A publish copies them to `wwwroot/admin` of the API; from the build output (Development, tests) `UseStaticWebAssets()` in `Program.cs` serves them from the project.
 
 ### Admin interface
 
-`wwwroot/admin` is a browser app with a backend for frontend (`AdminUiController`, `Api/AdminUi/`): the server runs Authora's own Authorization Code flow with PKCE as the seeded first-party Public Client `Authora Admin UI` (Redirect URI `{Issuer}/admin/callback`, handled by the server; first-party Clients skip the consent screen) and keeps the tokens in an encrypted `HttpOnly` cookie. The JavaScript never sees a token: it calls `/api/*` with that cookie and the header `X-Authora-Admin: 1`, and `AdminUiTokenMiddleware` turns the cookie into the Bearer token, so the API checks it like that of any other Client. `GET /api/me` returns the User's Permissions so the UI can hide what they may not do; the API still checks every Permission. Its CSP forbids inline scripts and styles (no `style="…"` attributes or `innerHTML`; build DOM with `h()` from `js/dom.js`). See `docs/explanation/admin-interface.md`.
+`src/Authora.AdminUi/wwwroot` is a browser app with a backend for frontend in Authora.Api (`AdminUiController`, `Api/AdminUi/`): the server runs Authora's own Authorization Code flow with PKCE as the seeded first-party Public Client `Authora Admin UI` (Redirect URI `{Issuer}/admin/callback`, handled by the server; first-party Clients skip the consent screen) and keeps the tokens in an encrypted `HttpOnly` cookie. The JavaScript never sees a token: it calls `/api/*` with that cookie and the header `X-Authora-Admin: 1`, and `AdminUiTokenMiddleware` turns the cookie into the Bearer token, so the API checks it like that of any other Client. `GET /api/me` returns the User's Permissions so the UI can hide what they may not do; the API still checks every Permission. Its CSP forbids inline scripts and styles (no `style="…"` attributes or `innerHTML`; build DOM with `h()` from `js/dom.js`). See `docs/explanation/admin-interface.md`.
 
 ### Audit log
 

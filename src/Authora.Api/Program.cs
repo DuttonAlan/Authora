@@ -5,6 +5,7 @@
 using System.Text.Json.Serialization;
 
 using Authora.Api.AdminUi;
+using Authora.Api.Appearance;
 using Authora.Api.Auditing;
 using Authora.Api.Authentication;
 using Authora.Api.Authorization;
@@ -43,6 +44,11 @@ using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The admin interface lives in Authora.AdminUi as static web assets under /admin/. A publish copies them to
+// wwwroot/admin; run from the build output, in any environment and in tests, they are read from that project.
+// Without the manifest of the build output, as in a publish, this does nothing.
+builder.WebHost.UseStaticWebAssets();
 
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen(options =>
@@ -187,6 +193,9 @@ builder.Services.AddSingleton<IAuthorizationHandler, RecentAuthenticationHandler
 builder.Services.AddScoped<IAuthorizationHandler, AdministratorMfaHandler>();
 builder.Services.AddRateLimiter(options => options.AddAuthoraPolicies());
 
+// The sign-in pages name the application the User signs in to.
+builder.Services.AddScoped<SignInTargetReader>();
+
 // CORS only for the endpoints Clients call from a browser, see OAuthCorsPolicyProvider. Replaces the default provider,
 // which AddControllers already registered.
 builder.Services.AddCors();
@@ -263,6 +272,7 @@ if (app.Environment.IsDevelopment())
 
 app.MapControllers();
 app.MapRazorPages();
+app.MapBranding();
 
 // Public, for load balancers and orchestrators: only the overall status (200 or 503).
 app.MapHealthChecks("/health", new HealthCheckOptions

@@ -9,7 +9,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 1001 – 1014 | Users (1009: an administrator sent a password reset link; 1010 – 1013: email verification, see below; 1014: an administrator reset multi-factor authentication, see below) |
 | 2001 – 2005 | Roles |
 | 3001 – 3003 | Scopes |
-| 4001 – 4022 | Clients |
+| 4001 – 4025 | Clients |
 | 5001 – 5027 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
@@ -28,6 +28,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 20001 – 20006, 20008 – 20016, 20021 – 20022 | Sign-in, sign-up and linking through external identity providers, and the requests to them, see below |
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
 | 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
+| 23001 – 23005 | Branding: changed appearance, logo and background image, see below |
 
 ## Email
 
@@ -210,6 +211,18 @@ See [DPoP](oauth-endpoints.md#dpop). Keys appear only as their JWK Thumbprint, w
 | 22005 | Information | Access Token … of Client … was rejected: … | A bound token sent as `Bearer`, or a Bearer token sent with the `DPoP` scheme, at UserInfo or the admin API. |
 | 22006 | Information | Token request of Client … was rejected, because the Client requires DPoP and sent no proof | The Client has `requiresDpop`. |
 | 8008 | Information | Deleted … records of used DPoP proofs that expired before … | Written by the cleanup, without the retention. |
+
+## Branding
+
+See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Also recorded as audit events `branding.*`.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 23001 | Information | The Branding was changed: product name …, accent color … | `PUT /api/branding`. |
+| 23002 | Information | A logo (…, … bytes) was set for the Branding | `PUT /api/branding/logo`. |
+| 23003 | Information | The logo of the Branding was removed | `DELETE /api/branding/logo`. |
+| 23004 | Information | A background image (…, … bytes) was set for the Branding | `PUT /api/branding/background`. |
+| 23005 | Information | The background image of the Branding was removed | `DELETE /api/branding/background`. |
 
 ## Events worth alerting on
 

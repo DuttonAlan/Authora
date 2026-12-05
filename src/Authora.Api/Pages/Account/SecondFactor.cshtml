@@ -1,5 +1,6 @@
 @page "/account/second-factor"
 @model Authora.Api.Pages.Account.SecondFactorModel
+@inject Authora.Api.Appearance.SignInTargetReader SignInTargetReader
 @{
     ViewData["Title"] = "Two-step verification";
 }
@@ -20,6 +21,11 @@
 else
 {
     <h1>Two-step verification</h1>
+
+    @if (await SignInTargetReader.ReadAsync(Model.ReturnUrl, HttpContext.RequestAborted) is { } target)
+    {
+        <partial name="_SignInTarget" model="target" />
+    }
 
     @if (Model.Pending.IsStepUp)
     {

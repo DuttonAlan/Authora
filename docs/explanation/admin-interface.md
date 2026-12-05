@@ -73,7 +73,9 @@ Some values the interface can only write, never read: the Client Secrets of iden
 
 ## No build step
 
-The interface is plain HTML, CSS and JavaScript modules in `src/Authora.Api/wwwroot/admin`, with no framework and no build step. All content is inserted as text, never as HTML, so names from the API cannot inject markup. The small code base and the absence of third-party scripts keep the attack surface small.
+The interface is plain HTML, CSS and JavaScript modules in `src/Authora.AdminUi/wwwroot`, with no framework and no build step. That project only packages them: Authora.Api serves them under `/admin/` and holds the backend (`AdminUiController`, `Api/AdminUi`). A publish copies them to `wwwroot/admin` of the API; run from the build output, e.g. with `dotnet run` or in the tests, they are read from the project (`UseStaticWebAssets` in `Program.cs`). All content is inserted as text, never as HTML, so names from the API cannot inject markup. The small code base and the absence of third-party scripts keep the attack surface small.
+
+The accent color comes from the Branding (Settings › Appearance, see [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md)): `index.html` loads the generated `/branding.css` after `admin.css`. The Content Security Policy forbids style attributes, so the live preview of the Appearance page sets its colors as CSS custom properties through the CSS object model, which the policy allows.
 
 ## Turning it off
 

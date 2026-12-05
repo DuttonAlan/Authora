@@ -1,5 +1,6 @@
 @page "/oauth/logout"
 @model Authora.Api.Pages.OAuth.EndSessionModel
+@inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
 @{
     ViewData["Title"] = Model.ErrorDescription is not null ? "Sign-out error" : "Sign out";
 }
@@ -12,7 +13,7 @@
 }
 else if (Model.ConfirmationRequest is not null)
 {
-    <h1>Sign out of Authora?</h1>
+    <h1>Sign out of @((await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName)?</h1>
 
     @if (Model.ConfirmationRequest.Client is not null)
     {
@@ -23,7 +24,7 @@ else if (Model.ConfirmationRequest is not null)
         <p>An application asks to sign you out.</p>
     }
 
-    <p>Signed in as <strong>@Model.SignedInEmail</strong>. Signing out ends your session at Authora, so every application asks you to sign in again.</p>
+    <p>Signed in as <strong>@Model.SignedInEmail</strong>. Signing out ends your session at @((await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName), so every application asks you to sign in again.</p>
 
     <form method="post">
         @foreach (var parameter in Model.Parameters)

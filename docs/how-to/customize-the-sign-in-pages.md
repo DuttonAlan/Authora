@@ -1,0 +1,79 @@
+# Customize the sign-in pages
+
+Users see Authora's pages when they sign in, confirm a second factor, allow an application access, sign out and manage their account. This guide shows how to give these pages your product name, logo, colors and layout, and how each application appears on them. There is one appearance for the whole server.
+
+You need the Permission `branding.update` (to look only: `branding.read`), and `clients.update` for the applications. The `admin` Role has all of them.
+
+## 1. Open the settings
+
+In the admin interface, open **Settings › Appearance**. The preview on the right shows the sign-in page as Users will see it and follows every change before you save.
+
+## 2. Choose name, colors and layout
+
+| Setting | What it changes |
+|---|---|
+| Product name | Shown at the top of every page and in the browser tab instead of "Authora", at most 60 characters. |
+| Accent color | Buttons, links and focus rings. |
+| Greys | The tone of backgrounds, lines and secondary text: warm, neutral or cool. |
+| Corners | Sharp, rounded or round. |
+| Light or dark | Follow the system of each User, or always light or always dark. |
+| Layout | For the sign-in, consent and sign-out pages: a centered column; a card on the background image; or split, with the background image (or the accent color and the product name) on the left half. On narrow screens, split shows the column only. The account pages keep their own layout. |
+
+The accent color must stay readable: white text on it needs a contrast of at least 4.5:1 (WCAG 2, AA). If you pick a lighter color, the page says so and offers a darker shade of it with one click; the API rejects the lighter color. Authora derives the other shades itself, e.g. the lighter accent for the dark appearance and the color of a hovered button.
+
+Under **Links at the bottom of every page**, add your privacy policy, terms of use and where Users get help. They must be HTTPS links; help may also be a `mailto:` address. Empty fields are not shown.
+
+Select **Save**. The pages of this instance show the change at once. With several instances, the others load it within 30 seconds.
+
+The admin interface takes over the accent color only. It keeps its own greys and always follows the system's light or dark appearance.
+
+## 3. Add a logo and a background image
+
+Under **Logo**, upload a PNG, JPEG or WebP image of at most 256 KiB. It is shown next to the product name and as the icon of the browser tab. A wide logo about 28 pixels tall, with a transparent background, works best; give it twice that size for sharp screens.
+
+Under **Background image**, upload one of at most 1 MiB for the card and split layouts. A calm photo or pattern about 1600 pixels wide works best; the card and its text stay on a plain surface, so the image does not need to be dark or light.
+
+SVG is not accepted, because an SVG file can contain scripts. Authora serves the images itself, at `/branding/logo` and `/branding/background`, because the pages may not load images from other sites.
+
+## 4. Present your applications
+
+When a User comes from an application, the sign-in and two-step verification pages say which one, e.g. "Continue to Notes App", with the address they return to. The consent screen names it too.
+
+To make this recognizable, open the Client in the admin interface (**Applications › Clients**) and use the panel **Sign-in page**:
+
+- **Logo**: PNG, JPEG or WebP, at most 256 KiB, ideally square. It is shown next to the name.
+- **Homepage**: the name links to it.
+- **Privacy policy** and **Terms of service**: linked below the name, and on the consent screen before the User decides.
+
+All links must be HTTPS. They follow the Client metadata of RFC 7591 (`client_uri`, `logo_uri`, `policy_uri`, `tos_uri`), except that Authora stores and serves the logo itself.
+
+The pages only show what you configured: the Name, logo and links of an enabled Client and the origin of the Redirect URI the request uses, if it is registered for the Client. A link with an unknown Client or an unregistered Redirect URI shows no application, so nobody can make the page name another one.
+
+## 5. Check the result
+
+Select **Open sign-in page** on the Appearance page. To see an application, start a sign-in from it.
+
+## Through the admin API
+
+The same settings are available through the [admin API](../reference/admin-api.md#branding):
+
+```sh
+curl -X PUT https://auth.example.com/api/branding \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"productName": "Acme Login", "accentColor": "#1d4ed8", "neutralTone": "Cool", "cornerStyle": "Rounded", "colorScheme": "System", "layout": "Split", "privacyUrl": "https://acme.example/privacy", "supportUrl": "mailto:help@acme.example"}'
+
+curl -X PUT https://auth.example.com/api/branding/logo \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d "{\"image\": \"$(base64 -w0 logo.png)\"}"
+
+curl -X PUT https://auth.example.com/api/clients/$CLIENT_ID/presentation \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"clientUri": "https://notes.example.com", "policyUri": "https://notes.example.com/privacy", "tosUri": "https://notes.example.com/terms"}'
+```
+
+`/api/branding/background` and `/api/clients/{id}/logo` take an image like the logo above.
+
+Every change is recorded in the audit log: `branding.updated`, `branding.logo-changed`, `branding.logo-removed`, `branding.background-changed`, `branding.background-removed`, and `client.updated` for the links and logo of an application, see [Audit events](../reference/audit-events.md).

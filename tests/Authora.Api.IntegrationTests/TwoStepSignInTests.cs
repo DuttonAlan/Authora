@@ -166,7 +166,7 @@ public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : ICla
         // The Session works and the overview shows how the User signed in.
         var html = await GetPageAsync(SecurityModel.PagePath, sessionToken);
         Assert.Contains("Password and Test authenticator", html, StringComparison.Ordinal);
-        Assert.Contains("Test authenticator: on", html, StringComparison.Ordinal);
+        Assert.Matches("(?s)<strong>Test authenticator</strong>\\s*</div>\\s*<span class=\"state on\">On</span>", html);
     }
 
     [Fact]

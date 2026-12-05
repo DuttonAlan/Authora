@@ -1,5 +1,6 @@
 @page "/oauth/authorize"
 @model Authora.Api.Pages.OAuth.AuthorizeModel
+@inject Authora.Core.Application.OAuth.SignInTarget.GetSignInTargetService GetSignInTargetService
 @{
     ViewData["Title"] = Model.ConsentRequest is null ? "Authorization error" : "Authorize access";
 }
@@ -12,9 +13,17 @@
 }
 else
 {
-    <h1><strong>@Model.ConsentRequest.Client.Name</strong> wants to access your account</h1>
+    var clientName = Model.ConsentRequest.Client.Name;
+    var application = await GetSignInTargetService.DescribeAsync(Model.ConsentRequest.Client, Model.ConsentRequest.RedirectUri, HttpContext.RequestAborted);
 
-    <p>Signed in as <strong>@Model.SignedInEmail</strong>. <a href="/account/logout">Not you?</a></p>
+    @if (application.LogoUrl is not null)
+    {
+        <img class="consent-logo" src="@application.LogoUrl" alt="" />
+    }
+
+    <h1><strong>@clientName</strong> wants to access your account</h1>
+
+    <p class="lede">Signed in as <strong>@Model.SignedInEmail</strong>. <a href="/account/logout">Not you?</a></p>
 
     <p>If you allow it, the application can:</p>
 
@@ -32,6 +41,25 @@ else
     </ul>
 
     <p class="muted">You will be sent back to <strong>@Model.RedirectOrigin</strong>.</p>
+
+    @if (application.HasLegalLinks)
+    {
+        <p class="muted">
+            Before you decide, read the application's
+            @if (application.PolicyUri is not null)
+            {
+                <a href="@application.PolicyUri" target="_blank" rel="noopener noreferrer">privacy policy</a>
+            }
+            @if (application.PolicyUri is not null && application.TosUri is not null)
+            {
+                <text>and</text>
+            }
+            @if (application.TosUri is not null)
+            {
+                <a href="@application.TosUri" target="_blank" rel="noopener noreferrer">terms of service</a>
+            }.
+        </p>
+    }
 
     @if (!Model.ConsentRequest.Client.IsFirstParty)
     {

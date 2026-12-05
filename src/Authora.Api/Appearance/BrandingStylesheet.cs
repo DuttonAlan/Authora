@@ -1,0 +1,150 @@
+// Copyright(c) Alan Dutton.
+// Licensed under the MIT License.
+// See the LICENSE file in the project root for license information.
+
+using System.Globalization;
+using System.Text;
+
+using Authora.Core.Application.Appearance;
+using Authora.Core.Domain.Enums;
+
+namespace Authora.Api.Appearance;
+
+/// <summary>
+///     Writes the stylesheet with the colors and corners of the Branding, which the pages load before their own.
+/// </summary>
+/// <remarks>
+///     The Content Security Policy of the pages forbids inline styles, so the Branding reaches them as a stylesheet of
+///     their own origin. It only sets CSS custom properties, from values the Branding validated, so it cannot change
+///     anything else. The sign-in and account pages get all of them; the admin interface only the accent, because it
+///     keeps its own greys and follows the system's appearance.
+/// </remarks>
+public static class BrandingStylesheet
+{
+    /// <summary>
+    ///     The selector of the sign-in and account pages: the classes of their body.
+    /// </summary>
+    private const string PagesSelector = ".flow-shell, .account-shell";
+
+    private const string DarkMedia = "@media (prefers-color-scheme: dark)";
+
+    private const string MoreContrastMedia = "@media (prefers-contrast: more)";
+
+    /// <summary>
+    ///     Writes the stylesheet.
+    /// </summary>
+    /// <param name="branding">The Branding.</param>
+    /// <returns>The CSS.</returns>
+    public static string Render(BrandingSnapshot branding)
+    {
+        ArgumentNullException.ThrowIfNull(branding);
+
+        var light = branding.Palette.Light;
+        var dark = branding.Palette.Dark;
+        var css = new StringBuilder();
+
+        css.AppendLine("/* The Branding of Authora, generated. Changed in the admin interface under Appearance. */");
+
+        // The admin interface: the accent only, light or dark as the system is.
+        AppendBlock(css, ":root", Accent(light));
+        css.Append(DarkMedia).AppendLine(" {");
+        AppendBlock(css, ":root", Accent(dark));
+        css.AppendLine("}");
+
+        var radius = string.Create(CultureInfo.InvariantCulture, $"{Radius(branding.CornerStyle)}px");
+
+        // Only Authora's own path with a hexadecimal version, so nothing can break out of url(). It must stay absolute:
+        // a url() in a custom property resolves against the stylesheet that uses it (site.css), not this one.
+        var backgroundImage = BrandingEndpoints.GetBackgroundUrl(branding) is { } backgroundUrl ? $"url(\"{backgroundUrl}\")" : "none";
+
+        switch (branding.ColorScheme)
+        {
+            case ColorScheme.Light:
+                AppendBlock(css, PagesSelector, [("color-scheme", "light"), ("--radius", radius), ("--background-image", backgroundImage), .. All(light)]);
+                AppendMedia(css, MoreContrastMedia, MoreContrast(dark: false));
+                break;
+            case ColorScheme.Dark:
+                AppendBlock(css, PagesSelector, [("color-scheme", "dark"), ("--radius", radius), ("--background-image", backgroundImage), .. All(dark)]);
+                AppendMedia(css, MoreContrastMedia, MoreContrast(dark: true));
+                break;
+            default:
+                AppendBlock(css, PagesSelector, [("color-scheme", "light dark"), ("--radius", radius), ("--background-image", backgroundImage), .. All(light)]);
+                AppendMedia(css, DarkMedia, All(dark));
+                AppendMedia(css, MoreContrastMedia, MoreContrast(dark: false));
+                AppendMedia(css, $"{MoreContrastMedia} and (prefers-color-scheme: dark)", MoreContrast(dark: true));
+                break;
+        }
+
+        return css.ToString();
+    }
+
+    /// <summary>
+    ///     Stronger secondary text and lines for Users who asked their system for more contrast.
+    /// </summary>
+    private static IEnumerable<(string Name, string Value)> MoreContrast(bool dark)
+    {
+        return dark
+            ? [("--muted", "#c9ced8"), ("--border", "#4a515e"), ("--border-strong", "#69717f")]
+            : [("--muted", "#3d4350"), ("--border", "#b9bfc9"), ("--border-strong", "#8e96a3")];
+    }
+
+    private static void AppendMedia(StringBuilder css, string media, IEnumerable<(string Name, string Value)> declarations)
+    {
+        css.Append(media).AppendLine(" {");
+        AppendBlock(css, PagesSelector, declarations);
+        css.AppendLine("}");
+    }
+
+    private static int Radius(CornerStyle cornerStyle)
+    {
+        return cornerStyle switch
+        {
+            CornerStyle.Sharp => 2,
+            CornerStyle.Round => 14,
+            _ => 8
+        };
+    }
+
+    private static IEnumerable<(string Name, string Value)> Accent(ThemeColors colors)
+    {
+        yield return ("--accent", colors.Accent.ToString());
+        yield return ("--accent-hover", colors.AccentHover.ToString());
+        yield return ("--accent-soft", colors.AccentSoft.ToString());
+        yield return ("--on-accent", colors.OnAccent.ToString());
+    }
+
+    private static IEnumerable<(string Name, string Value)> All(ThemeColors colors)
+    {
+        yield return ("--background", colors.Background.ToString());
+        yield return ("--surface", colors.Surface.ToString());
+        yield return ("--surface-2", colors.Surface2.ToString());
+        yield return ("--text", colors.Text.ToString());
+        yield return ("--muted", colors.Muted.ToString());
+        yield return ("--border", colors.Border.ToString());
+        yield return ("--border-strong", colors.BorderStrong.ToString());
+
+        foreach (var accent in Accent(colors))
+        {
+            yield return accent;
+        }
+
+        yield return ("--ok", colors.Ok.ToString());
+        yield return ("--ok-soft", colors.OkSoft.ToString());
+        yield return ("--bad", colors.Bad.ToString());
+        yield return ("--bad-soft", colors.BadSoft.ToString());
+        yield return ("--warn", colors.Warn.ToString());
+        yield return ("--warn-soft", colors.WarnSoft.ToString());
+    }
+
+    private static void AppendBlock(StringBuilder css, string selector, IEnumerable<(string Name, string Value)> declarations)
+    {
+        css.Append(selector).AppendLine(" {");
+
+        foreach (var (name, value) in declarations)
+        {
+            css.Append("    ").Append(name).Append(": ").Append(value).AppendLine(";");
+        }
+
+        css.AppendLine("}");
+    }
+}

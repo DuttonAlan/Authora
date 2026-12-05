@@ -105,7 +105,7 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal($"Passkey {passkey.Id} (hwk), AAGUID {SoftwareAuthenticator.AaGuid}", registered.Details);
 
         // The overview lists the passkey.
-        Assert.Contains("Passkeys: 1 registered", await GetPageAsync(SecurityModel.PagePath, sessionToken), StringComparison.Ordinal);
+        Assert.Contains("<span class=\"state on\">1 registered</span>", await GetPageAsync(SecurityModel.PagePath, sessionToken), StringComparison.Ordinal);
         Assert.Contains("<strong>Security key</strong>", html, StringComparison.Ordinal);
     }
 

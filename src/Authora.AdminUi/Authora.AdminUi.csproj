@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!--
+    The admin interface: plain HTML, CSS and JavaScript modules in wwwroot, with no build step. This project only
+    packages them as static web assets under /admin/; Authora.Api serves them and holds the backend for frontend
+    (AdminUiController, Api/AdminUi). In Development and tests they are served from this folder, in a publish they are
+    copied to wwwroot/admin of the API.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <StaticWebAssetBasePath>admin</StaticWebAssetBasePath>
+    <AddRazorSupportForMvc>false</AddRazorSupportForMvc>
+  </PropertyGroup>
+
+</Project>

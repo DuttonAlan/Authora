@@ -9,6 +9,7 @@ import { api } from './api.js';
 import { basePath, signIn, signOut, takeSignInError } from './auth.js';
 import { h, initials, replace, toast } from './dom.js';
 import { icon } from './icons.js';
+import * as appearance from './views/appearance.js';
 import * as audit from './views/audit.js';
 import * as clients from './views/clients.js';
 import * as groups from './views/groups.js';
@@ -35,7 +36,8 @@ const routes = [
     { pattern: /^\/identity-providers$/, view: identityProviders.list, permission: 'identity-providers.read' },
     { pattern: new RegExp(`^/identity-providers/${id}$`), view: identityProviders.detail, permission: 'identity-providers.read' },
     // Users who may only verify the chain see the page without the events.
-    { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify'] }
+    { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify'] },
+    { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' }
 ];
 
 // Two levels at most: a group heading and its pages.
@@ -58,6 +60,11 @@ const navigation = [
         label: 'Security', items: [
             { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read' },
             { path: '/audit', label: 'Audit log', icon: 'audit', permission: ['audit.read', 'audit.verify'] }
+        ]
+    },
+    {
+        label: 'Settings', items: [
+            { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' }
         ]
     }
 ];

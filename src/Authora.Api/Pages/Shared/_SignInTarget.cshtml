@@ -1,0 +1,36 @@
+@model Authora.Core.Application.OAuth.SignInTarget.SignInTarget
+@* The application the User signs in to: only what an administrator configured, see GetSignInTargetService. *@
+<div class="sign-in-target">
+    @if (Model.LogoUrl is not null)
+    {
+        <img class="sign-in-target-logo" src="@Model.LogoUrl" alt="" />
+    }
+    <p class="sign-in-target-text">
+        <span class="muted">Continue to</span>
+        @if (Model.ClientUri is not null)
+        {
+            <a href="@Model.ClientUri" target="_blank" rel="noopener noreferrer"><strong>@Model.ClientName</strong></a>
+        }
+        else
+        {
+            <strong>@Model.ClientName</strong>
+        }
+        @if (Model.Origin is not null)
+        {
+            <span class="sign-in-target-origin">@Model.Origin</span>
+        }
+        @if (Model.HasLegalLinks)
+        {
+            <span class="sign-in-target-links">
+                @if (Model.PolicyUri is not null)
+                {
+                    <a href="@Model.PolicyUri" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+                }
+                @if (Model.TosUri is not null)
+                {
+                    <a href="@Model.TosUri" target="_blank" rel="noopener noreferrer">Terms of service</a>
+                }
+            </span>
+        }
+    </p>
+</div>

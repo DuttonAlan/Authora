@@ -238,6 +238,22 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions for the appearance of the sign-in and account pages.
+    /// </summary>
+    public static class Branding
+    {
+        /// <summary>
+        ///     Read the product name, the colors and the logo. They are public on the pages anyway.
+        /// </summary>
+        public const string Read = "branding.read";
+
+        /// <summary>
+        ///     Change the product name, the colors and the logo, which every User sees when signing in.
+        /// </summary>
+        public const string Update = "branding.update";
+    }
+
+    /// <summary>
     ///     Permissions to monitor Authora.
     /// </summary>
     public static class Health
@@ -303,6 +319,8 @@ public static class PermissionNames
         Clients.ManageFirstParty,
         IdentityProviders.Read,
         IdentityProviders.Manage,
+        Branding.Read,
+        Branding.Update,
         Health.Read,
         Audit.Read,
         Audit.Verify

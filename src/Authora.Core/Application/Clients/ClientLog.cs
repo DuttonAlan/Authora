@@ -78,4 +78,13 @@ internal static partial class ClientLog
 
     [LoggerMessage(EventId = 4022, Level = LogLevel.Warning, Message = "Client {ClientId} ({ClientName}) no longer requires multi-factor authentication.")]
     public static partial void ClientMfaNoLongerRequired(this ILogger logger, Guid clientId, string clientName);
+
+    [LoggerMessage(EventId = 4023, Level = LogLevel.Information, Message = "The homepage, privacy policy and terms of service of Client {ClientId} ({ClientName}) were set.")]
+    public static partial void ClientPresentationSet(this ILogger logger, Guid clientId, string clientName);
+
+    [LoggerMessage(EventId = 4024, Level = LogLevel.Information, Message = "A logo ({ContentType}, {Size} bytes) was set for Client {ClientId} ({ClientName}).")]
+    public static partial void ClientLogoSet(this ILogger logger, Guid clientId, string clientName, string contentType, int size);
+
+    [LoggerMessage(EventId = 4025, Level = LogLevel.Information, Message = "The logo of Client {ClientId} ({ClientName}) was removed.")]
+    public static partial void ClientLogoRemoved(this ILogger logger, Guid clientId, string clientName);
 }
