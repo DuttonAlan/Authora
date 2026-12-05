@@ -109,24 +109,40 @@ public sealed class PrivilegeGuard(
     }
 
     /// <summary>
-    ///     Ensures that the caller may assign an API Role to a Group: the caller is an administrator, or not a member
-    ///     of the Group, so nobody except an administrator gives themselves rights in an application through a Group.
+    ///     Ensures that the caller may assign an API Role to a Group: the caller is an administrator, or neither a
+    ///     member of the Group nor able to become one by signing up, so nobody except an administrator gives themselves
+    ///     rights in an application through a Group. A default Group of an identity provider counts as the caller's own,
+    ///     because the caller could sign up through the provider, see <see cref="EnsureCanSetDefaultGroupAsync"/>.
     /// </summary>
     /// <param name="groupId">Id of the Group.</param>
     /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the check passed.</returns>
-    /// <exception cref="ForbiddenException">Thrown when the caller is a member of the Group.</exception>
+    /// <exception cref="ForbiddenException">Thrown when the caller is a member of the Group or it is a default Group.</exception>
     public async Task EnsureCanAssignApiRoleToGroupAsync(Guid groupId, AuditEntry attempt, CancellationToken cancellationToken = default)
     {
         var caller = await GetCallerAsync(attempt, cancellationToken);
 
-        if (!caller.IsAdministrator && await groupRepository.IsMember(groupId, caller.Id, cancellationToken))
+        if (caller.IsAdministrator)
+        {
+            return;
+        }
+
+        if (await groupRepository.IsMember(groupId, caller.Id, cancellationToken))
         {
             throw await DenyAsync(
                 caller.Id,
                 attempt,
                 "Only an administrator can assign API Roles to a Group they are a member of.",
+                cancellationToken);
+        }
+
+        if (await groupRepository.IsDefaultGroupOfIdentityProvider(groupId, cancellationToken))
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can assign API Roles to a default Group of an identity provider: the caller could sign up through the provider.",
                 cancellationToken);
         }
     }

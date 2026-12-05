@@ -64,6 +64,26 @@ public interface IIdentityProviderRepository
     public Task<int> CountExternalIdentities(Guid providerId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    ///     Starts the transaction for linking an account through a provider, or for changing its Issuer, and locks the
+    ///     links of the provider until the transaction ends. A link checks inside the lock that the Issuer is still the
+    ///     one its subject came from (<see cref="GetSavedIssuer"/>), and a change of the Issuer counts the links inside
+    ///     it, so no link is saved for the subject of another Issuer. Joins the transaction of the request if there is
+    ///     one.
+    /// </summary>
+    /// <param name="providerId">Id of the provider.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction. Committing a joined transaction is left to its owner.</returns>
+    public Task<ITransaction> BeginLinkChangeAsync(Guid providerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Reads the Issuer of a provider as saved in the database, ignoring the tracked provider.
+    /// </summary>
+    /// <param name="providerId">Id of the provider.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The saved Issuer, or null if the provider was deleted.</returns>
+    public Task<string?> GetSavedIssuer(Guid providerId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Deletes an identity provider.
     /// </summary>
     /// <param name="provider">The tracked provider.</param>

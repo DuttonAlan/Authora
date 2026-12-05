@@ -353,6 +353,36 @@ public sealed class AccountLinkingTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task EmailMatch_IsNotLinked_AfterTheIssuerChanged()
+    {
+        var provider = factory.ExternalProviders.Create();
+        var (providerId, slug) = await factory.CreateIdentityProviderAsync(provider);
+        var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
+
+        var (authorizationUrl, flowCookie) = await StartAsync(slug, SecurityModel.PagePath);
+        using var callback = await CallbackAsync(slug, provider.Authorize(authorizationUrl, "subject-of-the-old-issuer", email), flowCookie);
+        var linkCookie = $"{ExternalLinkCookie.Name}={ReadCookie(callback, ExternalLinkCookie.Name)}";
+
+        // No accounts are linked yet, so the Issuer can be changed; the subject of the pending link came from the old one.
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+        using (var changed = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", token, new { issuer = factory.ExternalProviders.Create().Issuer }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        }
+
+        using var signIn = await SignInAsync(email, Password, ExternalLinkCompleteModel.PagePath);
+        var sessionToken = ReadCookie(signIn, SessionCookie.Name)!;
+        using var complete = await GetAsync(ExternalLinkCompleteModel.PagePath, sessionToken, linkCookie);
+
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+        Assert.Contains(ExternalLinkCompleteModel.FailedMessage, await ReadAsync(complete), StringComparison.Ordinal);
+        Assert.Empty(await GetIdentitiesAsync(userId));
+        Assert.Contains(
+            await GetEventsAsync(AuditEventTypes.Account.ExternalSignInFailed, userId.ToString()),
+            auditEvent => auditEvent.Details?.Contains("Issuer of the provider was changed", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
     public async Task EmailMatch_WithAnUnverifiedEmail_IsRefusedLikeAnyOtherAccount()
     {
         var provider = factory.ExternalProviders.Create();

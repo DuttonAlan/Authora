@@ -105,6 +105,13 @@ public sealed class GroupRepository(AuthoraContext context) : IGroupRepository
     }
 
     /// <inheritdoc/>
+    public async Task<bool> IsDefaultGroupOfIdentityProvider(Guid groupId, CancellationToken cancellationToken = default)
+    {
+        return await context.IdentityProviders
+            .AnyAsync(provider => provider.DefaultGroups.Any(group => group.Id == groupId), cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<string>> GetReleasedGroupNamesOfUser(Guid userId, CancellationToken cancellationToken = default)
     {
         var names = await context.Users

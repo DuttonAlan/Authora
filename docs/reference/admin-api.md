@@ -61,7 +61,7 @@ Every endpoint above that ends Sessions revokes them explicitly, with the Grants
 | `DELETE /api/groups/{id}` | `groups.delete` | Delete. |
 | `PUT /api/groups/{id}/roles/{roleId}` | `groups.assign-roles` | Assign a Role (not `admin`). |
 | `DELETE /api/groups/{id}/roles/{roleId}` | `groups.assign-roles` | Remove a Role. |
-| `PUT /api/groups/{id}/api-roles/{apiRoleId}` | `groups.assign-api-roles` | Assign an [API Role](#api-roles) to every member. Only an administrator can assign one to a Group they are a member of (`403`). |
+| `PUT /api/groups/{id}/api-roles/{apiRoleId}` | `groups.assign-api-roles` | Assign an [API Role](#api-roles) to every member. Only an administrator can assign one to a Group they are a member of, or to a default Group of an identity provider, which they could join by signing up (`403`). |
 | `DELETE /api/groups/{id}/api-roles/{apiRoleId}` | `groups.assign-api-roles` | Remove an API Role. |
 | `GET /api/groups/{id}/members` | `groups.read` | Members. |
 | `PUT /api/groups/{id}/members/{userId}` | `groups.manage-members` | Add a member. To a Group with API Roles also `groups.assign-api-roles`, and only an administrator can add themselves (`403`). |
@@ -184,7 +184,7 @@ A caller who is not an administrator (has no `admin` Role) can never give out mo
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |
 | `DELETE /api/users/{id}/api-roles/{apiRoleId}` | the rule below holds for the User. |
-| `PUT /api/groups/{id}/api-roles/{apiRoleId}` | the caller is not a member of the Group. |
+| `PUT /api/groups/{id}/api-roles/{apiRoleId}` | the caller is not a member of the Group, and it is no default Group of an identity provider. |
 | `PUT /api/users/{id}`, `DELETE /api/users/{id}`, `POST /api/users/{id}/deactivate`, `/activate`, `/unlock`, `/revoke-sessions`, `/password-reset`, `PUT /api/users/{id}/password`, `DELETE /api/users/{id}/mfa`, `DELETE /api/users/{id}/passkeys/{passkeyId}`, `DELETE /api/users/{id}/consents/{clientId}`, `DELETE /api/users/{id}/roles/{roleId}` | the User has no `admin` Role and every effective Permission of the User is also held by the caller. |
 
 A caller may act on themselves and on Users with the same rights, except that only an administrator gives themselves API Roles, directly or through a Group. An administrator is never restricted by this rule.

@@ -211,6 +211,34 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     [Fact]
+    public async Task DelegatedCaller_CannotAssignApiRolesToADefaultGroupOfAnIdentityProvider()
+    {
+        var read = await CreateScopeAsync();
+        var (_, apiId) = await CreateApiAsync(read, AccessTokenFormat.Opaque);
+        var adminToken = await IssueAdministratorTokenAsync();
+        var apiRoleId = (await CreateApiRoleAsync(adminToken, apiId, "admin", "Admin")).GetProperty("id").GetGuid();
+        var defaultGroupId = await CreateGroupAsync(adminToken);
+        var (providerId, _) = await factory.CreateIdentityProviderAsync(factory.ExternalProviders.Create());
+
+        using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", adminToken, new { allowSignUp = true, defaultGroupIds = new[] { defaultGroupId } }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        }
+
+        // The caller is no member, but could sign up through the provider and join the Group with its API Roles.
+        var (_, callerToken) = await CreateCallerAsync(PermissionNames.Groups.AssignApiRoles);
+
+        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Put, $"/api/groups/{defaultGroupId}/api-roles/{apiRoleId}", callerToken);
+
+        Assert.Equal(
+            [AuditOutcome.Failed],
+            await GetAuditOutcomesAsync(AuditEventTypes.Groups.ApiRoleAssigned, defaultGroupId.ToString()));
+
+        // An administrator may.
+        await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{defaultGroupId}/api-roles/{apiRoleId}", adminToken);
+    }
+
+    [Fact]
     public async Task AddingMembersToGroupWithApiRoles_NeedsThePermission_AndNeverAddsTheCaller()
     {
         var read = await CreateScopeAsync();

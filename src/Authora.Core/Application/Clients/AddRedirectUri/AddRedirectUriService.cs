@@ -44,6 +44,17 @@ public sealed class AddRedirectUriService(
         AddRedirectUriRequest request,
         CancellationToken cancellationToken = default)
     {
+        var isAdminUiRedirectUri = string.Equals(
+            request.Uri,
+            AdminUiOptions.GetRedirectUri(oauthOptions.Value.Issuer),
+            StringComparison.Ordinal);
+
+        // The same lock as requiring DPoP in UpdateClientService, taken before loading: otherwise both could pass their
+        // checks at the same time and save a Client of the admin interface that requires DPoP.
+        await using var transaction = isAdminUiRedirectUri
+            ? await clientRepository.BeginSettingsChangeAsync(id, cancellationToken)
+            : null;
+
         var client = await clientRepository.GetClientById(id, cancellationToken)
             ?? throw new NotFoundException($"Client '{id}' was not found.");
 
@@ -61,9 +72,7 @@ public sealed class AddRedirectUriService(
         }
 
         // The Client would become the Client of the admin interface, which sends no DPoP proofs, see UpdateClientService.
-        if (client.RequiresDpop
-            && client.Type == ClientType.Public
-            && string.Equals(request.Uri, AdminUiOptions.GetRedirectUri(oauthOptions.Value.Issuer), StringComparison.Ordinal))
+        if (isAdminUiRedirectUri && client.RequiresDpop && client.Type == ClientType.Public)
         {
             throw new ConflictException(
                 $"Client '{id}' requires DPoP, so it cannot have the Redirect URI of the admin interface, which sends no DPoP proofs.");
@@ -73,6 +82,11 @@ public sealed class AddRedirectUriService(
         auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.RedirectUriAdded, client.Id, request.Uri));
 
         await clientRepository.SaveChangesAsync(cancellationToken);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         logger.RedirectUriAdded(client.Id, request.Uri);
     }

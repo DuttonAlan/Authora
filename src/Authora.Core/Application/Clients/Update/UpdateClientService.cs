@@ -53,15 +53,17 @@ public sealed class UpdateClientService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // The Resource Identifier and the settings that require it are checked against each other, and each request
-        // writes only what it changed. Locked before loading, so concurrent changes see each other's saved values.
-        var changesApiSettings = request.ResourceIdentifier is not null
+        // The Resource Identifier and the settings that require it are checked against each other, and so is DPoP against
+        // the Redirect URI of the admin interface (see AddRedirectUriService); each request writes only what it changed.
+        // Locked before loading, so concurrent changes see each other's saved values.
+        var changesCheckedSettings = request.ResourceIdentifier is not null
             || request.RequiresResourceIndicator is not null
             || request.AccessTokenFormat is not null
-            || request.MaxAccessTokenLifetime is not null;
+            || request.MaxAccessTokenLifetime is not null
+            || request.RequiresDpop is not null;
 
-        await using var transaction = changesApiSettings
-            ? await clientRepository.BeginApiSettingsChangeAsync(id, cancellationToken)
+        await using var transaction = changesCheckedSettings
+            ? await clientRepository.BeginSettingsChangeAsync(id, cancellationToken)
             : null;
 
         var client = await clientRepository.GetClientById(id, cancellationToken)

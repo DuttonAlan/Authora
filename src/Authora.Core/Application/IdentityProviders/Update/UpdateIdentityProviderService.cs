@@ -72,7 +72,7 @@ public sealed class UpdateIdentityProviderService(
         SignUpSettings.Configure(provider, request.AllowSignUp, request.AllowedEmailDomains);
 
         var previousIssuer = provider.Issuer;
-        var linkedAccounts = 0;
+        var issuerChanged = false;
 
         if (request.Issuer is not null)
         {
@@ -80,30 +80,39 @@ public sealed class UpdateIdentityProviderService(
 
             if (!string.Equals(previousIssuer, provider.Issuer, StringComparison.Ordinal))
             {
-                linkedAccounts = await providerRepository.CountExternalIdentities(provider.Id, cancellationToken);
+                issuerChanged = true;
 
-                // Fetched before the privilege lock is taken, so a slow provider does not hold it.
+                // Fetched before the locks are taken, so a slow provider does not hold them.
                 await issuerValidator.EnsureValidAsync(provider.Issuer, cancellationToken);
             }
         }
 
         // Checked changes hold the privilege lock until the provider is saved, see PrivilegeGuard.
-        await using var transaction = request.DefaultGroupIds is null && linkedAccounts == 0
+        await using var transaction = request.DefaultGroupIds is null && !issuerChanged
             ? null
             : await privilegeGuard.BeginChangeAsync(cancellationToken);
 
-        if (linkedAccounts > 0)
+        if (issuerChanged)
         {
-            // OpenID Connect Core 1.0, Section 2: sub is only unique within its Issuer. The links keep the subjects of
-            // the old Issuer, so whoever controls the new one signs in as those Users. Right for the same provider under
-            // a new host name, which only an administrator may decide.
-            await privilegeGuard.EnsureIsAdministratorAsync(
-                AuditEntry.ForIdentityProvider(
-                    AuditEventTypes.IdentityProviders.Updated,
-                    provider.Id,
-                    $"Slug '{provider.Slug}', Issuer '{previousIssuer}' to '{provider.Issuer}', {linkedAccounts} linked account(s)"),
-                $"{linkedAccounts} account(s) are linked through the identity provider, and a new Issuer would sign in whoever it assigns their subjects as those Users. Only an administrator can change the Issuer while accounts are linked.",
-                cancellationToken);
+            // Joins the transaction above. Every link takes this lock and checks the saved Issuer inside it, so no
+            // account is linked between counting the links and saving the new Issuer.
+            await using var links = await providerRepository.BeginLinkChangeAsync(provider.Id, cancellationToken);
+
+            var linkedAccounts = await providerRepository.CountExternalIdentities(provider.Id, cancellationToken);
+
+            if (linkedAccounts > 0)
+            {
+                // OpenID Connect Core 1.0, Section 2: sub is only unique within its Issuer. The links keep the subjects
+                // of the old Issuer, so whoever controls the new one signs in as those Users. Right for the same provider
+                // under a new host name, which only an administrator may decide.
+                await privilegeGuard.EnsureIsAdministratorAsync(
+                    AuditEntry.ForIdentityProvider(
+                        AuditEventTypes.IdentityProviders.Updated,
+                        provider.Id,
+                        $"Slug '{provider.Slug}', Issuer '{previousIssuer}' to '{provider.Issuer}', {linkedAccounts} linked account(s)"),
+                    $"{linkedAccounts} account(s) are linked through the identity provider, and a new Issuer would sign in whoever it assigns their subjects as those Users. Only an administrator can change the Issuer while accounts are linked.",
+                    cancellationToken);
+            }
         }
 
         // Default Groups give their rights to every User who signs up, so they are checked like adding a member.

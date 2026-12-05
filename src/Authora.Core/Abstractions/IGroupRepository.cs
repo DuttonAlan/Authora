@@ -95,6 +95,15 @@ public interface IGroupRepository
     public Task<bool> IsMember(Guid groupId, Guid userId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    ///     Checks in the database whether a Group is a default Group of an identity provider, which every User who signs
+    ///     up through the provider joins.
+    /// </summary>
+    /// <param name="groupId">Id of the Group.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>True if the Group is a default Group of at least one identity provider.</returns>
+    public Task<bool> IsDefaultGroupOfIdentityProvider(Guid groupId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Gets the Names of the released Groups (<see cref="Group.IsReleased"/>) of a User, ordered by Name. Empty
     ///     for a User who cannot sign in (deactivated or deleted).
     /// </summary>

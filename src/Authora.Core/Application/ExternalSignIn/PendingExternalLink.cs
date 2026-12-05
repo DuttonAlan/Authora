@@ -11,6 +11,10 @@ namespace Authora.Core.Application.ExternalSignIn;
 /// </summary>
 /// <param name="ProviderId">Id of the provider.</param>
 /// <param name="Slug">Slug of the provider.</param>
+/// <param name="Issuer">
+///     The Issuer of the provider that reported the Subject. A Subject is only unique within its Issuer, so the link is
+///     refused if the provider's Issuer changed in the meantime.
+/// </param>
 /// <param name="Subject">The Subject of the account at the provider.</param>
 /// <param name="Email">The Email the provider reported.</param>
 /// <param name="UserId">Id of the User with this Email, the only User the account can be linked to.</param>
@@ -19,6 +23,7 @@ namespace Authora.Core.Application.ExternalSignIn;
 public sealed record PendingExternalLink(
     Guid ProviderId,
     string Slug,
+    string Issuer,
     string Subject,
     string Email,
     Guid UserId,
