@@ -249,7 +249,7 @@ function field(id, label, input, help) {
 }
 
 function link(name, value, placeholder, canUpdate) {
-    return h('input', { id: `branding-`, name, type: 'text', inputmode: 'url', maxlength: 2048, value: value ?? '', placeholder, disabled: !canUpdate });
+    return h('input', { id: `branding-${name}`, name, type: 'text', inputmode: 'url', maxlength: 2048, value: value ?? '', placeholder, disabled: !canUpdate });
 }
 
 function select(name, value, options, canUpdate) {
