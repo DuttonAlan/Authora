@@ -1,0 +1,180 @@
+// Copyright(c) Alan Dutton.
+// Licensed under the MIT License.
+// See the LICENSE file in the project root for license information.
+
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+using Authora.Core.Application.Audit;
+using Authora.Core.Application.Authorization;
+using Authora.Core.Domain.Entities;
+using Authora.Infrastructure.Persistence;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Authora.Api.IntegrationTests;
+
+/// <summary>
+///     Checks that administrators can change the appearance of the sign-in pages, only within the guard rails, and
+///     that the pages, the stylesheet and the logo follow at once.
+/// </summary>
+/// <param name="factory">The Api under test.</param>
+public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
+{
+    // A PNG of one transparent pixel.
+    private static readonly byte[] Png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    private readonly HttpClient _client = factory.CreateClient();
+
+    [Fact]
+    public async Task Update_ChangesPagesAndStylesheet_AndRecordsAuditEvent()
+    {
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName = "Acme Login",
+            accentColor = "#1D4ED8",
+            neutralTone = "Cool",
+            cornerStyle = "Sharp",
+            colorScheme = "Dark"
+        }, PermissionNames.Branding.Update);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, PermissionNames.Branding.Read);
+        var branding = await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Acme Login", branding.GetProperty("productName").GetString());
+        Assert.Equal("#1d4ed8", branding.GetProperty("accentColor").GetString());
+        Assert.Equal("Cool", branding.GetProperty("neutralTone").GetString());
+        Assert.Equal("Dark", branding.GetProperty("colorScheme").GetString());
+
+        // The pages name the product and load the stylesheet of this version, which uses the new colors.
+        var login = await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken);
+        Assert.Contains("<title>Sign in – Acme Login</title>", login, StringComparison.Ordinal);
+        Assert.Contains("<span>Acme Login</span>", login, StringComparison.Ordinal);
+        Assert.Matches("href=\"/branding\\.css\\?v=[0-9a-f]{16}\"", login);
+
+        var css = await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken);
+        Assert.Contains("--accent: #1d4ed8;", css, StringComparison.Ordinal);
+        Assert.Contains("color-scheme: dark;", css, StringComparison.Ordinal);
+        Assert.Contains("--radius: 2px;", css, StringComparison.Ordinal);
+
+        var audit = await GetLatestEventAsync(AuditEventTypes.Branding.Updated);
+        Assert.Equal(AuditTargetTypes.Branding, audit.TargetType);
+        Assert.Contains("Product name 'Acme Login', accent #1d4ed8", audit.Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Update_WithTooLightAccent_IsRejectedWithReadableSuggestion()
+    {
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName = "Authora",
+            accentColor = "#c5e1a5",
+            neutralTone = "Warm",
+            cornerStyle = "Rounded",
+            colorScheme = "System"
+        }, PermissionNames.Branding.Update);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("A darker shade such as #", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Update_WithReadPermissionOnly_IsForbidden()
+    {
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName = "Not allowed",
+            accentColor = "#000000",
+            neutralTone = "Warm",
+            cornerStyle = "Rounded",
+            colorScheme = "System"
+        }, PermissionNames.Branding.Read);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logo_IsServedWithItsVersion_UntilRemoved()
+    {
+        using var set = await SendAsync(HttpMethod.Put, "/api/branding/logo", new { image = Convert.ToBase64String(Png) }, PermissionNames.Branding.Update);
+        Assert.Equal(HttpStatusCode.NoContent, set.StatusCode);
+
+        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, PermissionNames.Branding.Read);
+        var logoUrl = (await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("logoUrl").GetString();
+        Assert.NotNull(logoUrl);
+
+        using var logo = await _client.GetAsync(logoUrl, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
+        Assert.Equal("image/png", logo.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(Png, await logo.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
+
+        // The address with the version never changes, so browsers may keep it.
+        Assert.True(logo.Headers.CacheControl?.Public);
+        Assert.Equal(TimeSpan.FromDays(365), logo.Headers.CacheControl?.MaxAge);
+
+        Assert.Contains($"<img src=\"{logoUrl}\" alt=\"\" />", await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
+        using var remove = await SendAsync(HttpMethod.Delete, "/api/branding/logo", null, PermissionNames.Branding.Update);
+        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+
+        using var removed = await _client.GetAsync("/branding/logo", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
+        Assert.NotNull(await GetLatestEventAsync(AuditEventTypes.Branding.LogoRemoved));
+    }
+
+    [Fact]
+    public async Task Logo_ThatIsSvg_IsRejected()
+    {
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"u8.ToArray();
+
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding/logo", new { image = Convert.ToBase64String(svg) }, PermissionNames.Branding.Update);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("PNG, JPEG or WebP", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Stylesheet_WithCurrentVersion_IsNotModifiedForItsETag()
+    {
+        using var first = await _client.GetAsync("/branding.css", TestContext.Current.CancellationToken);
+        var etag = first.Headers.ETag;
+        Assert.NotNull(etag);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/branding.css");
+        request.Headers.IfNoneMatch.Add(etag);
+        using var second = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string permission)
+    {
+        var userId = await factory.CreateUserAsync(permission);
+        var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
+
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        return await _client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<AuditEvent> GetLatestEventAsync(string type)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+
+        return await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents
+            .Where(auditEvent => auditEvent.Type == type)
+            .OrderByDescending(auditEvent => auditEvent.OccurredAt)
+            .FirstAsync(TestContext.Current.CancellationToken);
+    }
+}

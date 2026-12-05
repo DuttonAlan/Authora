@@ -14,6 +14,7 @@
 | `Cross-Origin-Opener-Policy: same-origin` | Admin interface | Other windows cannot reach it through `window.opener`. |
 | `Cache-Control: no-store` | Token, revocation, introspection and UserInfo responses; admin session endpoints | Tokens are never cached. |
 | `Cache-Control: no-cache` | Admin interface files | Browsers load the new version after an update. |
+| `Cache-Control: public, max-age=31536000, immutable` or `no-cache`, `ETag` | `/branding.css` and `/branding/logo` | The stylesheet and the logo of the Branding. The pages link them with the version of the Branding (`?v=…`), which is cached for good; without it, or with an old version, browsers check the `ETag`. The Branding reaches the pages as a stylesheet of their own origin, because their CSP allows no inline styles, and the logo is served by Authora, because it allows no images from other sites. |
 | `Strict-Transport-Security: max-age=31536000` | All responses outside `Development`, except for `localhost` | Browsers only use HTTPS. |
 
 Plain HTTP requests are redirected to HTTPS when Kestrel knows the HTTPS port.

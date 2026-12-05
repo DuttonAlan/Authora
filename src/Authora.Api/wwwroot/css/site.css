@@ -1,144 +1,441 @@
+/*
+ * The pages of the sign-in flows and the account settings. Deliberately plain: cool neutrals, thin lines, no
+ * shadows or decoration, and one accent for what you can act on. Teal, red and amber only ever mean a state.
+ * The values here are the defaults; /branding.css, loaded after this file, replaces them with the Branding that an
+ * administrator chose (Settings > Appearance). The Content Security Policy loads no fonts, so the type is the
+ * system's. The page follows the system appearance unless the Branding fixes it.
+ */
 :root {
-    --background: #f4f5f7;
+    --background: #f5f7fa;
     --surface: #ffffff;
-    --text: #1d2330;
-    --muted: #5d6576;
-    --border: #d9dce3;
-    --primary: #2f5bea;
-    --primary-text: #ffffff;
-    --error-background: #fdecec;
-    --error-text: #9b1c1c;
-    --success-background: #e7f6ec;
-    --success-text: #17643a;
+    --surface-2: #eef1f5;
+    --text: #171b22;          /* 17.0:1 on --surface */
+    --muted: #5a6270;         /* 6.2:1 on --surface */
+    --border: #dfe3ea;
+    --border-strong: #c9cfd9;
+    --accent: #3451b2;        /* 7.1:1 on --surface */
+    --accent-hover: #2c4597;
+    --accent-soft: #e6eaf6;
+    --on-accent: #ffffff;     /* 7.1:1 on --accent */
+    --ok: #0d6b63;
+    --ok-soft: #e3f3f0;
+    --bad: #b42318;
+    --bad-soft: #fdecea;
+    --warn: #94540a;
+    --warn-soft: #fcf1de;
+    --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Cascadia Mono", Menlo, Consolas, monospace;
+    --radius: 8px;
     color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --background: #14171d;
-        --surface: #1e222b;
-        --text: #e7e9ee;
-        --muted: #a2a9b8;
-        --border: #343a47;
-        --primary: #6f8ff5;
-        --primary-text: #0f1218;
-        --error-background: #3a1d1f;
-        --error-text: #f4b4b4;
-        --success-background: #173322;
-        --success-text: #a6e3bd;
+        --background: #0f1217;
+        --surface: #171b22;
+        --surface-2: #1d222a;
+        --text: #e6e9ef;      /* 14.4:1 on --surface */
+        --muted: #a3abb8;     /* 7.4:1 on --surface */
+        --border: #29303b;
+        --border-strong: #39414e;
+        --accent: #93a5ff;    /* 7.3:1 on --surface */
+        --accent-hover: #aab8ff;
+        --accent-soft: #232a45;
+        --on-accent: #0f1217; /* 8.3:1 on --accent */
+        --ok: #6ee0cf;
+        --ok-soft: #14302d;
+        --bad: #ff9b91;
+        --bad-soft: #3a1c1c;
+        --warn: #f3bd6a;
+        --warn-soft: #352812;
     }
 }
 
-* {
+/* Defaults for more contrast; /branding.css repeats them for the light or dark appearance it chose. */
+@media (prefers-contrast: more) {
+    :root {
+        --muted: #3d4350;
+        --border: #b9bfc9;
+        --border-strong: #8e96a3;
+    }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+    :root {
+        --muted: #c9ced8;
+        --border: #4a515e;
+        --border-strong: #69717f;
+    }
+}
+
+/* Base */
+
+*, *::before, *::after {
     box-sizing: border-box;
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
 }
 
 body {
     margin: 0;
     min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
     background: var(--background);
     color: var(--text);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.5;
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
 }
 
-.card {
-    width: 100%;
-    max-width: 420px;
-    padding: 32px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
+[hidden] {
+    display: none !important;
 }
 
-.brand {
-    margin: 0 0 16px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: var(--primary);
+a {
+    color: var(--accent);
+    text-underline-offset: 3px;
+}
+
+a:hover {
+    color: var(--accent-hover);
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 h1 {
-    margin: 0 0 16px;
-    font-size: 1.4rem;
+    margin: 0 0 12px;
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    text-wrap: balance;
+}
+
+h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
 }
 
 p {
     margin: 0 0 16px;
 }
 
+strong {
+    font-weight: 600;
+}
+
 .muted {
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: 0.92rem;
 }
+
+.lede {
+    color: var(--muted);
+}
+
+.page-head {
+    margin-bottom: 28px;
+}
+
+.page-head .lede {
+    margin-bottom: 0;
+}
+
+/* The shells: one column for the flows, a top bar and a wider column for the account pages. */
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 40px;
+    color: var(--text);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+}
+
+.flow-main {
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    padding: 12vh 20px 64px;
+}
+
+/* The logo of the Branding: as tall as the name, at most four times as wide. */
+.brand img {
+    display: block;
+    width: auto;
+    max-width: 112px;
+    height: 28px;
+    object-fit: contain;
+}
+
+/* The application the User signs in to, see _SignInTarget.cshtml. */
+.sign-in-target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.sign-in-target-origin {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+}
+
+.topbar .brand {
+    margin: 0;
+}
+
+.account-nav {
+    display: flex;
+    gap: 20px;
+}
+
+.account-nav a {
+    color: var(--muted);
+    font-size: 0.92rem;
+    text-decoration: none;
+}
+
+.account-nav a:hover,
+.account-nav a[aria-current="page"] {
+    color: var(--text);
+}
+
+.account-nav a[aria-current="page"] {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 8px;
+}
+
+.account-main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 48px 20px 80px;
+}
+
+/* Forms on the account pages stay as narrow as on the flows. */
+.account-main > form,
+.account-main > .actions {
+    max-width: 400px;
+}
+
+/* Forms */
 
 label {
     display: block;
-    margin-bottom: 4px;
-    font-weight: 600;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.label-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.label-row a {
+    font-size: 0.88rem;
 }
 
 input[type="email"],
 input[type="password"],
 input[type="text"] {
+    display: block;
     width: 100%;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
     padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--background);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
     color: var(--text);
     font: inherit;
 }
+
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="text"]:focus {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 0;
+}
+
+input[autocomplete="one-time-code"] {
+    font-family: var(--mono);
+    letter-spacing: 0.12em;
+}
+
+input[type="radio"] {
+    margin: 0;
+    accent-color: var(--accent);
+}
+
+.hint {
+    margin-top: -12px;
+}
+
+.choices {
+    margin: 0 0 18px;
+    padding: 0;
+    border: 0;
+}
+
+.choices legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.choices label {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 0;
+    padding: 4px 0;
+    font-weight: 400;
+}
+
+/* Buttons */
 
 .actions {
     display: flex;
     gap: 8px;
+    margin: 4px 0 24px;
 }
 
-button {
+.notice .actions,
+.scopes .actions {
+    margin: 0;
+}
+
+button,
+a.button {
+    display: inline-flex;
     flex: 1;
+    align-items: center;
+    justify-content: center;
     padding: 10px 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
     font: inherit;
-    font-weight: 600;
+    font-weight: 500;
+    text-decoration: none;
     cursor: pointer;
 }
 
-button.primary {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--primary-text);
+button:hover,
+a.button:hover {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+button.primary,
+a.button.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+button.primary:hover:not(:disabled),
+a.button.primary:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+    color: var(--on-accent);
+}
+
+button.danger {
+    border-color: var(--bad);
+    background: var(--bad);
+    color: var(--surface);
+}
+
+.scopes button,
+.notice button {
+    flex: 0 0 auto;
+    padding: 5px 12px;
+    font-size: 0.88rem;
+}
+
+/* Messages */
+
+.error,
+.success {
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    font-size: 0.92rem;
 }
 
 .error {
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: var(--error-background);
-    color: var(--error-text);
+    background: var(--bad-soft);
+    color: var(--bad);
 }
 
+.success {
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+
+.notice {
+    margin: 0 0 24px;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    background: var(--warn-soft);
+}
+
+.notice p {
+    margin: 0 0 10px;
+}
+
+/* Lists: Scopes, passkeys, Consents, linked accounts. */
+
 .scopes {
-    margin: 0 0 16px;
+    margin: 0 0 20px;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border-top: 1px solid var(--border);
 }
 
 .scopes li {
-    padding: 10px 12px;
-}
-
-.scopes li + li {
-    border-top: 1px solid var(--border);
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
 }
 
 .scopes .description {
@@ -147,79 +444,55 @@ button.primary {
     font-size: 0.9rem;
 }
 
-a {
-    color: var(--primary);
-}
-
-.success {
-    padding: 10px 12px;
-    border-radius: 8px;
-    background: var(--success-background);
-    color: var(--success-text);
-}
-
-.hint {
-    margin-top: -12px;
-}
-
-.choices {
-    margin: 0 0 16px;
-    padding: 0;
-    border: 0;
-}
-
-.choices legend {
-    margin-bottom: 4px;
-    font-weight: 600;
-}
-
-.choices label {
+.scopes form {
     display: flex;
     gap: 8px;
-    align-items: center;
-    font-weight: 400;
-}
-
-.consents form {
     margin-top: 8px;
 }
 
-.consents button {
-    padding: 6px 12px;
-    font-size: 0.9rem;
+.passkeys input[type="text"] {
+    margin: 0;
+    padding: 5px 10px;
 }
+
+/* Two-step verification */
 
 /* The QR code stays dark on light in dark mode too, which every authenticator app can read. */
 .qr {
     display: block;
-    width: 220px;
+    width: 200px;
     max-width: 100%;
     height: auto;
-    margin: 0 auto 16px;
-    border-radius: 8px;
+    margin: 0 auto 20px;
+    padding: 8px;
+    border-radius: var(--radius);
+    background: #ffffff;
 }
 
 .secret {
     display: block;
-    margin-bottom: 16px;
+    margin-bottom: 20px;
     padding: 10px 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-    letter-spacing: 0.05em;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    font-family: var(--mono);
+    letter-spacing: 0.06em;
     overflow-wrap: anywhere;
 }
 
 .codes {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-    margin: 0 0 16px;
-    padding: 12px;
+    gap: 6px 16px;
+    margin: 0 0 20px;
+    padding: 12px 14px;
     list-style: none;
     border: 1px solid var(--border);
-    border-radius: 8px;
-    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    font-family: var(--mono);
+    font-size: 0.9rem;
 }
 
 .links {
@@ -228,75 +501,154 @@ a {
     gap: 4px 16px;
 }
 
-/* Elements the passkey script shows or hides with the hidden attribute. */
-[hidden] {
-    display: none !important;
-}
+/* External identity providers */
 
-.passkeys form {
+.divider {
     display: flex;
-    gap: 8px;
-    margin-top: 8px;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0 16px;
+    color: var(--muted);
+    font-size: 0.85rem;
 }
 
-.passkeys input[type="text"] {
-    margin-bottom: 0;
-    padding: 6px 10px;
-}
-
-.passkeys button {
-    flex: 0 0 auto;
-    padding: 6px 12px;
-    font-size: 0.9rem;
-}
-
-.notice {
-    margin: 0 0 16px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--primary);
-    border-radius: 8px;
-}
-
-.notice p {
-    margin: 0 0 8px;
+.divider::before,
+.divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
 }
 
 .providers {
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: 8px;
-    margin: 0 0 16px;
-}
-
-.providers .separator {
-    margin: 8px 0 0;
-    text-align: center;
+    margin: 0 0 20px;
 }
 
 a.provider {
     display: block;
     padding: 10px 16px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
     background: var(--surface);
     color: var(--text);
-    font-weight: 600;
+    font-weight: 500;
     text-align: center;
     text-decoration: none;
 }
 
-a.provider:hover,
-a.provider:focus-visible {
-    border-color: var(--primary);
+a.provider:hover {
+    background: var(--surface-2);
 }
 
-.external-accounts form {
-    display: inline;
+/* The security overview: the session, then one section per area, separated by lines. */
+
+.session {
+    margin-bottom: 8px;
+    color: var(--muted);
+    font-size: 0.92rem;
 }
 
-.external-accounts button {
-    flex: 0 0 auto;
-    padding: 6px 12px;
+.session p {
+    margin: 0 0 24px;
+}
+
+.session strong {
+    display: block;
+    color: var(--text);
+}
+
+.tile {
+    display: grid;
+    gap: 6px;
+    padding: 24px 0;
+    border-top: 1px solid var(--border);
+}
+
+.tile p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+.tile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.tile-actions {
+    margin-top: 4px;
+    font-size: 0.92rem;
+}
+
+.methods {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.method {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0;
+}
+
+.method + .method {
+    border-top: 1px solid var(--border);
+}
+
+.method-text {
+    display: grid;
+    gap: 2px;
+}
+
+.method-text strong {
+    font-weight: 500;
+}
+
+.method-text .description {
+    color: var(--muted);
     font-size: 0.9rem;
+}
+
+.method-text .links {
+    margin-top: 2px;
+    font-size: 0.9rem;
+}
+
+/* A state. The word says it; the color only repeats it. */
+.state {
+    flex: none;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.state.on {
+    background: var(--ok-soft);
+    color: var(--ok);
+}
+
+.state.off {
+    background: var(--warn-soft);
+    color: var(--warn);
+}
+
+@media (max-width: 480px) {
+    .flow-main {
+        padding-top: 48px;
+    }
+
+    .actions {
+        flex-direction: column-reverse;
+    }
 }

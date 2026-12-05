@@ -1,5 +1,6 @@
 @page "/account/login"
 @model Authora.Api.Pages.Account.LoginModel
+@inject Authora.Api.Appearance.SignInTargetReader SignInTargetReader
 @{
     ViewData["Title"] = "Sign in";
 }
@@ -8,21 +9,38 @@
 @if (Model.IsSignedIn && Model.ReturnUrl is null && Model.ErrorMessage is null)
 {
     <h1>You are signed in</h1>
-    <p>Signed in as <strong>@Model.SignedInEmail</strong>.</p>
+
+    <p>Signed in as <strong>@Model.SignedInEmail</strong>.</p>
+
     @if (Model.CanRequestEmailVerification)
     {
         <partial name="_EmailVerificationNotice" />
     }
-    <p><a href="/account/security">Account and security</a> · <a href="/account/logout">Sign out</a></p>
+
+    <div class="actions">
+        <a class="button" href="/account/logout">Sign out</a>
+        <a class="button primary" href="/account/security">Account and security</a>
+    </div>
 }
 else
 {
-    <h1>Sign in</h1>
+    <div class="page-head">
+        <h1>Sign in</h1>
 
-    @if (Model.IsSignedIn && Model.ErrorMessage is null)
-    {
-        <p>The application asks you to sign in again. You are signed in as <strong>@Model.SignedInEmail</strong>.</p>
-    }
+        @if (await SignInTargetReader.ReadAsync(Model.ReturnUrl, HttpContext.RequestAborted) is { } target)
+        {
+            <partial name="_SignInTarget" model="target" />
+        }
+
+        @if (Model.IsSignedIn && Model.ErrorMessage is null)
+        {
+            <p class="lede">The application asks you to sign in again. You are signed in as <strong>@Model.SignedInEmail</strong>.</p>
+        }
+        else
+        {
+            <p class="lede">Enter your email and password to continue.</p>
+        }
+    </div>
 
     @if (Model.ErrorMessage is not null)
     {
@@ -33,9 +51,15 @@ else
         <input type="hidden" asp-for="ReturnUrl" />
 
         <label asp-for="Email">Email</label>
-        <input asp-for="Email" type="email" autocomplete="username" required autofocus />
+        <input asp-for="Email" type="email" autocomplete="username" placeholder="you@example.com" required autofocus />
 
-        <label asp-for="Password">Password</label>
+        <div class="label-row">
+            <label asp-for="Password">Password</label>
+            @if (Model.CanResetPassword)
+            {
+                <a href="/account/forgot-password">Forgot password?</a>
+            }
+        </div>
         <input asp-for="Password" type="password" autocomplete="current-password" required />
 
         <div class="actions">
@@ -46,17 +70,12 @@ else
     @if (Model.Providers.Count > 0)
     {
         @* Links, not forms: the browser leaves for the provider with a plain navigation. *@
+        <p class="divider">or continue with</p>
         <div class="providers">
-            <p class="muted separator">or</p>
             @foreach (var provider in Model.Providers)
             {
                 <a class="provider" href="@Model.GetProviderUrl(provider)">Sign in with @provider.Name</a>
             }
         </div>
-    }
-
-    @if (Model.CanResetPassword)
-    {
-        <p class="muted"><a href="/account/forgot-password">Forgot password?</a></p>
     }
 }

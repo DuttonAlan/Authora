@@ -144,6 +144,17 @@ External OpenID Connect providers through which Users with a linked account sign
 | `PUT /api/identity-providers/{id}/secret` | `identity-providers.manage` | Set the Client Secret, body `{"clientSecret": "…"}` (at most 500 characters). |
 | `DELETE /api/identity-providers/{id}/secret` | `identity-providers.manage` | Remove the Client Secret: Authora then authenticates at the provider with its Client Id and PKCE only. |
 
+## Branding
+
+The appearance of the sign-in, consent and account pages: one for the whole server, see [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Until it is changed, the defaults apply (`Authora`, `#3451b2`, `Cool`, `Rounded`, `System`).
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/branding` | `branding.read` | `productName`, `accentColor` (`#rrggbb`), `neutralTone` (`Warm`, `Neutral` or `Cool`), `cornerStyle` (`Sharp`, `Rounded` or `Round`), `colorScheme` (`System`, `Light` or `Dark`), `logoContentType` and `logoUrl` (`null` without a logo), `modifiedAt`. |
+| `PUT /api/branding` | `branding.update` | Change all five values at once; all are required. `productName` at most 60 characters. White text on `accentColor` must reach a contrast of 4.5:1, otherwise `400` with a darker shade that works. This instance shows the change at once, other instances within 30 seconds. |
+| `PUT /api/branding/logo` | `branding.update` | Set the logo, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 256 KiB, recognized from the content. `400` for SVG or any other type. |
+| `DELETE /api/branding/logo` | `branding.update` | Remove the logo. Succeeds also without one. |
+
 ## Audit log and health
 
 | Endpoint | Permission | Description |
@@ -165,6 +176,7 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Scopes | `scopes.read`, `scopes.create`, `scopes.update`, `scopes.delete` |
 | Clients | `clients.read`, `clients.create`, `clients.update`, `clients.delete`, `clients.manage-secrets`, `clients.manage-first-party` |
 | Identity providers | `identity-providers.read`, `identity-providers.manage` |
+| Branding | `branding.read`, `branding.update` |
 | Health | `health.read` |
 | Audit | `audit.read`, `audit.verify` |
 

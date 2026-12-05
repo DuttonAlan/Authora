@@ -2,6 +2,7 @@
 @model Authora.Api.Pages.Account.RemoveAuthenticatorModel
 @{
     ViewData["Title"] = "Remove authenticator app";
+    ViewData["Shell"] = "account";
 }
 
 @if (Model.Removed)
@@ -35,7 +36,7 @@ else
         <p class="muted">Afterwards you are signed out everywhere else.</p>
 
         <div class="actions">
-            <button type="submit" class="primary">Remove</button>
+            <button type="submit" class="danger">Remove</button>
         </div>
     </form>
 

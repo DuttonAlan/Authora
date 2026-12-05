@@ -1,0 +1,62 @@
+// Copyright(c) Alan Dutton.
+// Licensed under the MIT License.
+// See the LICENSE file in the project root for license information.
+
+using System.Globalization;
+
+using Authora.Core.Abstractions;
+using Authora.Core.Application.Audit;
+using Authora.Core.Domain.Entities;
+
+using Microsoft.Extensions.Logging;
+
+namespace Authora.Core.Application.Appearance.Update;
+
+/// <summary>
+///     The Service to change the appearance of the sign-in and account pages.
+/// </summary>
+/// <param name="brandingRepository">An Instance of a IBrandingRepository to change the Branding.</param>
+/// <param name="brandingCache">The cache of the pages, which is cleared after the change.</param>
+/// <param name="auditLog">The audit log to record the change.</param>
+/// <param name="logger">The Logger to record the change.</param>
+public sealed class UpdateBrandingService(
+    IBrandingRepository brandingRepository,
+    BrandingCache brandingCache,
+    IAuditLog auditLog,
+    ILogger<UpdateBrandingService> logger)
+{
+    /// <summary>
+    ///     Changes the product name, the colors, the corners and the color scheme.
+    /// </summary>
+    /// <param name="request">The request to change the Branding.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the Branding is changed.</returns>
+    /// <exception cref="Domain.Exceptions.DomainValidationException">Thrown when a value is invalid, e.g. the accent color is too light.</exception>
+    public async Task ExecuteAsync(UpdateBrandingRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var branding = await brandingRepository.GetBranding(cancellationToken);
+
+        if (branding is null)
+        {
+            branding = Branding.CreateDefault();
+            brandingRepository.AddBranding(branding);
+        }
+
+        branding.SetProductName(request.ProductName);
+        branding.SetAccentColor(request.AccentColor);
+        branding.SetStyle(request.NeutralTone, request.CornerStyle, request.ColorScheme);
+
+        auditLog.Record(AuditEntry.ForBranding(
+            AuditEventTypes.Branding.Updated,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"Product name '{branding.ProductName}', accent {branding.AccentColor}, {branding.NeutralTone} greys, {branding.CornerStyle} corners, color scheme {branding.ColorScheme}")));
+
+        await brandingRepository.SaveChangesAsync(cancellationToken);
+        brandingCache.Invalidate();
+
+        logger.BrandingUpdated(branding.ProductName, branding.AccentColor);
+    }
+}

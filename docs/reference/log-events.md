@@ -28,6 +28,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 20001 – 20006, 20008 – 20016, 20021 – 20022 | Sign-in, sign-up and linking through external identity providers, and the requests to them, see below |
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
 | 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
+| 23001 – 23003 | Branding: changed appearance and logo, see below |
 
 ## Email
 
@@ -210,6 +211,16 @@ See [DPoP](oauth-endpoints.md#dpop). Keys appear only as their JWK Thumbprint, w
 | 22005 | Information | Access Token … of Client … was rejected: … | A bound token sent as `Bearer`, or a Bearer token sent with the `DPoP` scheme, at UserInfo or the admin API. |
 | 22006 | Information | Token request of Client … was rejected, because the Client requires DPoP and sent no proof | The Client has `requiresDpop`. |
 | 8008 | Information | Deleted … records of used DPoP proofs that expired before … | Written by the cleanup, without the retention. |
+
+## Branding
+
+See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Also recorded as audit events `branding.*`.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 23001 | Information | The Branding was changed: product name …, accent color … | `PUT /api/branding`. |
+| 23002 | Information | A logo (…, … bytes) was set for the Branding | `PUT /api/branding/logo`. |
+| 23003 | Information | The logo of the Branding was removed | `DELETE /api/branding/logo`. |
 
 ## Events worth alerting on
 

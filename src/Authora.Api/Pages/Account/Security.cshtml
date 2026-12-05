@@ -2,77 +2,119 @@
 @model Authora.Api.Pages.Account.SecurityModel
 @{
     ViewData["Title"] = "Account and security";
+    ViewData["Shell"] = "account";
+    var otherFactors = Model.SecondFactors.Where(factor => factor.Method != Authora.Core.Domain.AuthenticationMethods.OneTimeCode
+        && factor.Method != Authora.Core.Domain.AuthenticationMethods.HardwareKey).ToList();
+    var twoStepOn = Model.Mfa.AuthenticatorApp is not null || Model.Mfa.Passkeys.Count > 0 || otherFactors.Any(factor => factor.IsEnrolled);
 }
 
-<h1>Account and security</h1>
-<p>Signed in as <strong>@Model.SignedInEmail</strong>.</p>
+<div class="page-head">
+    <h1>Account and security</h1>
+    <p class="lede">Signed in as <strong>@Model.SignedInEmail</strong>.</p>
+</div>
 
 @if (Model.CanRequestEmailVerification)
 {
     <partial name="_EmailVerificationNotice" />
 }
 
-<ul class="scopes">
-    <li>
+<section class="session" aria-label="This session">
+    <p>
         <strong>This session</strong>
-        <span class="description">Signed in on @Model.AuthenticatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC with @string.Join(" and ", Model.AuthenticationMethods).</span>
-    </li>
-    <li>
+        <span class="session-text">Signed in on @Model.AuthenticatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC with @string.Join(" and ", Model.AuthenticationMethods).</span>
+    </p>
+</section>
+
+<div class="tiles">
+    <section class="tile" aria-labelledby="two-step">
+        <div class="tile-head">
+            <h2 id="two-step">Two-step verification</h2>
+            <span class="state @(twoStepOn ? "on" : "off")">@(twoStepOn ? "Protected" : "Not set up")</span>
+        </div>
+        <p>A second step after your password keeps your account safe even if someone learns the password.</p>
+
+        <ul class="methods">
+            <li class="method">
+                <div class="method-text">
+                    <strong>Authenticator app</strong>
+                    @if (Model.Mfa.AuthenticatorApp is { } authenticatorApp)
+                    {
+                        <span class="description">On since @authenticatorApp.EnrolledAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture). You enter a code of the app after your password.</span>
+                        <span class="description">Recovery codes: @(Model.Mfa.RecoveryCodes?.Remaining ?? 0) of @(Model.Mfa.RecoveryCodes?.Total ?? 0) left.</span>
+                        <span class="links"><a href="/account/security/recovery-codes">Recovery codes</a> <a href="/account/security/authenticator/remove">Remove authenticator app</a></span>
+                    }
+                    else
+                    {
+                        <span class="description">Protect your account with a code from your phone in addition to your password.</span>
+                        <span class="links"><a href="/account/security/authenticator">Set up an authenticator app</a></span>
+                    }
+                </div>
+                <span class="state @(Model.Mfa.AuthenticatorApp is not null ? "on" : null)">@(Model.Mfa.AuthenticatorApp is not null ? "On" : "Off")</span>
+            </li>
+            <li class="method">
+                <div class="method-text">
+                    <strong>Passkeys</strong>
+                    @if (Model.Mfa.Passkeys.Count > 0)
+                    {
+                        <span class="description">You can use one instead of a code after your password.</span>
+                        <span class="links"><a href="/account/security/passkeys">Manage passkeys</a></span>
+                    }
+                    else
+                    {
+                        <span class="description">A passkey on your phone, computer or a security key cannot be phished.</span>
+                        <span class="links"><a href="/account/security/passkeys">Add a passkey</a></span>
+                    }
+                </div>
+                <span class="state @(Model.Mfa.Passkeys.Count > 0 ? "on" : null)">@(Model.Mfa.Passkeys.Count > 0 ? $"{Model.Mfa.Passkeys.Count} registered" : "None")</span>
+            </li>
+            @foreach (var factor in otherFactors)
+            {
+                <li class="method">
+                    <div class="method-text">
+                        <strong>@factor.DisplayName</strong>
+                    </div>
+                    <span class="state @(factor.IsEnrolled ? "on" : null)">@(factor.IsEnrolled ? "On" : "Off")</span>
+                </li>
+            }
+        </ul>
+    </section>
+
+    <section class="tile" aria-labelledby="password">
+        <div class="tile-head">
+            <h2 id="password">Password</h2>
+            <span class="state @(Model.SignInMethods.HasPassword ? "on" : null)">@(Model.SignInMethods.HasPassword ? "Set" : "None")</span>
+        </div>
         @if (Model.SignInMethods.HasPassword)
         {
-            <a href="/account/password">Change password</a>
-            <span class="description">Signs you out everywhere else.</span>
+            <p>Changing it signs you out everywhere else.</p>
+            <div class="tile-actions"><a href="/account/password">Change password</a></div>
         }
         else
         {
-            <a href="/account/password">Set a password</a>
-            <span class="description">You have no password and sign in with a linked account. A password lets you sign in without it.</span>
+            <p>You have no password and sign in with a linked account. A password lets you sign in without it.</p>
+            <div class="tile-actions"><a href="/account/password">Set a password</a></div>
         }
-    </li>
-    <li>
-        <strong>Two-step verification</strong>
-        @if (Model.Mfa.AuthenticatorApp is { } authenticatorApp)
-        {
-            <span class="description">Authenticator app: on since @authenticatorApp.EnrolledAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture). You enter a code of the app after your password.</span>
-            <span class="description">Recovery codes: @(Model.Mfa.RecoveryCodes?.Remaining ?? 0) of @(Model.Mfa.RecoveryCodes?.Total ?? 0) left.</span>
-            <span class="description links"><a href="/account/security/recovery-codes">Recovery codes</a> <a href="/account/security/authenticator/remove">Remove authenticator app</a></span>
-        }
-        else
-        {
-            <span class="description">Authenticator app: off. Protect your account with a code from your phone in addition to your password.</span>
-            <span class="description"><a href="/account/security/authenticator">Set up an authenticator app</a></span>
-        }
-        @if (Model.Mfa.Passkeys.Count > 0)
-        {
-            <span class="description">Passkeys: @Model.Mfa.Passkeys.Count registered. You can use one instead of a code after your password.</span>
-            <span class="description"><a href="/account/security/passkeys">Manage passkeys</a></span>
-        }
-        else
-        {
-            <span class="description">Passkeys: none. A passkey on your phone, computer or a security key cannot be phished.</span>
-            <span class="description"><a href="/account/security/passkeys">Add a passkey</a></span>
-        }
-        @foreach (var factor in Model.SecondFactors.Where(factor => factor.Method != Authora.Core.Domain.AuthenticationMethods.OneTimeCode
-            && factor.Method != Authora.Core.Domain.AuthenticationMethods.HardwareKey))
-        {
-            <span class="description">@factor.DisplayName: @(factor.IsEnrolled ? "on" : "off")</span>
-        }
-    </li>
+    </section>
+
+    <section class="tile" aria-labelledby="applications">
+        <h2 id="applications">Connected applications</h2>
+        <p>Applications you allowed to access your account.</p>
+        <div class="tile-actions"><a href="/account/consents">Review access</a></div>
+    </section>
+
     @if (Model.ExternalAccounts.Linked.Count > 0 || Model.ExternalAccounts.Available.Count > 0)
     {
-        <li>
-            <a href="@Authora.Api.Pages.Account.ExternalAccountsModel.PagePath">Linked accounts</a>
-            <span class="description">
+        <section class="tile" aria-labelledby="linked">
+            <div class="tile-head">
+                <h2 id="linked">Linked accounts</h2>
+                <span class="state @(Model.ExternalAccounts.Linked.Count > 0 ? "on" : null)">@(Model.ExternalAccounts.Linked.Count > 0 ? $"{Model.ExternalAccounts.Linked.Count} linked" : "None")</span>
+            </div>
+            <p>
                 @(Model.ExternalAccounts.Linked.Count > 0
                     ? $"Sign in with {string.Join(", ", Model.ExternalAccounts.Linked.Select(account => account.ProviderName))}."
                     : "Sign in with an account at another provider.")
-            </span>
-        </li>
+            </p>
+            <div class="tile-actions"><a href="@Authora.Api.Pages.Account.ExternalAccountsModel.PagePath">Manage linked accounts</a></div>
+        </section>
     }
-    <li>
-        <a href="/account/consents">Connected applications</a>
-        <span class="description">Applications you allowed to access your account.</span>
-    </li>
-</ul>
-
-<p class="muted"><a href="/account/logout">Sign out</a></p>
+</div>

@@ -20,6 +20,11 @@ using Authora.Core.Application.Account.SignOut;
 using Authora.Core.Application.Account.StepUp;
 using Authora.Core.Application.Account.VerifyEmail;
 using Authora.Core.Application.AdminUi.GetSettings;
+using Authora.Core.Application.Appearance;
+using Authora.Core.Application.Appearance.Get;
+using Authora.Core.Application.Appearance.RemoveLogo;
+using Authora.Core.Application.Appearance.SetLogo;
+using Authora.Core.Application.Appearance.Update;
 using Authora.Core.Application.ApiRoles.Create;
 using Authora.Core.Application.ApiRoles.Delete;
 using Authora.Core.Application.ApiRoles.GetAll;
@@ -66,6 +71,7 @@ using Authora.Core.Application.OAuth.PushedAuthorization.Consume;
 using Authora.Core.Application.OAuth.PushedAuthorization.Push;
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.OAuth.Revoke;
+using Authora.Core.Application.OAuth.SignInTarget;
 using Authora.Core.Application.OAuth.Token;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.ExternalSignIn.Complete;
@@ -189,6 +195,14 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<StartStepUpService>();
         serviceCollection.AddTransient<ValidateSessionService>();
         serviceCollection.AddTransient<VerifyEmailService>();
+
+        // The appearance of the sign-in and account pages, cached for every page.
+        serviceCollection.AddSingleton<BrandingCache>();
+        serviceCollection.AddTransient<GetBrandingService>();
+        serviceCollection.AddTransient<UpdateBrandingService>();
+        serviceCollection.AddTransient<SetBrandingLogoService>();
+        serviceCollection.AddTransient<RemoveBrandingLogoService>();
+        serviceCollection.AddTransient<GetSignInTargetService>();
 
         // Second factors register themselves as ISecondFactor; without any, signing in needs the password only.
         serviceCollection.AddScoped<SecondFactorRegistry>();

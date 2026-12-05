@@ -1823,6 +1823,158 @@ a.attention:hover {
     gap: 8px;
 }
 
+/*
+ * Appearance: the settings on the left, a small sign-in page on the right. The preview gets its colors as custom
+ * properties (--p-*) through the CSS object model, see views/appearance.js.
+ */
+.appearance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+    gap: 20px;
+    align-items: start;
+}
+
+@media (max-width: 999px) {
+    .appearance {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.color-field input[type="color"] {
+    flex: none;
+    width: 44px;
+    min-width: 0;
+    padding: 2px;
+    cursor: pointer;
+}
+
+.color-field input[type="color"]:disabled {
+    cursor: not-allowed;
+}
+
+.field .help.warning {
+    color: var(--warn);
+}
+
+.logo-current {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 72px;
+    padding: 16px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.logo-current img {
+    max-width: 100%;
+    max-height: 56px;
+}
+
+.brand-preview {
+    --p-background: #f5f7fa;
+    --p-surface: #ffffff;
+    --p-text: #171b22;
+    --p-muted: #5a6270;
+    --p-border: #dfe3ea;
+    --p-border-strong: #c9cfd9;
+    --p-accent: #3451b2;
+    --p-radius: 8px;
+
+    display: grid;
+    gap: 6px;
+    padding: 24px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--p-background);
+    color: var(--p-text);
+    color-scheme: light;
+}
+
+.brand-preview p {
+    margin: 0;
+}
+
+.brand-preview .brand-preview-name {
+    margin-bottom: 14px;
+}
+
+.brand-preview .brand-preview-target {
+    margin: 4px 0 6px;
+}
+
+.brand-preview-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+}
+
+.brand-preview-name img {
+    max-width: 90px;
+    height: 22px;
+    object-fit: contain;
+}
+
+.brand-preview-title {
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.brand-preview-target {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding: 8px 10px;
+    border: 1px solid var(--p-border);
+    border-radius: var(--p-radius);
+    background: var(--p-surface);
+    font-size: 13px;
+}
+
+.brand-preview-target > span:first-child,
+.brand-preview-origin {
+    color: var(--p-muted);
+}
+
+.brand-preview-origin {
+    flex-basis: 100%;
+    font-family: var(--mono);
+    font-size: 11.5px;
+}
+
+.brand-preview-label {
+    margin-top: 4px;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.brand-preview-input {
+    padding: 8px 10px;
+    border: 1px solid var(--p-border-strong);
+    border-radius: var(--p-radius);
+    background: var(--p-surface);
+    color: var(--p-muted);
+    font-size: 13px;
+}
+
+.brand-preview-button {
+    margin-top: 10px;
+    padding: 9px;
+    border-radius: var(--p-radius);
+    background: var(--p-accent);
+    color: #ffffff;
+    font-weight: 500;
+    text-align: center;
+}
+
+.brand-preview-link {
+    color: var(--p-accent);
+    font-size: 13px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 /* Motion is short and only confirms what happened; without it, nothing is lost. */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

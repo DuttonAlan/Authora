@@ -1,0 +1,10 @@
+@model Authora.Core.Application.OAuth.SignInTarget.SignInTarget
+@* The application the User signs in to: only what an administrator configured, see GetSignInTargetService. *@
+<p class="sign-in-target">
+    <span class="muted">Continue to</span>
+    <strong>@Model.ClientName</strong>
+    @if (Model.Origin is not null)
+    {
+        <span class="sign-in-target-origin">@Model.Origin</span>
+    }
+</p>

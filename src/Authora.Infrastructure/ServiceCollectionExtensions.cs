@@ -104,6 +104,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IPushedAuthorizationRequestRepository, PushedAuthorizationRequestRepository>();
         serviceCollection.AddTransient<IRoleRepository, RoleRepository>();
         serviceCollection.AddTransient<IScopeRepository, ScopeRepository>();
+        serviceCollection.AddTransient<IBrandingRepository, BrandingRepository>();
         serviceCollection.AddTransient<ISessionRepository, SessionRepository>();
         serviceCollection.AddTransient<ISignInChallengeRepository, SignInChallengeRepository>();
         serviceCollection.AddTransient<ITokenRepository, TokenRepository>();

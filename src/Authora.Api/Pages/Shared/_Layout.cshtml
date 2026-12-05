@@ -1,18 +1,66 @@
+@using Authora.Api.Appearance
+@inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
+@{
+    // Pages that set ViewData["Shell"] = "account" are account settings for a signed-in User: they get a top bar with
+    // the account navigation. Every other page is a step of a flow (sign-in, consent, sign-out) and gets one column.
+    var isAccount = ViewData["Shell"] as string == "account";
+    var path = Context.Request.Path;
+    var branding = await BrandingCache.GetAsync(Context.RequestAborted);
+    var logoUrl = BrandingEndpoints.GetLogoUrl(branding);
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>@ViewData["Title"] – Authora</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>@ViewData["Title"] – @branding.ProductName</title>
+    @if (logoUrl is not null)
+    {
+        <link rel="icon" href="@logoUrl" type="@branding.LogoContentType" />
+    }
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @* After site.css, so the colors of the Branding replace its defaults. *@
+    <link rel="stylesheet" href="@BrandingEndpoints.GetStylesheetUrl(branding)" />
     @await RenderSectionAsync("Head", required: false)
     @await RenderSectionAsync("Scripts", required: false)
 </head>
-<body>
-    <main class="card">
-        <p class="brand">Authora</p>
-        @RenderBody()
-    </main>
-</body>
+@if (isAccount)
+{
+    <body class="account-shell">
+        <header class="topbar">
+            <a class="brand" href="/account/security">
+                @if (logoUrl is not null)
+                {
+                    <img src="@logoUrl" alt="" />
+                }
+                <span>@branding.ProductName</span>
+            </a>
+            <nav class="account-nav" aria-label="Account">
+                <a href="/account/security" aria-current="@(path.StartsWithSegments("/account/security") || path.StartsWithSegments("/account/password") ? "page" : null)">Security</a>
+                <a href="/account/consents" aria-current="@(path.StartsWithSegments("/account/consents") ? "page" : null)">Connected apps</a>
+                <a href="/account/logout">Sign out</a>
+            </nav>
+        </header>
+        <main class="account-main">
+            @RenderBody()
+        </main>
+    </body>
+}
+else
+{
+    <body class="flow-shell">
+        <main class="flow-main">
+            <p class="brand">
+                @if (logoUrl is not null)
+                {
+                    <img src="@logoUrl" alt="" />
+                }
+                <span>@branding.ProductName</span>
+            </p>
+            @RenderBody()
+        </main>
+    </body>
+}
 </html>

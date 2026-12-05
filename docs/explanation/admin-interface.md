@@ -75,6 +75,8 @@ Some values the interface can only write, never read: the Client Secrets of iden
 
 The interface is plain HTML, CSS and JavaScript modules in `src/Authora.Api/wwwroot/admin`, with no framework and no build step. All content is inserted as text, never as HTML, so names from the API cannot inject markup. The small code base and the absence of third-party scripts keep the attack surface small.
 
+The accent color comes from the Branding (Settings › Appearance, see [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md)): `index.html` loads the generated `/branding.css` after `admin.css`. The Content Security Policy forbids style attributes, so the live preview of the Appearance page sets its colors as CSS custom properties through the CSS object model, which the policy allows.
+
 ## Turning it off
 
 Set `Authora:AdminUi:Enabled` to `false` to serve `404` for `/admin/*`. The admin API keeps working for other Clients allowed `authora.admin`.

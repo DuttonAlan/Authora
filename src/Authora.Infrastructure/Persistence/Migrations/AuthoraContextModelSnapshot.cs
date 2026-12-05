@@ -309,6 +309,51 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("backchannel_logout_notifications", "auth");
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.Branding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AccentColor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
+                    b.Property<int>("ColorScheme")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CornerStyle")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Logo")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("LogoContentType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("NeutralTone")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("branding", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_branding_singleton", "\"Id\" = '00000000-0000-0000-0000-000000000001'");
+                        });
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.Client", b =>
                 {
                     b.Property<Guid>("Id")
