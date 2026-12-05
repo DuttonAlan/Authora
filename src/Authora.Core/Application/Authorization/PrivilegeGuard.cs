@@ -182,6 +182,61 @@ public sealed class PrivilegeGuard(
     }
 
     /// <summary>
+    ///     Ensures that the caller is an administrator, for a change whose effect cannot be compared with the caller's
+    ///     Permissions, e.g. a new Issuer for an identity provider through which accounts are linked.
+    /// </summary>
+    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
+    /// <param name="reason">Why only an administrator may make the change, for the response and the audit log.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the check passed.</returns>
+    /// <exception cref="ForbiddenException">Thrown when the caller is no administrator.</exception>
+    public async Task EnsureIsAdministratorAsync(AuditEntry attempt, string reason, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(reason);
+
+        var caller = await GetCallerAsync(attempt, cancellationToken);
+
+        if (!caller.IsAdministrator)
+        {
+            throw await DenyAsync(caller.Id, attempt, reason, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    ///     Ensures that the caller may make a Group a default Group of an identity provider, which adds every User who
+    ///     signs up through the provider to it: the caller may grant all Roles of the Group, as for adding a member,
+    ///     and, if the Group has API Roles, the caller is an administrator. The future members are unknown and may be
+    ///     the caller, who can sign up through the provider, and only an administrator gives themselves API Roles.
+    /// </summary>
+    /// <param name="group">The Group, with its Roles and API Roles loaded.</param>
+    /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the check passed.</returns>
+    /// <exception cref="ForbiddenException">Thrown when the caller may not make the Group a default Group.</exception>
+    public async Task EnsureCanSetDefaultGroupAsync(Group group, AuditEntry attempt, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+
+        await EnsureCanGrantRolesOfGroupAsync(group, attempt, cancellationToken);
+
+        if (group.ApiRoles.Count == 0)
+        {
+            return;
+        }
+
+        var caller = await GetCallerAsync(attempt, cancellationToken);
+
+        if (!caller.IsAdministrator)
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can make a Group with API Roles a default Group: the caller could sign up through the provider.",
+                cancellationToken);
+        }
+    }
+
+    /// <summary>
     ///     Ensures that the caller may grant a Permission to a Role: the caller is an administrator or holds the
     ///     Permission.
     /// </summary>

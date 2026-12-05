@@ -521,6 +521,17 @@ public sealed class IssueTokenService(
             throw invalidToken;
         }
 
+        // Multi-factor authentication was required for the Client after the Grant was issued without it. Revoked, not
+        // only refused, so it stays unusable if the requirement is turned off again; the User signs in again with MFA.
+        if (client.RequiresMfa
+            && !AuthenticationContextClasses.Satisfies(grant.AuthenticationMethods, AuthenticationContextClasses.MultiFactor))
+        {
+            await tokenRepository.RevokeGrant(grant.Id, now, cancellationToken);
+            logger.GrantRevokedForMissingMfa(grant.Id, client.Id);
+
+            throw new OAuthException(OAuthErrors.InvalidGrant, "The Client requires multi-factor authentication, but the User signed in without it.");
+        }
+
         // Concurrent requests with the same token: only one wins, the others count as reuse.
         if (!await tokenRepository.TryConsumeRefreshToken(refreshToken.Id, now, cancellationToken))
         {

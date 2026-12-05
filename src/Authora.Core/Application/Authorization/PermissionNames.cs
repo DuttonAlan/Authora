@@ -231,7 +231,8 @@ public static class PermissionNames
 
         /// <summary>
         ///     Create, change, enable, disable and delete identity providers and set their Client Secrets. Whoever has
-        ///     this Permission decides which external accounts can sign in as linked Users.
+        ///     this Permission decides who can sign up; default Groups are checked by <see cref="PrivilegeGuard"/>, and
+        ///     only an administrator changes the Issuer of a provider through which accounts are linked.
         /// </summary>
         public const string Manage = "identity-providers.manage";
     }

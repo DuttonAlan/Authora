@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Apply the new migration `SenderConstrainedTokensWithDpop`. It adds the table `auth.dpop_proofs`, the Client column `RequiresDpop` (`false` for existing Clients), `JwkThumbprint` on Access and Refresh Tokens and `DpopJkt` on Authorization Codes.
 - The discovery document now lists `dpop_signing_alg_values_supported`. Libraries that use DPoP whenever it is available start sending proofs and get DPoP-bound tokens; an API that validates tokens itself must then accept the `DPoP` scheme, see [Bind tokens with DPoP](docs/how-to/bind-tokens-with-dpop.md#accept-dpop-bound-tokens-in-an-api).
 - With `Authora:Dpop:RequireNonce`, all instances must share the Data Protection keys (`Authora:DataProtection`), or a nonce issued by one is rejected by another.
+- **Identity providers and Back-Channel Logout URIs at private addresses stop working** (see *Security*): set `Authora:ExternalSignIn:AllowPrivateNetworks` for a provider inside your network, e.g. Keycloak at `10.0.0.5`, and `Authora:BackchannelLogout:AllowPrivateNetworks` for Clients inside it. Set them too if Authora reaches the internet through a proxy with a private address.
+- Users signed in to a Client with *Require MFA* through a Grant issued before the requirement, without a second factor, are signed out of that Client at its next refresh.
 
 ### Added
 
@@ -48,6 +50,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The audit event `client.updated` names whether DPoP is required, and `client.token-issued` whether the token is DPoP-bound and to which key thumbprint.
 - A request to the admin API or UserInfo without a token is answered with the challenges `Bearer` and `DPoP algs="…"`.
 - The CORS policies of the token, pushed authorization request and UserInfo endpoints allow the `DPoP` request header and expose `DPoP-Nonce`.
+- Log event 6024 when a Grant is revoked on refresh because its Client requires multi-factor authentication.
+
+### Security
+
+- `identity-providers.manage` could be turned into other Permissions: default Groups of a provider were not checked, so its holder could make a Group with any Role a default Group and sign up through the provider. Choosing a default Group is now checked like adding a member (all Permissions of its Roles; only administrators for Groups with API Roles), with `403` and a failed `identity-provider.created` or `identity-provider.updated` event otherwise.
+- `identity-providers.manage` could take over linked Users: a new Issuer kept the links, whose `sub` values are only unique within the old Issuer, so whoever controlled the new one could sign in as those Users. While accounts are linked, only administrators can now change the Issuer (`403` otherwise).
+- *Require MFA* on a Client only rejected Authorization Codes issued without a second factor; Grants issued before kept refreshing for up to `Authora:OAuth:GrantLifetime`. They are now revoked at their next refresh (`invalid_grant`).
+- Requests to Back-Channel Logout URIs and to identity providers could reach Authora's own network, e.g. a cloud metadata service. Loopback, private, link-local and other non-public addresses are now refused when connecting, also after a DNS change, unless the new settings `Authora:BackchannelLogout:AllowPrivateNetworks` or `Authora:ExternalSignIn:AllowPrivateNetworks` allow them. An Issuer whose discovery document names another Issuer is no longer quoted in the error.
 
 ## [0.4.0] - 2026-11-24
 

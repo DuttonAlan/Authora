@@ -742,7 +742,186 @@ public sealed class ExternalSignInTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
+    [Fact]
+    public async Task AdminApi_DefaultGroups_RequireTheRightsOfTheGroup()
+    {
+        var (providerId, _) = await factory.CreateIdentityProviderAsync(factory.ExternalProviders.Create());
+        var (privilegedGroupId, apiRoleGroupId, plainGroupId) = await CreateDefaultGroupCandidatesAsync();
+        var callerToken = await factory.IssueAccessTokenAsync(
+            await factory.CreateUserAsync(PermissionNames.IdentityProviders.Manage),
+            [AdminApiScope.Name]);
+
+        // Everyone who signs up would get the Permission of the Group's Role, which the caller does not hold.
+        using (var created = await SendAdminAsync(HttpMethod.Post, "/api/identity-providers", callerToken, new
+        {
+            name = "Escalation",
+            slug = $"idp-{Guid.NewGuid():N}"[..20],
+            preset = "Generic",
+            issuer = factory.ExternalProviders.Create().Issuer,
+            clientId = "client",
+            allowSignUp = true,
+            defaultGroupIds = new[] { privilegedGroupId }
+        }))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, created.StatusCode);
+        }
+
+        using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", callerToken, new { defaultGroupIds = new[] { privilegedGroupId } }))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, updated.StatusCode);
+        }
+
+        // API Roles hold no Permissions, but the caller could sign up through the provider and get them.
+        using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", callerToken, new { defaultGroupIds = new[] { apiRoleGroupId } }))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, updated.StatusCode);
+        }
+
+        using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", callerToken, new { defaultGroupIds = new[] { plainGroupId } }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        }
+
+        Assert.Equal([plainGroupId], await GetDefaultGroupIdsAsync(providerId));
+        Assert.Equal(
+            [AuditOutcome.Failed, AuditOutcome.Failed, AuditOutcome.Succeeded],
+            (await GetEventsAsync(AuditEventTypes.IdentityProviders.Updated, providerId.ToString())).Select(auditEvent => auditEvent.Outcome));
+
+        // An administrator may. Groups that already are default Groups are not checked again, like existing members.
+        var administratorToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+
+        using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", administratorToken, new { defaultGroupIds = new[] { privilegedGroupId, apiRoleGroupId, plainGroupId } }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        }
+
+        using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", callerToken, new { name = "Renamed", defaultGroupIds = new[] { privilegedGroupId, apiRoleGroupId } }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        }
+
+        Assert.Equal(
+            new[] { privilegedGroupId, apiRoleGroupId }.Order(),
+            (await GetDefaultGroupIdsAsync(providerId)).Order());
+    }
+
+    [Fact]
+    public async Task AdminApi_Update_NewIssuerWhileAccountsAreLinked_OnlyForAdministrators()
+    {
+        var (providerId, _) = await factory.CreateIdentityProviderAsync(factory.ExternalProviders.Create());
+        var replacement = factory.ExternalProviders.Create();
+        var administratorToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+        var callerToken = await factory.IssueAccessTokenAsync(
+            await factory.CreateUserAsync(PermissionNames.IdentityProviders.Manage),
+            [AdminApiScope.Name]);
+        var identityId = await LinkAsync(await factory.CreateUserAsync(), providerId, "subject-of-the-old-issuer");
+
+        // The new Issuer could assign the subject to someone else, who would then sign in as the User.
+        using (var refused = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", callerToken, new { issuer = replacement.Issuer }))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        Assert.NotEqual(replacement.Issuer, await GetIssuerAsync(providerId, administratorToken));
+        Assert.Equal(
+            [AuditOutcome.Failed],
+            (await GetEventsAsync(AuditEventTypes.IdentityProviders.Updated, providerId.ToString())).Select(auditEvent => auditEvent.Outcome));
+
+        // Without links, the subjects of the old Issuer identify nobody.
+        await UnlinkAsync(identityId);
+
+        using (var changed = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", callerToken, new { issuer = replacement.Issuer }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        }
+
+        Assert.Equal(replacement.Issuer, await GetIssuerAsync(providerId, administratorToken));
+
+        // An administrator may move a provider with links, e.g. to a new host name of the same provider.
+        await LinkAsync(await factory.CreateUserAsync(), providerId, "subject-of-the-new-issuer");
+        var moved = factory.ExternalProviders.Create();
+
+        using (var changed = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", administratorToken, new { issuer = moved.Issuer }))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
+        }
+
+        Assert.Equal(moved.Issuer, await GetIssuerAsync(providerId, administratorToken));
+    }
+
     private static string ExternalPath(string slug) => $"/account/external/{slug}";
+
+    // A Group with a Role that has a Permission, one with an API Role, and one without either.
+    private async Task<(Guid Privileged, Guid WithApiRole, Guid Plain)> CreateDefaultGroupCandidatesAsync()
+    {
+        var (apiId, _) = await factory.CreatePublicClientAsync();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        var role = Role.Create($"test-{Guid.NewGuid():N}", "Deleters");
+        role.GrantPermission(await context.Permissions.SingleAsync(
+            permission => permission.Name == PermissionNames.Users.Delete,
+            TestContext.Current.CancellationToken));
+
+        var privileged = Group.Create($"group-{Guid.NewGuid():N}"[..20], "Privileged");
+        privileged.AssignRole(role);
+
+        var apiRole = ApiRole.Create(apiId, "admin", "Admin");
+        var withApiRole = Group.Create($"group-{Guid.NewGuid():N}"[..20], "With API Role");
+        withApiRole.AssignApiRole(apiRole);
+
+        var plain = Group.Create($"group-{Guid.NewGuid():N}"[..20], "Plain");
+
+        context.AddRange(role, apiRole, privileged, withApiRole, plain);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        return (privileged.Id, withApiRole.Id, plain.Id);
+    }
+
+    private async Task<List<Guid>> GetDefaultGroupIdsAsync(Guid providerId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        var provider = await context.IdentityProviders.AsNoTracking()
+            .Include(provider => provider.DefaultGroups)
+            .SingleAsync(provider => provider.Id == providerId, TestContext.Current.CancellationToken);
+
+        return [.. provider.DefaultGroups.Select(group => group.Id)];
+    }
+
+    private async Task<Guid> LinkAsync(Guid userId, Guid providerId, string subject)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        var identity = ExternalIdentity.Create(userId, providerId, subject, email: null, DateTime.UtcNow);
+        context.ExternalIdentities.Add(identity);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        return identity.Id;
+    }
+
+    private async Task UnlinkAsync(Guid identityId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        await context.ExternalIdentities
+            .Where(identity => identity.Id == identityId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task<string?> GetIssuerAsync(Guid providerId, string token)
+    {
+        using var response = await SendAdminAsync(HttpMethod.Get, $"/api/identity-providers/{providerId}", token);
+        response.EnsureSuccessStatusCode();
+
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+        return json.GetProperty("issuer").GetString();
+    }
 
     private async Task<(Uri AuthorizationUrl, string FlowCookie, HttpResponseMessage Response)> StartAsync(string slug, string returnUrl)
     {

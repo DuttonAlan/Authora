@@ -53,6 +53,7 @@ How Logout Tokens are sent to the Back-Channel Logout URIs of Clients, see [Back
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:BackchannelLogout:AllowHttp` | `false` | `false` outside `Development` | Whether Back-Channel Logout URIs may use plain HTTP. `appsettings.Development.json` sets it to `true` for local Clients. Authora does not start with `true` in any other environment, because a Logout Token identifies the User. Checked again before each delivery: with `false`, notifications to an HTTP URI saved earlier are given up without being sent. |
+| `Authora:BackchannelLogout:AllowPrivateNetworks` | `false` | | Whether Logout Tokens may be sent to loopback, private (RFC 1918, unique local), shared (RFC 6598), link-local and other non-public addresses. Off, so whoever manages Clients cannot make Authora send requests into its own network, e.g. to a cloud metadata service. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. A refused delivery is retried like any other failure. `appsettings.Development.json` sets it to `true` for local Clients; set it to `true` if Clients run inside your network. |
 | `Authora:BackchannelLogout:Timeout` | `00:00:05` | 1 to 30 seconds | How long a Client may take to answer before the delivery counts as failed. |
 | `Authora:BackchannelLogout:MaxAttempts` | `10` | 1 to 50 | Attempts per notification before Authora gives up. Retries wait 10 seconds, then twice as long each time, at most one hour. |
 | `Authora:BackchannelLogout:MaxAge` | `1.00:00:00` | 1 minute to 7 days | How long after the Session ended a notification is still sent; afterwards Authora gives up without sending it, even with attempts left. |
@@ -66,6 +67,7 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:ExternalSignIn:AllowHttp` | `false` | `false` outside `Development` | Whether providers may be reached over plain HTTP (Issuer, endpoints, key set). Authora does not start with `true` in any other environment, because the token request carries the Client Secret and the responses identify the User. |
+| `Authora:ExternalSignIn:AllowPrivateNetworks` | `false` | | Whether providers may be reached at loopback, private (RFC 1918, unique local), shared (RFC 6598), link-local and other non-public addresses. Off, so whoever manages identity providers cannot make Authora send requests into its own network, e.g. to a cloud metadata service. Checked when connecting, on the addresses the host name resolves to; with an outbound proxy, on the proxy's address. `appsettings.Development.json` sets it to `true` for local providers; set it to `true` for a provider inside your network. |
 | `Authora:ExternalSignIn:Timeout` | `00:00:10` | 1 to 30 seconds | How long a request to a provider (discovery, key set, token) may take, including reading the whole response. Requests use the default proxy settings of the host and never follow redirects. |
 
 ## Sign-in and Sessions

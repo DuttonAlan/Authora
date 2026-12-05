@@ -58,7 +58,7 @@ Authora fetches `{issuer}/.well-known/openid-configuration` once and refuses the
 
 The Client Secret is encrypted with the Data Protection keys and never shown again. Keep the keys: without them the provider fails until you set the secret again, see [Persist Data Protection keys](persist-data-protection-keys.md). To replace it, use **Set secret** on the provider's page or `PUT /api/identity-providers/{id}/secret`.
 
-Your servers must be able to reach the provider over HTTPS (discovery, key set and token endpoint; the default proxy settings of the host apply), within `Authora:ExternalSignIn:Timeout`, see [Configuration](../reference/configuration.md#external-identity-providers).
+Your servers must be able to reach the provider over HTTPS (discovery, key set and token endpoint; the default proxy settings of the host apply), within `Authora:ExternalSignIn:Timeout`, see [Configuration](../reference/configuration.md#external-identity-providers). Authora refuses to connect to loopback, private and link-local addresses: for a provider inside your network, e.g. a Keycloak at `10.0.0.5`, set `Authora:ExternalSignIn:AllowPrivateNetworks` to `true`. Behind an outbound proxy with a private address, set it too and let the proxy restrict the targets.
 
 ## 4. Link an account and try it
 
@@ -92,13 +92,13 @@ curl -X PUT https://auth.example.com/api/identity-providers/$PROVIDER_ID \
   }'
 ```
 
-A deleted Group is removed from the default Groups. Default Groups that grant Permissions make every new User an administrator of that kind, and if multi-factor authentication is required for administrators, they set up a second factor right after signing up. New Users are recorded as `user.provisioned`, refused sign-ups as `account.external-sign-in-failed` with the reason (sign-up turned off, no verified Email, domain not allowed), see [Audit events](../reference/audit-events.md).
+A deleted Group is removed from the default Groups. Default Groups that grant Permissions make every new User an administrator of that kind, and if multi-factor authentication is required for administrators, they set up a second factor right after signing up. Choosing a default Group is checked like adding a member to it: you must hold all Permissions of its Roles, and only an administrator can choose a Group with API Roles (`403` otherwise). New Users are recorded as `user.provisioned`, refused sign-ups as `account.external-sign-in-failed` with the reason (sign-up turned off, no verified Email, domain not allowed), see [Audit events](../reference/audit-events.md).
 
 ## Change or remove a provider
 
 - **Order of the buttons**: `sortOrder` (lower first), then the Name.
 - **Disable** a provider to hide it and reject sign-ins through it at once, also those already running. Linked accounts are kept for when you enable it again.
 - **Delete** only works while no accounts are linked through it (`409` otherwise): disable it instead, or ask the Users to unlink first.
-- **Issuer**: a new Issuer is checked like on creation. Linked accounts stay linked by their `sub`, so only change the Issuer for the same provider (e.g. a new host name), never to another provider.
+- **Issuer**: a new Issuer is checked like on creation. Linked accounts stay linked by their `sub`, so only change the Issuer for the same provider (e.g. a new host name), never to another provider. While accounts are linked, only an administrator can change it (`403` otherwise), because whoever controls the new Issuer could sign in as those Users. For another provider, create a new one and let the Users link their accounts there.
 
-Whoever can manage providers can point one at an Issuer they control and sign in as every User who linked an account through it, or turn on sign-up with default Groups that grant Permissions. Give `identity-providers.manage` only to administrators.
+Whoever can manage providers decides who can sign up through them. Give `identity-providers.manage` with care, and keep the allowed email domains narrow.

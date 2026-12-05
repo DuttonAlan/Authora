@@ -72,6 +72,15 @@ public sealed class BackchannelLogoutOptions
     public bool AllowHttp { get; set; }
 
     /// <summary>
+    ///     Whether Logout Tokens may be sent to loopback, private, link-local and other non-public addresses, e.g. to
+    ///     Clients inside the own network. Defaults to <see langword="false"/>, so whoever manages Clients cannot make
+    ///     Authora send requests into its network, e.g. to a cloud metadata service. Checked on the addresses a host name
+    ///     resolves to when Authora connects; with a proxy, on the proxy's address. A refused delivery is retried like
+    ///     any other failure.
+    /// </summary>
+    public bool AllowPrivateNetworks { get; set; }
+
+    /// <summary>
     ///     How long a delivery may take before it counts as failed. Defaults to 5 seconds, between
     ///     <see cref="MinTimeout"/> and <see cref="MaxTimeout"/>.
     /// </summary>

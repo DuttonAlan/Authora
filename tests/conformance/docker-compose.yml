@@ -71,6 +71,8 @@ services:
       # this instead of the system's CA bundle). Sent every second, so the suite does not wait long.
       SSL_CERT_FILE: /run/authora/backchannel-proxy.crt
       Authora__BackchannelLogout__PollInterval: "00:00:01"
+      # backchannel-proxy is reached through the Compose network, whose addresses are private.
+      Authora__BackchannelLogout__AllowPrivateNetworks: "true"
     volumes:
       - ./.work/secrets:/run/authora:ro
 
