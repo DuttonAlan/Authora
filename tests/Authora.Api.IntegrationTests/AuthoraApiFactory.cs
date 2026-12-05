@@ -31,9 +31,12 @@ namespace Authora.Api.IntegrationTests;
 /// </summary>
 public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    // Null for a factory that shares the database and the key directory of another one, which owns them.
+    private readonly PostgreSqlContainer? _database;
 
-    private readonly string _keyDirectory = Directory.CreateTempSubdirectory("authora-tests-").FullName;
+    private readonly AuthoraApiFactory? _owner;
+
+    private readonly string _keyDirectory;
 
     /// <summary>
     ///     The Issuer the Api is configured with.
@@ -50,8 +53,32 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// </summary>
     public AuthoraApiFactory()
     {
+        _database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        _keyDirectory = Directory.CreateTempSubdirectory("authora-tests-").FullName;
         ClientOptions.BaseAddress = BaseAddress;
     }
+
+    /// <summary>
+    ///     Creates a second instance of the Api for the same deployment as <paramref name="owner"/>: the same database,
+    ///     signing keys and Data Protection keys, like several instances behind a load balancer. The owner starts and
+    ///     removes them, so it must be initialized first and disposed last.
+    /// </summary>
+    /// <param name="owner">The factory whose database and keys are shared.</param>
+    internal AuthoraApiFactory(AuthoraApiFactory owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+
+        _owner = owner;
+        _keyDirectory = owner._keyDirectory;
+        ClientOptions.BaseAddress = BaseAddress;
+    }
+
+    /// <summary>
+    ///     Directory of the Data Protection keys, shared by the instances of a deployment.
+    /// </summary>
+    public string DataProtectionKeysPath => Path.Combine(_keyDirectory, "data-protection");
+
+    private string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
 
     /// <summary>
     ///     Path of the PEM file with the private key that signs ID Tokens.
@@ -149,6 +176,12 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
+        if (_database is null)
+        {
+            // Shares the database and keys, which the owner set up.
+            return;
+        }
+
         using (var signingKey = RSA.Create(2048))
         using (var previousKey = RSA.Create(2048))
         {
@@ -159,7 +192,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         await _database.StartAsync();
 
         // The Api does not apply migrations itself, and IdentitySeeder needs the tables at startup.
-        var options = new DbContextOptionsBuilder<AuthoraContext>().UseNpgsql(_database.GetConnectionString()).Options;
+        var options = new DbContextOptionsBuilder<AuthoraContext>().UseNpgsql(ConnectionString).Options;
 
         await using var context = new AuthoraContext(options);
         await context.Database.MigrateAsync();
@@ -169,9 +202,13 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        await _database.DisposeAsync();
 
-        Directory.Delete(_keyDirectory, recursive: true);
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+
+            Directory.Delete(_keyDirectory, recursive: true);
+        }
     }
 
     /// <summary>
@@ -417,7 +454,10 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         // Not Development, so the bootstrap settings of appsettings.Development.json are not used.
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:Database", _database.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:Database", ConnectionString);
+
+        // Shared by the instances of a deployment, see AuthoraInstances.
+        builder.UseSetting("Authora:DataProtection:KeysPath", DataProtectionKeysPath);
         builder.UseSetting("Authora:OAuth:Issuer", Issuer);
 
         // The production checks apply to Testing too, and appsettings.json allows every host.

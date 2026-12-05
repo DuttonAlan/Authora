@@ -61,7 +61,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddHealthChecks()
             .AddDbContextCheck<AuthoraContext>("database", tags: [HealthCheckTags.Ready])
             .AddCheck<MigrationsHealthCheck>("migrations", tags: [HealthCheckTags.Ready])
-            .AddCheck<SigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready]);
+            .AddCheck<SigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready])
+            .AddCheck<ShutdownHealthCheck>("shutdown", tags: [HealthCheckTags.Ready]);
 
         serviceCollection.AddSingleton<ISecretGenerator, SecretGenerator>();
         serviceCollection.AddSingleton<ISecretHasher, Sha256SecretHasher>();
@@ -80,6 +81,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddSingleton<BackgroundEmailQueue>();
         serviceCollection.AddSingleton<IEmailQueue>(serviceProvider => serviceProvider.GetRequiredService<BackgroundEmailQueue>());
         serviceCollection.AddHostedService<BackgroundEmailDeliveryService>();
+
+        // After the email delivery: hosted services stop in reverse order, so the reset requests still queued at
+        // shutdown are handled while the email queue accepts their links.
         serviceCollection.AddSingleton<BackgroundPasswordResetQueue>();
         serviceCollection.AddSingleton<IPasswordResetRequestQueue>(serviceProvider => serviceProvider.GetRequiredService<BackgroundPasswordResetQueue>());
         serviceCollection.AddHostedService<BackgroundPasswordResetService>();

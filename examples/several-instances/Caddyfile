@@ -1,0 +1,26 @@
+# Terminates TLS with the self-signed certificate from secrets/ and forwards to both Authora instances. Caddy sets
+# X-Forwarded-For and X-Forwarded-Proto itself and passes the Host header on.
+{
+	auto_https disable_redirects
+}
+
+https://localhost:8443 {
+	tls /run/caddy/tls.crt /run/caddy/tls.key
+
+	reverse_proxy authora-1:8080 authora-2:8080 {
+		# No sticky sessions: any request may go to any instance.
+		lb_policy round_robin
+
+		# Readiness: an instance that reports 503, e.g. while it shuts down, gets no requests.
+		health_uri /health
+		health_interval 2s
+
+		# With the public host name: AllowedHosts rejects the instance's own name with 400.
+		health_headers {
+			Host localhost
+		}
+
+		# A request that fails to connect, e.g. to an instance that just stopped, is retried on the other one.
+		lb_try_duration 5s
+	}
+}

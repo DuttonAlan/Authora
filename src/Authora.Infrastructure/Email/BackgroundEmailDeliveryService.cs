@@ -14,6 +14,13 @@ namespace Authora.Infrastructure.Email;
 ///     Sends the emails of the <see cref="BackgroundEmailQueue"/> one after another through the
 ///     <see cref="IEmailSender"/>. A failed email is logged and not retried.
 /// </summary>
+/// <remarks>
+///     When the server stops, the queue is closed and the emails already in it are still sent, until the shutdown
+///     timeout of the host (<c>HostOptions.ShutdownTimeout</c>) passes; the rest is lost, because the queue is kept only
+///     in memory. The host stops the web server before this service, so requests in progress can still queue their
+///     emails. <see cref="BackgroundPasswordResetService"/> is registered after this one, so the host stops it first, and
+///     the emails of the reset requests it still handles are queued before this queue closes.
+/// </remarks>
 /// <param name="queue">The queue to read.</param>
 /// <param name="emailSender">Sends the emails.</param>
 /// <param name="logger">The Logger to record failed emails.</param>
@@ -22,17 +29,50 @@ public sealed class BackgroundEmailDeliveryService(
     IEmailSender emailSender,
     ILogger<BackgroundEmailDeliveryService> logger) : BackgroundService
 {
+    // Cancelled when the shutdown timeout passes, not when stopping starts, so the queue is sent meanwhile.
+    private readonly CancellationTokenSource _abort = new();
+
+    /// <inheritdoc/>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        var queued = queue.Reader.Count;
+
+        if (queued > 0)
+        {
+            logger.DrainingEmails(queued);
+        }
+
+        queue.Close();
+
+        // Waits until ExecuteAsync has sent the queue or the shutdown timeout passed.
+        await base.StopAsync(cancellationToken);
+
+        // The timeout passed first: give up on the email in progress and the rest of the queue.
+        if (ExecuteTask is { IsCompleted: false })
+        {
+            await _abort.CancelAsync();
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void Dispose()
+    {
+        _abort.Dispose();
+        base.Dispose();
+    }
+
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // The stopping token is not used: the loop ends when the closed queue is empty, see StopAsync.
         try
         {
-            await foreach (var message in queue.Reader.ReadAllAsync(stoppingToken))
+            await foreach (var message in queue.Reader.ReadAllAsync(_abort.Token))
             {
-                await SendAsync(message, stoppingToken);
+                await SendAsync(message, _abort.Token);
             }
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (_abort.IsCancellationRequested)
         {
             if (queue.Reader.Count > 0)
             {
@@ -41,11 +81,11 @@ public sealed class BackgroundEmailDeliveryService(
         }
     }
 
-    private async Task SendAsync(EmailMessage message, CancellationToken stoppingToken)
+    private async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         try
         {
-            await emailSender.SendAsync(message, stoppingToken);
+            await emailSender.SendAsync(message, cancellationToken);
         }
         catch (EmailDeliveryException exception)
         {

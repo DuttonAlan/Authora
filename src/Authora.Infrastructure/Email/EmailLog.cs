@@ -39,7 +39,7 @@ internal static partial class EmailLog
     [LoggerMessage(EventId = 14022, Level = LogLevel.Error, Message = "The queued email \"{Subject}\" could not be sent: {Reason}")]
     public static partial void QueuedEmailFailed(this ILogger logger, string subject, string reason);
 
-    [LoggerMessage(EventId = 14023, Level = LogLevel.Warning, Message = "{Count} queued emails were not sent, because the server is stopping.")]
+    [LoggerMessage(EventId = 14023, Level = LogLevel.Warning, Message = "{Count} queued emails were not sent, because the shutdown timeout passed before the queue was empty.")]
     public static partial void QueuedEmailsDropped(this ILogger logger, int count);
 
     [LoggerMessage(EventId = 14024, Level = LogLevel.Error, Message = "The queue of password reset requests is full ({Capacity} requests). The request is dropped.")]
@@ -48,6 +48,18 @@ internal static partial class EmailLog
     [LoggerMessage(EventId = 14025, Level = LogLevel.Error, Message = "A queued password reset request failed and is not retried.")]
     public static partial void QueuedPasswordResetFailed(this ILogger logger, Exception exception);
 
-    [LoggerMessage(EventId = 14026, Level = LogLevel.Warning, Message = "{Count} queued password reset requests were not handled, because the server is stopping.")]
+    [LoggerMessage(EventId = 14026, Level = LogLevel.Warning, Message = "{Count} queued password reset requests were not handled, because the shutdown timeout passed before the queue was empty.")]
     public static partial void QueuedPasswordResetsDropped(this ILogger logger, int count);
+
+    [LoggerMessage(EventId = 14027, Level = LogLevel.Information, Message = "The server is stopping. Sending the {Count} queued emails first.")]
+    public static partial void DrainingEmails(this ILogger logger, int count);
+
+    [LoggerMessage(EventId = 14028, Level = LogLevel.Information, Message = "The server is stopping. Handling the {Count} queued password reset requests first.")]
+    public static partial void DrainingPasswordResets(this ILogger logger, int count);
+
+    [LoggerMessage(EventId = 14029, Level = LogLevel.Error, Message = "The email \"{Subject}\" is not sent, because the server is stopping and the email queue is closed.")]
+    public static partial void EmailQueueClosed(this ILogger logger, string subject);
+
+    [LoggerMessage(EventId = 14030, Level = LogLevel.Error, Message = "A password reset request is dropped, because the server is stopping and its queue is closed.")]
+    public static partial void PasswordResetQueueClosed(this ILogger logger);
 }

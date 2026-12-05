@@ -206,6 +206,14 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+// Not a startup failure, so a single instance that keeps its keys in the home directory still starts.
+if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(dataProtection.KeysPath))
+{
+    app.Services.GetRequiredService<ILoggerFactory>()
+        .CreateLogger(typeof(DataProtectionSettings).FullName!)
+        .DataProtectionKeysNotShared();
+}
+
 // Seeds the Permissions, the administrator Role and the first administrator before any request is served.
 await using (var scope = app.Services.CreateAsyncScope())
 {

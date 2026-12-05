@@ -16,7 +16,8 @@ services:
       POSTGRES_USER: authora
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # PostgreSQL 18 images keep the data in a versioned subdirectory of this mount.
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U authora -d authora"]
       interval: 2s

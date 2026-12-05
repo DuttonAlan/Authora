@@ -69,7 +69,7 @@ Changes take effect with the next request: the admin API loads the User's Permis
 
 ## Give users roles in an API
 
-An API (a Client with a Resource Identifier, see [Protect an API](protect-an-api.md#4-give-the-api-a-resource-identifier)) can define its own Roles, which Authora releases as the claim `roles` in Access Tokens meant for that API. They have nothing to do with Authora's admin Roles.
+An API (a Client with a Resource Identifier, see [Protect an API](protect-an-api.md#_4-give-the-api-a-resource-identifier)) can define its own Roles, which Authora releases as the claim `roles` in Access Tokens meant for that API. They have nothing to do with Authora's admin Roles.
 
 1. Open the API's Client → **Roles** → **New Role** (`clients.update`), e.g. the Name `manager` (what the API sees, cannot be changed later) and the display name `Order manager`.
 2. Assign it on a User's page under **API Roles**: choose the API, then the Role (`users.assign-api-roles`). Or assign it to a Group on the Group's page, so every member has it (`groups.assign-api-roles`; adding members to a Group with API Roles then needs it too). Only an administrator can give API Roles to themselves, directly or through a Group they are in, and only an administrator can give them to a default Group of an identity provider.

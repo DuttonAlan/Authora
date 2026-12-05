@@ -1,0 +1,97 @@
+# Two Authora instances behind Caddy on https://localhost:8443, against one PostgreSQL database, for trying out a
+# deployment with several instances. Guide: docs/how-to/run-several-instances.md.
+#
+# Uses the .env and secrets/ of the repository root, created as in docs/tutorials/getting-started.md
+# (signing-key.pem, tls.crt, tls.key). Email is not configured. From the repository root:
+#
+#   docker compose -f examples/several-instances/compose.yaml --env-file .env up --build
+#
+# Check it: curl -k https://localhost:8443/health, then sign in at https://localhost:8443/admin/. The requests alternate
+# between the instances. Stop one (docker compose ... stop authora-1) and the other keeps serving.
+#
+# Stop the root docker-compose.yml first: both use port 8443.
+
+name: authora-several-instances
+
+x-authora: &authora
+  build:
+    context: ../..
+    target: runtime
+  image: authora:local
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+  environment:
+    # Plain HTTP on 8080 behind the proxy, which terminates TLS.
+    AllowedHosts: localhost
+    ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
+    Authora__OAuth__Issuer: https://localhost:8443
+    Authora__ForwardedHeaders__KnownNetworks__0: 172.30.0.0/24
+    # The same signing keys on every instance.
+    Authora__Oidc__SigningKeyPath: /run/authora/signing-key.pem
+    # The same Data Protection keys on every instance; the image sets
+    # Authora__DataProtection__KeysPath=/var/lib/authora/keys, which both mount from one volume.
+    Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-admin@example.com}
+    Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}
+  volumes:
+    - ../../secrets/signing-key.pem:/run/authora/signing-key.pem:ro
+    - dataprotection-keys:/var/lib/authora/keys
+  # Longer than the shutdown timeout of 30 seconds, so an instance can finish its requests and send its queued emails.
+  stop_grace_period: 40s
+  networks: [authora]
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: authora
+      POSTGRES_USER: authora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      # PostgreSQL 18 images keep the data in a versioned subdirectory of this mount.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authora -d authora"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    networks: [authora]
+
+  # Applies the migrations once, before any instance starts.
+  migrate:
+    build:
+      context: ../..
+      target: migrator
+    image: authora-migrator:local
+    environment:
+      ConnectionStrings__Database: Host=db;Database=authora;Username=authora;Password=${POSTGRES_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [authora]
+
+  authora-1: *authora
+
+  authora-2: *authora
+
+  # Terminates TLS and spreads the requests over both instances, without sticky sessions.
+  proxy:
+    image: caddy:2-alpine
+    depends_on: [authora-1, authora-2]
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../secrets/tls.crt:/run/caddy/tls.crt:ro
+      - ../../secrets/tls.key:/run/caddy/tls.key:ro
+    networks: [authora]
+
+networks:
+  authora:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  db-data:
+  dataprotection-keys:

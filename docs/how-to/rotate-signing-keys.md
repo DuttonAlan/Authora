@@ -27,7 +27,7 @@ Replace files by writing a new file and renaming it over the old one (Kubernetes
 
    The new key now appears in the JWKS, but does not sign anything yet.
 
-2. **Wait** at least `KeyReloadInterval` plus one hour. The JWKS may be cached for an hour, so this gives every instance and every Client time to learn the new key.
+2. **Wait** at least `KeyReloadInterval` plus one hour. The JWKS may be cached for an hour, so this gives every instance and every Client time to learn the new key. With [several instances](run-several-instances.md), check that every instance has the new file before you switch: if one signs with a key that another does not publish yet, Clients that fetch the JWKS from the other one reject the tokens.
 
 3. **Switch.** Make the new key the `SigningKeyPath` and move the old one to `AdditionalKeyPaths`. A file with only the public key is enough for the old one:
 

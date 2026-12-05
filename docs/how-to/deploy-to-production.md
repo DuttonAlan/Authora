@@ -149,9 +149,13 @@ Wire the health checks to your orchestrator:
 | Probe | Endpoint |
 |---|---|
 | Liveness | `GET /health/live` |
-| Readiness | `GET /health` (`503` when the database is unreachable or migrations are pending) |
+| Readiness | `GET /health` (`503` when the database is unreachable, migrations are pending or the instance is shutting down) |
 
 See [Health checks](../reference/health-checks.md).
+
+Allow an instance more time to stop than its shutdown timeout of 30 seconds, e.g. `stop_grace_period: 40s` in Docker Compose (whose default is 10 seconds), so it completes its requests and sends its queued emails.
+
+To run more than one instance, for availability or upgrades without downtime, follow [Run several instances](run-several-instances.md).
 
 ## 6. Secure the first administrator
 

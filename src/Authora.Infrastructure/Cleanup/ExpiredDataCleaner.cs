@@ -25,7 +25,8 @@ namespace Authora.Infrastructure.Cleanup;
 ///     received tokens in the Session are still notified when it ends (back-channel logout).
 ///     Rows are deleted in batches of <see cref="CleanupOptions.BatchSize"/>, each in its own statement, so a large
 ///     backlog does not lock a table for long. The audit events are deleted in one transaction under the lock of
-///     <see cref="Auditing.AuditChainSealer"/>. Safe to run on several instances at the same time.
+///     <see cref="Auditing.AuditChainSealer"/>. A run holds the advisory lock <see cref="AdvisoryLockKeys.Cleanup"/>,
+///     so of several instances that start a run at the same time only one cleans up; the others skip their run.
 /// </remarks>
 /// <param name="context">The DbContext to delete from.</param>
 /// <param name="options">The retention and batch size.</param>
@@ -38,12 +39,57 @@ public sealed class ExpiredDataCleaner(
     ILogger<ExpiredDataCleaner> logger)
 {
     /// <summary>
-    ///     Deletes everything that expired or was revoked before <paramref name="now"/> minus the retention.
+    ///     Deletes everything that expired or was revoked before <paramref name="now"/> minus the retention, unless
+    ///     another instance is cleaning up at the moment.
     /// </summary>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="cancellationToken">CancellationToken to cancel the cleanup.</param>
-    /// <returns>A Task that completes once all batches are deleted.</returns>
-    public async Task CleanAsync(DateTime now, CancellationToken cancellationToken = default)
+    /// <returns>
+    ///     A Task that completes once all batches are deleted, with <see langword="true"/>, or at once with
+    ///     <see langword="false"/> if another instance holds the lock of the cleanup and this run was skipped.
+    /// </returns>
+    public async Task<bool> CleanAsync(DateTime now, CancellationToken cancellationToken = default)
+    {
+        // A session-level lock on a connection kept open for the run: the batches run in statements and transactions
+        // of their own, so a transaction-level lock could not span them. If the instance dies, PostgreSQL releases the
+        // lock with the connection.
+        await context.Database.OpenConnectionAsync(cancellationToken);
+
+        try
+        {
+            var acquired = await context.Database
+                .SqlQuery<bool>($"SELECT pg_try_advisory_lock({AdvisoryLockKeys.Cleanup}) AS \"Value\"")
+                .SingleAsync(cancellationToken);
+
+            if (!acquired)
+            {
+                logger.CleanupSkipped();
+
+                return false;
+            }
+
+            try
+            {
+                await CleanUnderLockAsync(now, cancellationToken);
+            }
+            finally
+            {
+                // Without the token: a cancelled run must still release the lock before the connection goes back to
+                // the pool.
+                await context.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_unlock({AdvisoryLockKeys.Cleanup})",
+                    CancellationToken.None);
+            }
+
+            return true;
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task CleanUnderLockAsync(DateTime now, CancellationToken cancellationToken)
     {
         var cutoff = now - options.Value.Retention;
 

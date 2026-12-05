@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Running several instances behind a load balancer ([#62](https://github.com/DuttonAlan/Authora/issues/62)), without sticky sessions and without a leader instance: a guide, [Run several instances](docs/how-to/run-several-instances.md), and a Docker Compose example with two instances behind Caddy in [`examples/several-instances`](examples/several-instances/compose.yaml).
+- The readiness check `/health` reports `Unhealthy` as soon as an instance begins to shut down (new check `shutdown`), so a load balancer stops routing to it.
+- Outside `Development`, Authora logs a warning at startup (24001) if `Authora:DataProtection:KeysPath` is not set, because several instances cannot share keys kept in the home directory.
+
+### Changed
+
+- A stopping instance sends the emails still queued in memory and handles the queued password reset requests before it exits, within the host's shutdown timeout (30 seconds by default), instead of dropping them. Give the container more time to stop than that, e.g. `stop_grace_period: 40s` in Docker Compose. New log events 14027 – 14030.
+- The cleanup of expired data runs on one instance at a time: an instance that finds a run in progress skips its own (log event 8009).
+
+### Fixed
+
+- Instances that start or reload the same signing keys at the same moment no longer both record `system.signing-keys-changed`.
+- The local stack of `docker-compose.yml` starts again: the PostgreSQL 18 image refused the database volume at `/var/lib/postgresql/data`, which now moved to `/var/lib/postgresql`. A volume with data of the former PostgreSQL 17 image is not reused; remove it with `docker compose down -v`.
+- Links in the documentation to numbered steps of other pages jump to the step again.
+
 ## [0.5.0] - 2026-12-05
 
 ### Upgrading

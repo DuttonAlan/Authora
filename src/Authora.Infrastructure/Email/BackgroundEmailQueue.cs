@@ -25,6 +25,8 @@ public sealed class BackgroundEmailQueue(ILogger<BackgroundEmailQueue> logger) :
     private readonly Channel<EmailMessage> _channel = Channel.CreateBounded<EmailMessage>(
         new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
 
+    private volatile bool _closed;
+
     /// <summary>
     ///     The queued emails, read by the delivery.
     /// </summary>
@@ -41,8 +43,25 @@ public sealed class BackgroundEmailQueue(ILogger<BackgroundEmailQueue> logger) :
             return true;
         }
 
-        logger.EmailQueueFull(Capacity, message.Subject);
+        if (_closed)
+        {
+            logger.EmailQueueClosed(message.Subject);
+        }
+        else
+        {
+            logger.EmailQueueFull(Capacity, message.Subject);
+        }
 
         return false;
+    }
+
+    /// <summary>
+    ///     Accepts no further emails, so the delivery ends once it has sent the queued ones. Called when the server
+    ///     stops.
+    /// </summary>
+    internal void Close()
+    {
+        _closed = true;
+        _channel.Writer.TryComplete();
     }
 }
