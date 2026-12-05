@@ -83,9 +83,9 @@ public sealed class AuditEventsController(
     ///     Counts the events of the audit log per hour, Type and outcome.
     /// </summary>
     /// <remarks>
-    ///     For charts such as sign-ins per day: the counts are per UTC hour, so a client can add them up into the days
-    ///     of its own time zone. Hours without events are left out. <c>from</c> is rounded down to the full hour, and
-    ///     the period may be at most 92 days long.
+    ///     For charts such as sign-ins per day: the hours are counted from <c>from</c>, rounded down to the full
+    ///     minute, so a client that sends the local midnight gets its own hours, also at an offset such as +05:30, and
+    ///     can add them up into its days. Hours without events are left out. The period may be at most 92 days long.
     /// </remarks>
     /// <param name="from" example="2026-11-21T00:00:00Z">The start of the period, inclusive.</param>
     /// <param name="to" example="2026-12-05T00:00:00Z">The end of the period, exclusive.</param>

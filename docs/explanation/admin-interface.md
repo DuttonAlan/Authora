@@ -73,7 +73,7 @@ Some values the interface can only write, never read: the Client Secrets of iden
 
 ## The overview
 
-The start page shows how Authora is used: sign-ins, failed sign-ins, issued tokens and new Users over the last 7, 14 or 30 days, each compared with the period before, a chart of sign-ins per day and the areas of the audit log with the most events. It reads them from the audit log (`GET /api/audit-events/activity`, see [Audit events](../reference/audit-events.md#activity)), which counts per UTC hour, so the browser can add the hours up into the days of the administrator's time zone. Without `audit.read` the page shows only the size of the directory.
+The start page shows how Authora is used: sign-ins, failed sign-ins, tokens issued to Clients for themselves (`client_credentials`; tokens for Users are not recorded in the audit log) and new Users over the last 7, 14 or 30 days, each compared with the period before, a chart of sign-ins per day and the areas of the audit log with the most events. It reads them from the audit log (`GET /api/audit-events/activity`, see [Audit events](../reference/audit-events.md#activity)), which counts hours from the local midnight the browser sends, so the browser can add them up into the days of the administrator's time zone, also at offsets such as +05:30. Without `audit.read` the page shows only the size of the directory.
 
 The charts are HTML and CSS, without a chart library. Each has a table view, and the stacked chart can be read with the arrow keys, so no value is reachable only by hovering. Their two colors are their own (`--chart-*` in `admin.css`), checked for color blindness against the light and the dark surface, so a custom accent color cannot make succeeded and failed hard to tell apart.
 

@@ -9,7 +9,11 @@
 {
     <h1>Email address changed</h1>
     <p class="success" role="status">From now on, you sign in with <strong>@Model.NewEmail</strong>.</p>
-    @if (Model.SendsEmail)
+    @if (Model.LinkHeldBack)
+    {
+        <p>You got too many confirmation links in the last hour, so we did not send another one. Request a new link from your account later.</p>
+    }
+    else if (Model.SendsEmail)
     {
         <p>We sent a link to the new address to confirm it, and a notice of the change to the old one.</p>
     }

@@ -159,7 +159,7 @@ Users confirm their Email with a link to `{Issuer}/account/verify-email`, which 
 |---|---|---|---|
 | `Authora:EmailVerification:SendAutomatically` | `true` | | Whether a link is sent in the background when a User is created or their Email changes to a different address. With `false`, administrators send links with `POST /api/users/{id}/email-verification`. |
 | `Authora:EmailVerification:LinkLifetime` | `1.00:00:00` | 1 minute to 24 hours | How long a verification link works. A newer link of the same User replaces an older one right away. |
-| `Authora:EmailVerification:MaxEmailsPerHour` | `3` | 1 to 100 | How many links a signed-in User can request for themselves at `/account/email-verification` per hour. Links sent automatically or by an administrator in that hour count too, but are never held back. |
+| `Authora:EmailVerification:MaxEmailsPerHour` | `3` | 1 to 100 | How many links a signed-in User can request for themselves at `/account/email-verification` or by changing their Email at `/account/email` per hour. Links sent automatically or by an administrator in that hour count too, but are never held back. |
 
 ## Bootstrap
 

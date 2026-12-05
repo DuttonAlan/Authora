@@ -110,12 +110,22 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
             query = query.Where(auditEvent => auditEvent.Type == exact || auditEvent.Type.StartsWith(area));
         }
 
+        // The hours start at the minute of 'from' (e.g. :30 for a client at +05:30): the times are shifted back by it,
+        // grouped by their UTC hour, and the hours shifted forward again.
+        var shift = from.Minute;
+
         // Grouped in the database, so only the counts are read, not the events.
         var rows = await query
+            .Select(auditEvent => new
+            {
+                Shifted = auditEvent.OccurredAt.AddMinutes(-shift),
+                auditEvent.Type,
+                auditEvent.Outcome
+            })
             .GroupBy(auditEvent => new
             {
-                auditEvent.OccurredAt.Date,
-                auditEvent.OccurredAt.Hour,
+                auditEvent.Shifted.Date,
+                auditEvent.Shifted.Hour,
                 auditEvent.Type,
                 auditEvent.Outcome
             })
@@ -124,7 +134,7 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
 
         return rows
             .Select(row => new AuditActivityBucket(
-                DateTime.SpecifyKind(row.Date, DateTimeKind.Utc).AddHours(row.Hour),
+                DateTime.SpecifyKind(row.Date, DateTimeKind.Utc).AddHours(row.Hour).AddMinutes(shift),
                 row.Type,
                 row.Outcome,
                 row.Count))

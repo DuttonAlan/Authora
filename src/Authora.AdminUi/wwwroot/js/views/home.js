@@ -137,8 +137,10 @@ function kpis(period, activity, users) {
                 upIsGood: false,
                 href: auditHref(period, { type: signIn, outcome: 'Failed' })
             }),
+            // Only tokens Clients get for themselves (client_credentials) are recorded in the audit log, not those for
+            // Users, so the label says so.
             tile({
-                label: 'Tokens issued',
+                label: 'Client tokens issued',
                 values: activity.current(tokenIssued, 'Succeeded'),
                 previous: activity.previousTotal(tokenIssued, 'Succeeded'),
                 range: period.range,
@@ -225,7 +227,8 @@ function periodOf(range) {
     return { range, previousDays: days.slice(0, range), days: days.slice(range), from: days[0] };
 }
 
-// The server counts per UTC hour; this adds the hours up into local days.
+// The server counts hours from 'from', the local midnight, so every hour lies within one local day, also at offsets
+// such as +05:30; this adds the hours up into those days.
 async function loadActivity(period) {
     const result = await api('GET', `/audit-events/activity${query({ from: period.from.toISOString(), to: new Date().toISOString() })}`);
     const allDays = [...period.previousDays, ...period.days];

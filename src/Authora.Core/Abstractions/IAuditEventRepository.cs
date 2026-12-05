@@ -34,9 +34,9 @@ public interface IAuditEventRepository
     public Task<AuditEventResponse?> GetLatest(string type, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Counts the events per hour, Type and outcome.
+    ///     Counts the events per hour, Type and outcome. The hours start at the minute of <paramref name="from"/>.
     /// </summary>
-    /// <param name="from">The start of the period (UTC), inclusive.</param>
+    /// <param name="from">The start of the period (UTC, on a full minute), inclusive.</param>
     /// <param name="to">The end of the period (UTC), exclusive.</param>
     /// <param name="type">A Type or an area (e.g. <c>account</c> for all <c>account.*</c> events), or null for all events.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>

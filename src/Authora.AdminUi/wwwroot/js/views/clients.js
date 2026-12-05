@@ -102,6 +102,11 @@ async function openRegister(context, trigger) {
         trigger.disabled = false;
     }
 
+    // The administrator left the page while the Scopes were loading: the page and its button were replaced.
+    if (!trigger.isConnected) {
+        return;
+    }
+
     formDialog({
         title: 'Register Client',
         description: 'An application that signs Users in with Authora, or an API that accepts its tokens.',

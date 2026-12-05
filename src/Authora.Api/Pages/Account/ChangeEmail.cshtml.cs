@@ -98,6 +98,11 @@ public sealed class ChangeEmailModel(
     public bool Changed { get; private set; }
 
     /// <summary>
+    ///     Whether the link to confirm the new address was not sent, because the User got too many in the last hour.
+    /// </summary>
+    public bool LinkHeldBack { get; private set; }
+
+    /// <summary>
     ///     Whether the User has a password to confirm the change with.
     /// </summary>
     public bool HasPassword { get; private set; } = true;
@@ -159,9 +164,11 @@ public sealed class ChangeEmailModel(
         switch (result)
         {
             case ChangeEmailResult.Changed:
+            case ChangeEmailResult.ChangedWithoutLink:
                 CurrentPassword = string.Empty;
                 NewEmail = NewEmail.Trim();
                 Changed = true;
+                LinkHeldBack = result == ChangeEmailResult.ChangedWithoutLink;
 
                 return Page();
 

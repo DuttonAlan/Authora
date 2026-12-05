@@ -19,9 +19,9 @@ public sealed class GetAuditActivityService(IAuditEventRepository auditEventRepo
     public static readonly TimeSpan MaxPeriod = TimeSpan.FromDays(92);
 
     /// <summary>
-    ///     Counts the events per hour, Type and outcome.
+    ///     Counts the events per hour, Type and outcome. The hours are counted from <paramref name="from"/>.
     /// </summary>
-    /// <param name="from">The start of the period, inclusive. Rounded down to the full hour.</param>
+    /// <param name="from">The start of the period, inclusive, and of the first hour. Rounded down to the full minute.</param>
     /// <param name="to">The end of the period, exclusive.</param>
     /// <param name="type">A Type (e.g. <c>account.sign-in</c>) or an area (e.g. <c>account</c>), or null for all events.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -33,14 +33,17 @@ public sealed class GetAuditActivityService(IAuditEventRepository auditEventRepo
         string? type = null,
         CancellationToken cancellationToken = default)
     {
-        var start = from.UtcDateTime;
-        start = new DateTime(start.Year, start.Month, start.Day, start.Hour, 0, 0, DateTimeKind.Utc);
-        var end = to.UtcDateTime;
-
-        if (start >= end)
+        // Checked before rounding, so a 'from' after 'to' within the same minute is rejected too.
+        if (from >= to)
         {
             throw new DomainValidationException("'from' must be before 'to'.", nameof(from));
         }
+
+        // Rounded down to the full minute, not the hour: the hours are counted from 'from', so a client in a time zone
+        // with an offset of e.g. +05:30 gets hours that start at its own full hours, and adds them up into its days.
+        var start = from.UtcDateTime;
+        start = new DateTime(start.Year, start.Month, start.Day, start.Hour, start.Minute, 0, DateTimeKind.Utc);
+        var end = to.UtcDateTime;
 
         if (end - start > MaxPeriod)
         {

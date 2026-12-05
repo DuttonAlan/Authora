@@ -75,7 +75,7 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 5017 | Information | User … confirmed their Email with a verification link | `email_verified` is `true` from now on. |
 | 5018 | Warning | An email verification link was not accepted: … | 14013 or 14014 has the reason. |
 | 5025 | Information | User … asked for a new email verification link, which was sent | At `/account/email-verification`; logged once the mail server accepted the email. |
-| 5026 | Warning | No email verification link was sent to User … at their request: … | Too many links in the last hour (`Authora:EmailVerification:MaxEmailsPerHour`), or the email could not be sent (14004 has the reason). |
+| 5026 | Warning | No email verification link was sent to User … at their request: … | Too many links in the last hour (`Authora:EmailVerification:MaxEmailsPerHour`), also for the link after an Email change at `/account/email`, or the email could not be sent (14004 has the reason). |
 | 5027 | Information | User …, who had no password, set one in Session … | E.g. after signing up through an identity provider; all other Sessions ended. |
 | 5028 | Information | User … changed their name | At `/account`. |
 | 5029 | Information | User … changed their Email in Session … | At `/account/email`. A new address is not verified until the User opens the link sent to it. |

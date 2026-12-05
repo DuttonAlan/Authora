@@ -146,6 +146,44 @@ public sealed class AccountProfileTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
+    public async Task ChangeEmail_BeyondTheLinksPerHour_ChangesTheAddress_WithoutAnotherLink()
+    {
+        var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
+        var session = await factory.CreateSessionAsync(userId);
+
+        // A change of case only keeps an unverified address unverified and sends a link each time, up to the limit (3).
+        string[] variants = [email.ToUpperInvariant(), email, email.ToUpperInvariant()];
+
+        foreach (var variant in variants)
+        {
+            var (sentStatus, sentPage) = await PostAsync(ChangeEmailModel.PagePath, session, [new("NewEmail", variant), new("CurrentPassword", Password)]);
+
+            Assert.Equal(HttpStatusCode.OK, sentStatus);
+            Assert.Contains("We sent a link to the new address", sentPage, StringComparison.Ordinal);
+        }
+
+        var (status, html) = await PostAsync(ChangeEmailModel.PagePath, session, [new("NewEmail", email), new("CurrentPassword", Password)]);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("Email address changed", html, StringComparison.Ordinal);
+        Assert.Contains("we did not send another one", html, StringComparison.Ordinal);
+        Assert.Equal(email, (await GetUserAsync(userId)).Email);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+            var links = await context.EmailTokens.AsNoTracking()
+                .CountAsync(token => token.UserId == userId && token.Purpose == EmailTokenPurpose.EmailVerification, TestContext.Current.CancellationToken);
+
+            Assert.Equal(variants.Length, links);
+        }
+
+        var notSent = Assert.Single(await GetEventsAsync(AuditEventTypes.Account.EmailVerificationRequested, userId));
+        Assert.Equal(AuditOutcome.Failed, notSent.Outcome);
+        Assert.Equal("Too many verification links in the last hour", notSent.Details);
+    }
+
+    [Fact]
     public async Task ChangeEmail_WithWrongPassword_KeepsAddress_AndCountsTheAttempt()
     {
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);

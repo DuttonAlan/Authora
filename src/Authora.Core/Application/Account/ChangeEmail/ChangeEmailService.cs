@@ -31,26 +31,35 @@ namespace Authora.Core.Application.Account.ChangeEmail;
 ///         the change, so the owner notices if someone else made it. Sessions and tokens stay valid: the User is the
 ///         same, and open email links stop working by themselves, because they are bound to the address.
 ///     </para>
+///     <para>
+///         The link counts towards <see cref="EmailVerificationOptions.MaxEmailsPerHour"/> like one the User requests,
+///         so repeated changes, e.g. of the case only, cannot flood a mailbox: beyond it, the Email is changed but no
+///         link is sent.
+///     </para>
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
 /// <param name="sessionRepository">An Instance of a ISessionRepository to check the current Session.</param>
 /// <param name="passwordHasher">The hasher to verify the current password.</param>
+/// <param name="emailTokenRepository">The repository to count the verification links already sent.</param>
 /// <param name="emailVerificationSender">Sends the link to confirm the new address.</param>
 /// <param name="emailQueue">Sends the notice to the old address in the background.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
 /// <param name="options">The sign-in settings with the lockout and the idle timeout.</param>
+/// <param name="verificationOptions">The email verification settings with the limit of links per hour.</param>
 /// <param name="auditLog">The audit log to record the change and failed attempts.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class ChangeEmailService(
     IUserRepository userRepository,
     ISessionRepository sessionRepository,
     IPasswordHasher passwordHasher,
+    IEmailTokenRepository emailTokenRepository,
     EmailVerificationSender emailVerificationSender,
     IEmailQueue emailQueue,
     IEmailSender emailSender,
     TimeProvider timeProvider,
     IOptions<SignInOptions> options,
+    IOptions<EmailVerificationOptions> verificationOptions,
     IAuditLog auditLog,
     ILogger<ChangeEmailService> logger)
 {
@@ -61,7 +70,7 @@ public sealed class ChangeEmailService(
     /// <param name="sessionId">Id of the Session the User changes the Email in.</param>
     /// <param name="request">The new Email and the current password.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>Whether the Email was changed, or why not.</returns>
+    /// <returns>Whether the Email was changed and the link sent, or why not.</returns>
     /// <exception cref="DomainValidationException">Thrown when the new Email is not valid.</exception>
     /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time, or another User took the Email at the same time.</exception>
     public async Task<ChangeEmailResult> ExecuteAsync(
@@ -140,23 +149,46 @@ public sealed class ChangeEmailService(
 
         logger.EmailChanged(user.Id, session.Id);
 
-        await SendEmailsAsync(user, oldEmail, now, cancellationToken);
+        var linkSent = await SendEmailsAsync(user, oldEmail, now, cancellationToken);
 
-        return ChangeEmailResult.Changed;
+        return linkSent ? ChangeEmailResult.Changed : ChangeEmailResult.ChangedWithoutLink;
     }
 
-    private async Task SendEmailsAsync(User user, string oldEmail, DateTime now, CancellationToken cancellationToken)
+    // Returns false if a link was due but held back by the limit per hour.
+    private async Task<bool> SendEmailsAsync(User user, string oldEmail, DateTime now, CancellationToken cancellationToken)
     {
         if (!emailSender.IsEnabled)
         {
-            return;
+            return true;
         }
+
+        var linkSent = true;
 
         if (!user.IsEmailVerified)
         {
-            // The User asked for the change, so the link is sent even if links are not sent automatically.
-            var verification = await emailVerificationSender.PrepareAsync(user, cancellationToken);
-            await emailVerificationSender.QueueAsync(user, verification, "the User changed their Email", cancellationToken);
+            // The User asked for the change, so the link is sent even if links are not sent automatically, but no
+            // more of them than the User may request. Links sent automatically or by an administrator count too.
+            var sentLastHour = await emailTokenRepository.CountEmailTokensIssuedSince(
+                user.Id,
+                EmailTokenPurpose.EmailVerification,
+                now - TimeSpan.FromHours(1),
+                cancellationToken);
+
+            if (sentLastHour >= verificationOptions.Value.MaxEmailsPerHour)
+            {
+                const string reason = "Too many verification links in the last hour";
+                logger.EmailVerificationRequestNotSent(user.Id, reason);
+
+                var notSent = AuditEntry.ForUser(AuditEventTypes.Account.EmailVerificationRequested, user.Id, reason);
+                await auditLog.RecordNowAsync(notSent with { Outcome = AuditOutcome.Failed }, cancellationToken);
+
+                linkSent = false;
+            }
+            else
+            {
+                var verification = await emailVerificationSender.PrepareAsync(user, cancellationToken);
+                await emailVerificationSender.QueueAsync(user, verification, "the User changed their Email", cancellationToken);
+            }
         }
 
         // Only if the address really changed; a change of case reaches the same mailbox.
@@ -165,6 +197,8 @@ public sealed class ChangeEmailService(
         {
             logger.EmailChangeNotificationNotQueued(user.Id);
         }
+
+        return linkSent;
     }
 
     private async Task<ChangeEmailResult> RecordWrongPasswordAsync(
@@ -258,5 +292,11 @@ public enum ChangeEmailResult
     /// <summary>
     ///     Another User has the new Email.
     /// </summary>
-    EmailTaken = 6
+    EmailTaken = 6,
+
+    /// <summary>
+    ///     The Email was changed, but the link to confirm it was not sent, because the User got
+    ///     <see cref="EmailVerificationOptions.MaxEmailsPerHour"/> links in the last hour. They request one later.
+    /// </summary>
+    ChangedWithoutLink = 7
 }

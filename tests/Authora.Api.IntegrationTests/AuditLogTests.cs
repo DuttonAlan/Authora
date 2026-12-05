@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -226,36 +227,41 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
     }
 
     [Fact]
-    public async Task Activity_CountsEventsPerHourTypeAndOutcome()
+    public async Task Activity_CountsEventsPerHourTypeAndOutcome_FromTheMinuteOfFrom()
     {
         var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
         var area = $"test-{Guid.NewGuid():N}";
         var signIn = $"{area}.sign-in";
-        var hour = DateTime.UtcNow.AddDays(-10);
-        hour = new DateTime(hour.Year, hour.Month, hour.Day, hour.Hour, 0, 0, DateTimeKind.Utc);
+        var fullHour = DateTime.UtcNow.AddDays(-10);
+
+        // The hours start at :30, as for a client at +05:30 that asks from its midnight.
+        var hour = new DateTime(fullHour.Year, fullHour.Month, fullHour.Day, fullHour.Hour, 30, 0, DateTimeKind.Utc);
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
             context.AuditEvents.AddRange(
                 AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddMinutes(5), null, null, null, null, null, null),
-                AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddMinutes(55), null, null, null, null, null, null),
+                AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddMinutes(59), null, null, null, null, null, null),
                 AuditEvent.Create(signIn, AuditOutcome.Failed, hour.AddMinutes(30), null, null, null, null, null, null),
                 AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddHours(1), null, null, null, null, null, null),
                 AuditEvent.Create($"{area}.other", AuditOutcome.Succeeded, hour.AddMinutes(10), null, null, null, null, null, null),
                 // Outside the period.
+                AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddMinutes(-1), null, null, null, null, null, null),
                 AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddHours(2), null, null, null, null, null, null));
             await context.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
+        // In the local time of the client, with seconds, which are cut off.
+        var from = new DateTimeOffset(hour.AddSeconds(15)).ToOffset(new TimeSpan(5, 30, 0));
+
         using var response = await SendAsync(
             HttpMethod.Get,
-            $"/api/audit-events/activity?type={area}&from={hour.AddMinutes(20):O}&to={hour.AddHours(2):O}",
+            $"/api/audit-events/activity?type={area}&from={Uri.EscapeDataString(from.ToString("O", CultureInfo.InvariantCulture))}&to={hour.AddHours(2):O}",
             adminToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var activity = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
 
-        // 'from' is rounded down to the full hour, so the event at :05 counts.
         Assert.Equal(hour, activity.GetProperty("from").GetDateTime().ToUniversalTime());
 
         var buckets = activity.GetProperty("buckets").EnumerateArray()
@@ -279,6 +285,7 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
     [Theory]
     [InlineData("to=2026-10-01T00:00:00Z")]
     [InlineData("from=2026-10-02T00:00:00Z&to=2026-10-01T00:00:00Z")]
+    [InlineData("from=2026-10-01T12:50:00Z&to=2026-10-01T12:10:00Z")]
     [InlineData("from=2026-01-01T00:00:00Z&to=2026-06-01T00:00:00Z")]
     [InlineData("from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00Z&type=user%25")]
     public async Task Activity_WithInvalidCriteria_IsRejected(string criteria)
