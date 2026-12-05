@@ -225,6 +225,78 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
         Assert.Equal([recent.Id], remaining);
     }
 
+    [Fact]
+    public async Task Activity_CountsEventsPerHourTypeAndOutcome()
+    {
+        var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+        var area = $"test-{Guid.NewGuid():N}";
+        var signIn = $"{area}.sign-in";
+        var hour = DateTime.UtcNow.AddDays(-10);
+        hour = new DateTime(hour.Year, hour.Month, hour.Day, hour.Hour, 0, 0, DateTimeKind.Utc);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+            context.AuditEvents.AddRange(
+                AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddMinutes(5), null, null, null, null, null, null),
+                AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddMinutes(55), null, null, null, null, null, null),
+                AuditEvent.Create(signIn, AuditOutcome.Failed, hour.AddMinutes(30), null, null, null, null, null, null),
+                AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddHours(1), null, null, null, null, null, null),
+                AuditEvent.Create($"{area}.other", AuditOutcome.Succeeded, hour.AddMinutes(10), null, null, null, null, null, null),
+                // Outside the period.
+                AuditEvent.Create(signIn, AuditOutcome.Succeeded, hour.AddHours(2), null, null, null, null, null, null));
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        using var response = await SendAsync(
+            HttpMethod.Get,
+            $"/api/audit-events/activity?type={area}&from={hour.AddMinutes(20):O}&to={hour.AddHours(2):O}",
+            adminToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var activity = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+
+        // 'from' is rounded down to the full hour, so the event at :05 counts.
+        Assert.Equal(hour, activity.GetProperty("from").GetDateTime().ToUniversalTime());
+
+        var buckets = activity.GetProperty("buckets").EnumerateArray()
+            .Select(bucket => (
+                Hour: bucket.GetProperty("hour").GetDateTime().ToUniversalTime(),
+                Type: bucket.GetProperty("type").GetString(),
+                Outcome: bucket.GetProperty("outcome").GetString(),
+                Count: bucket.GetProperty("count").GetInt32()))
+            .ToList();
+
+        Assert.Equal(
+            [
+                (hour, $"{area}.other", "Succeeded", 1),
+                (hour, signIn, "Succeeded", 2),
+                (hour, signIn, "Failed", 1),
+                (hour.AddHours(1), signIn, "Succeeded", 1)
+            ],
+            buckets);
+    }
+
+    [Theory]
+    [InlineData("to=2026-10-01T00:00:00Z")]
+    [InlineData("from=2026-10-02T00:00:00Z&to=2026-10-01T00:00:00Z")]
+    [InlineData("from=2026-01-01T00:00:00Z&to=2026-06-01T00:00:00Z")]
+    [InlineData("from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00Z&type=user%25")]
+    public async Task Activity_WithInvalidCriteria_IsRejected(string criteria)
+    {
+        var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+
+        await AssertStatusAsync(HttpStatusCode.BadRequest, HttpMethod.Get, $"/api/audit-events/activity?{criteria}", adminToken);
+    }
+
+    [Fact]
+    public async Task Activity_WithoutPermission_IsForbidden()
+    {
+        var userId = await factory.CreateUserAsync(PermissionNames.Users.Read);
+        var token = await factory.IssueAccessTokenAsync(userId, [AdminApiScope.Name]);
+
+        await AssertStatusAsync(HttpStatusCode.Forbidden, HttpMethod.Get, "/api/audit-events/activity?from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00Z", token);
+    }
+
     private async Task<HttpResponseMessage> SignInAsync(string email, string password)
     {
         string antiforgeryToken;

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Paging;
 
@@ -31,4 +32,18 @@ public interface IAuditEventRepository
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The newest event, or null.</returns>
     public Task<AuditEventResponse?> GetLatest(string type, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Counts the events per hour, Type and outcome.
+    /// </summary>
+    /// <param name="from">The start of the period (UTC), inclusive.</param>
+    /// <param name="to">The end of the period (UTC), exclusive.</param>
+    /// <param name="type">A Type or an area (e.g. <c>account</c> for all <c>account.*</c> events), or null for all events.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The counts of the hours with events, oldest first.</returns>
+    public Task<IReadOnlyList<AuditActivityBucket>> CountPerHour(
+        DateTime from,
+        DateTime to,
+        string? type,
+        CancellationToken cancellationToken = default);
 }

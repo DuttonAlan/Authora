@@ -71,6 +71,12 @@ The admin interface is a *first-party* Client, so administrators are never asked
 
 Some values the interface can only write, never read: the Client Secrets of identity providers go to the API in a password field and come back only as "Set" or "None", and new Client Secrets of Authora's own Clients are shown once.
 
+## The overview
+
+The start page shows how Authora is used: sign-ins, failed sign-ins, issued tokens and new Users over the last 7, 14 or 30 days, each compared with the period before, a chart of sign-ins per day and the areas of the audit log with the most events. It reads them from the audit log (`GET /api/audit-events/activity`, see [Audit events](../reference/audit-events.md#activity)), which counts per UTC hour, so the browser can add the hours up into the days of the administrator's time zone. Without `audit.read` the page shows only the size of the directory.
+
+The charts are HTML and CSS, without a chart library. Each has a table view, and the stacked chart can be read with the arrow keys, so no value is reachable only by hovering. Their two colors are their own (`--chart-*` in `admin.css`), checked for color blindness against the light and the dark surface, so a custom accent color cannot make succeeded and failed hard to tell apart.
+
 ## No build step
 
 The interface is plain HTML, CSS and JavaScript modules in `src/Authora.AdminUi/wwwroot`, with no framework and no build step. That project only packages them: Authora.Api serves them under `/admin/` and holds the backend (`AdminUiController`, `Api/AdminUi`). A publish copies them to `wwwroot/admin` of the API; run from the build output, e.g. with `dotnet run` or in the tests, they are read from the project (`UseStaticWebAssets` in `Program.cs`). All content is inserted as text, never as HTML, so names from the API cannot inject markup. The small code base and the absence of third-party scripts keep the attack surface small.

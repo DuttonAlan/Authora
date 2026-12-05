@@ -58,6 +58,30 @@ The Email of the acting User and the name of the acting Client are looked up whe
 | `from`, `to` | `from` ≤ time < `to`, ISO 8601 with offset, e.g. `2026-10-01T00:00:00Z`. |
 | `page`, `pageSize` | Page from 1; 1 to 200 events per page, default 50. |
 
+## Activity
+
+`GET /api/audit-events/activity`, Permission `audit.read`. Counts the events per hour, type and outcome, e.g. for charts of sign-ins per day. The admin interface shows its overview with it.
+
+| Parameter | Meaning |
+|---|---|
+| `from`, `to` | Required. `from` ≤ time < `to`, ISO 8601 with offset. `from` is rounded down to the full hour; the period may be at most 92 days long. |
+| `type` | Optional. A type (`account.sign-in`) or an area (`account` matches `account.*`); all events if left out. |
+
+The counts are per UTC hour, so a client can add them up into the days of its own time zone. Hours without events are left out:
+
+```json
+{
+  "from": "2026-11-21T00:00:00Z",
+  "to": "2026-12-05T00:00:00Z",
+  "buckets": [
+    { "hour": "2026-12-04T09:00:00Z", "type": "account.sign-in", "outcome": "Succeeded", "count": 42 },
+    { "hour": "2026-12-04T09:00:00Z", "type": "account.sign-in", "outcome": "Failed", "count": 3 }
+  ]
+}
+```
+
+`400` if `from` or `to` is missing, `from` is not before `to`, or the period is longer than 92 days.
+
 ## Verification
 
 `GET /api/audit-events/verification`, Permission `audit.verify`. Recomputes the hash chain from its first remaining link.

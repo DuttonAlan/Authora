@@ -2,7 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-import { confirmDialog, h, toast } from '../dom.js';
+import { confirmDialog, h, replace, table, toast } from '../dom.js';
 import { icon } from '../icons.js';
 
 /**
@@ -112,4 +112,100 @@ function readBase64(file) {
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
     });
+}
+
+/**
+ * A list with a search field and filters above it. The lists that use it are not paged, so it filters in the
+ * browser while you type. The filters are kept in the address without loading the page again, so a reload, a
+ * bookmark and the back link of a detail page show the list as it was left.
+ * @param {object} context The context of the view.
+ * @param {object} options The list.
+ * @param {object[]} options.rows All rows.
+ * @param {object[]} options.columns The columns, see table() in dom.js.
+ * @param {(row: object) => string} [options.href] The address of a row's page.
+ * @param {string} options.empty The text if there are no rows at all.
+ * @param {string} options.placeholder The placeholder of the search field, e.g. "Search by name".
+ * @param {(row: object) => (string|null|undefined)[]} options.searchIn The texts of a row the search looks in.
+ * @param {{ name: string, label: string, all: string, options: { value: string, label: string }[], test: (row: object, value: string) => boolean }[]} [options.filters] The filters, each a select.
+ * @returns {HTMLElement} The panel with the filters and the table.
+ */
+export function filteredTable(context, { rows, columns, href, empty, placeholder, searchIn, filters = [] }) {
+    const searchInput = h('input', {
+        type: 'search',
+        value: context.parameters.get('search') ?? '',
+        placeholder,
+        'aria-label': 'Search',
+        onInput: () => update()
+    });
+
+    const selects = filters.map(filter => {
+        const current = context.parameters.get(filter.name) ?? '';
+
+        return h('select', { 'aria-label': filter.label, onChange: () => update() },
+            h('option', { value: '' }, filter.all),
+            filter.options.map(option => h('option', { value: option.value, selected: option.value === current }, option.label)));
+    });
+
+    const clear = h('button', {
+        type: 'button',
+        class: 'small',
+        onClick: () => {
+            searchInput.value = '';
+            selects.forEach(select => { select.value = ''; });
+            update();
+            searchInput.focus();
+        }
+    }, 'Clear filters');
+    const count = h('span', { class: 'filter-count', 'aria-live': 'polite' });
+    const results = h('div', {});
+
+    function update(initial = false) {
+        const terms = searchInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const active = filters.map((filter, index) => [filter, selects[index].value]).filter(([, value]) => value !== '');
+
+        // Every word must appear in one of the texts, so "shop web" finds "Shop Web App".
+        const matches = rows.filter(row => {
+            const text = searchIn(row).filter(Boolean).join(' ').toLowerCase();
+            return terms.every(term => text.includes(term)) && active.every(([filter, value]) => filter.test(row, value));
+        });
+
+        const filtered = terms.length > 0 || active.length > 0;
+        clear.hidden = !filtered;
+        count.textContent = filtered ? `${matches.length} of ${rows.length}` : `${rows.length} in total`;
+        replace(results, table(columns, matches, { href, empty: filtered ? 'Nothing matches the filters.' : empty }));
+        // The first pass shows what the address already says; by then the User may also have moved on to another page.
+        if (!initial) {
+            keepInAddress(searchInput.value.trim(), active);
+        }
+    }
+
+    function keepInAddress(search, active) {
+        const [path] = window.location.hash.replace(/^#/, '').split('?');
+        const parameters = new URLSearchParams();
+
+        if (search) {
+            parameters.set('search', search);
+        }
+
+        for (const [filter, value] of active) {
+            parameters.set(filter.name, value);
+        }
+
+        const target = `#${path}${parameters.size > 0 ? `?${parameters}` : ''}`;
+
+        // replaceState does not fire hashchange, so the page is not loaded again.
+        if (target !== window.location.hash) {
+            history.replaceState(history.state, '', target);
+        }
+    }
+
+    const toolbar = h('div', { class: 'toolbar-row list-filters', role: 'search' },
+        h('div', { class: 'search-field' }, icon('search'), searchInput),
+        selects,
+        clear,
+        count);
+
+    update(true);
+
+    return h('section', { class: 'panel flush' }, toolbar, results);
 }

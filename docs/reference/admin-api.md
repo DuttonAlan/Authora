@@ -165,6 +165,7 @@ The appearance of the sign-in, consent and account pages: one for the whole serv
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/audit-events` | `audit.read` | Search the audit log, see [Audit events](audit-events.md#search). |
+| `GET /api/audit-events/activity` | `audit.read` | Count the events per hour, type and outcome, see [Audit events](audit-events.md#activity). |
 | `GET /api/audit-events/verification` | `audit.verify` | Verify the hash chain, see [Audit events](audit-events.md#verification). |
 | `GET /health/details` | `health.read` | Full health report, see [Health checks](health-checks.md). |
 

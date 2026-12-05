@@ -3,8 +3,8 @@
 // See the LICENSE file in the project root for license information.
 
 import { api } from '../api.js';
-import { badge, button, copyable, details, entityHeader, form, formatDate, h, hint, initials, pageHeader, panel, table } from '../dom.js';
-import { auditLink, confirmed, emptyToNull, run } from './common.js';
+import { badge, button, copyable, details, entityHeader, form, formatDate, formDialog, h, hint, initials, pageHeader, panel } from '../dom.js';
+import { auditLink, confirmed, emptyToNull, filteredTable, run } from './common.js';
 
 const presets = [
     { value: 'Generic', label: 'OpenID Connect provider' },
@@ -22,16 +22,38 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Identity providers', 'Users with a linked account sign in through these providers, in this order on the sign-in page.',
-            canManage ? button('New provider', () => context.navigate('/identity-providers?new=1'), 'primary') : null),
-        context.parameters.has('new') && canManage ? createPanel(context) : null,
-        h('section', { class: 'panel flush' }, table([
-            { label: 'Provider', render: provider => provider.name },
-            { label: 'Slug', render: provider => h('code', { class: 'token', text: provider.slug }) },
-            { label: 'Issuer', class: 'secondary', render: provider => provider.issuer },
-            { label: 'Linked accounts', render: provider => String(provider.linkedIdentities) },
-            { label: 'Sign-up', render: provider => signUpBadge(provider) },
-            { label: 'Status', render: provider => statusBadge(provider) }
-        ], providers, { href: provider => `#/identity-providers/${provider.id}`, empty: 'No identity providers exist yet.' })));
+            canManage ? button('New provider', () => openCreate(context), 'primary') : null),
+        filteredTable(context, {
+            rows: providers,
+            columns: [
+                { label: 'Provider', render: provider => provider.name },
+                { label: 'Slug', render: provider => h('code', { class: 'token', text: provider.slug }) },
+                { label: 'Issuer', class: 'secondary', render: provider => provider.issuer },
+                { label: 'Linked accounts', render: provider => String(provider.linkedIdentities) },
+                { label: 'Sign-up', render: provider => signUpBadge(provider) },
+                { label: 'Status', render: provider => statusBadge(provider) }
+            ],
+            href: provider => `#/identity-providers/${provider.id}`,
+            empty: 'No identity providers exist yet.',
+            placeholder: 'Search by name, slug or Issuer',
+            searchIn: provider => [provider.name, provider.slug, provider.issuer],
+            filters: [
+                {
+                    name: 'status',
+                    label: 'Status',
+                    all: 'All statuses',
+                    options: [{ value: 'enabled', label: 'Enabled' }, { value: 'disabled', label: 'Disabled' }],
+                    test: (provider, value) => provider.isEnabled === (value === 'enabled')
+                },
+                {
+                    name: 'signUp',
+                    label: 'Sign-up',
+                    all: 'Sign-up on or off',
+                    options: [{ value: 'on', label: 'Sign-up on' }, { value: 'off', label: 'Sign-up off' }],
+                    test: (provider, value) => provider.allowSignUp === (value === 'on')
+                }
+            ]
+        }));
 }
 
 function statusBadge(provider) {
@@ -50,8 +72,16 @@ function domainsOf(value) {
     return value.split(/[\s,;]+/).filter(domain => domain.length > 0);
 }
 
-function createPanel(context) {
-    return panel('New identity provider', form([
+function openCreate(context) {
+    formDialog({
+        title: 'New identity provider',
+        description: 'Users with a linked account can then sign in through it.',
+        content: close => createForm(context, close)
+    });
+}
+
+function createForm(context, close) {
+    return form([
         { name: 'preset', label: 'Kind', type: 'select', value: 'Generic', options: presets, help: 'Google always uses the Issuer https://accounts.google.com.' },
         { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'Shown on the button of the sign-in page, e.g. "Google".' },
         { name: 'slug', label: 'Slug', required: true, maxLength: 50, help: 'Lowercase letters, digits and hyphens, e.g. google. Part of the Redirect URI, so it cannot be changed later.' },
@@ -73,9 +103,10 @@ function createPanel(context) {
         }), 'The identity provider was created. Register its Redirect URI at the provider.');
 
         if (created) {
+            close();
             context.navigate(`/identity-providers/${created.id}`);
         }
-    }, { onCancel: () => context.navigate('/identity-providers') }));
+    }, { onCancel: close });
 }
 
 /**

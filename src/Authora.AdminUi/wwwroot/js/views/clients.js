@@ -4,8 +4,8 @@
 
 import { api } from '../api.js';
 import { basePath } from '../auth.js';
-import { badge, button, copyable, details, entityHeader, form, formatDate, h, hint, initials, onceOnlyValue, pageHeader, panel, table } from '../dom.js';
-import { auditLink, confirmed, emptyToNull, imageField, run } from './common.js';
+import { badge, button, copyable, details, entityHeader, form, formatDate, formDialog, h, hint, initials, onceOnlyValue, pageHeader, panel, table, toast } from '../dom.js';
+import { auditLink, confirmed, emptyToNull, filteredTable, imageField, run } from './common.js';
 
 const grantTypes = [
     { value: 'authorization_code', label: 'Authorization Code' },
@@ -35,19 +35,48 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Clients', 'Applications that sign Users in with Authora.',
-            context.can('clients.create') ? button('Register Client', () => context.navigate('/clients?new=1'), 'primary') : null),
-        context.parameters.has('new') && context.can('clients.create') ? await registerPanel(context) : null,
-        h('section', { class: 'panel flush' }, table([
-            {
-                label: 'Client', render: client => h('span', { class: 'person' },
-                    h('span', { class: 'avatar square', 'aria-hidden': 'true', text: initials(client.name).toUpperCase() }),
-                    h('span', { class: 'person-text' },
-                        h('span', { class: 'person-name', text: client.name }),
-                        h('code', { class: 'person-email', text: client.id })))
-            },
-            { label: 'Type', render: client => client.type },
-            { label: 'Status', render: client => statusBadge(client.status) }
-        ], clients, { href: client => `#/clients/${client.id}`, empty: 'No Clients exist yet. Register one to let an application sign Users in.' })));
+            context.can('clients.create') ? button('Register Client', event => openRegister(context, event.currentTarget), 'primary') : null),
+        filteredTable(context, {
+            rows: clients,
+            columns: [
+                {
+                    label: 'Client', render: client => h('span', { class: 'person' },
+                        h('span', { class: 'avatar square', 'aria-hidden': 'true', text: initials(client.name).toUpperCase() }),
+                        h('span', { class: 'person-text' },
+                            h('span', { class: 'person-name', text: client.name }),
+                            h('code', { class: 'person-email', text: client.id })))
+                },
+                { label: 'Type', render: client => h('span', { class: 'badge-row' }, client.type, client.resourceIdentifier ? badge('API') : null) },
+                { label: 'Status', render: client => statusBadge(client.status) }
+            ],
+            href: client => `#/clients/${client.id}`,
+            empty: 'No Clients exist yet. Register one to let an application sign Users in.',
+            placeholder: 'Search by name, Client Id or Resource Identifier',
+            searchIn: client => [client.name, client.id, client.resourceIdentifier],
+            filters: [
+                {
+                    name: 'type',
+                    label: 'Type',
+                    all: 'All types',
+                    options: [{ value: 'Public', label: 'Public' }, { value: 'Confidential', label: 'Confidential' }],
+                    test: (client, value) => client.type === value
+                },
+                {
+                    name: 'status',
+                    label: 'Status',
+                    all: 'All statuses',
+                    options: [{ value: 'Enabled', label: 'Enabled' }, { value: 'Disabled', label: 'Disabled' }],
+                    test: (client, value) => client.status === value
+                },
+                {
+                    name: 'kind',
+                    label: 'Kind',
+                    all: 'Apps and APIs',
+                    options: [{ value: 'app', label: 'Applications' }, { value: 'api', label: 'APIs' }],
+                    test: (client, value) => (client.resourceIdentifier !== null && client.resourceIdentifier !== undefined) === (value === 'api')
+                }
+            ]
+        }));
 }
 
 /**
@@ -59,9 +88,29 @@ export function statusBadge(status) {
     return badge(status, status === 'Enabled' ? 'ok' : 'bad');
 }
 
-async function registerPanel(context) {
-    const scopes = context.can('scopes.read') ? await api('GET', '/scopes') : [];
+// The Scopes are loaded first, so the button waits until the form is complete.
+async function openRegister(context, trigger) {
+    trigger.disabled = true;
+    let scopes;
 
+    try {
+        scopes = context.can('scopes.read') ? await api('GET', '/scopes') : [];
+    } catch (error) {
+        toast(error.message, 'error');
+        return;
+    } finally {
+        trigger.disabled = false;
+    }
+
+    formDialog({
+        title: 'Register Client',
+        description: 'An application that signs Users in with Authora, or an API that accepts its tokens.',
+        wide: true,
+        content: close => registerForm(context, scopes, close)
+    });
+}
+
+function registerForm(context, scopes, close) {
     const element = form([
         { name: 'name', label: 'Name', required: true, maxLength: 100 },
         {
@@ -93,9 +142,10 @@ async function registerPanel(context) {
 
         if (registered) {
             issuedSecret = registered.secret ? { clientId: registered.id, secret: registered.secret.secret } : null;
+            close();
             context.navigate(`/clients/${registered.id}`);
         }
-    }, { onCancel: () => context.navigate('/clients') });
+    }, { onCancel: close });
 
     // Client Credentials is only for Confidential Clients: hide and clear it while Public is selected.
     const type = element.querySelector('select[name="type"]');
@@ -112,7 +162,7 @@ async function registerPanel(context) {
     type.addEventListener('change', showGrantTypes);
     showGrantTypes();
 
-    return panel('Register Client', element);
+    return element;
 }
 
 function lines(text) {
@@ -360,17 +410,29 @@ function apiRolesPanel(context, client, apiRoles, canUpdate) {
             }
         ], apiRoles, { empty: 'The API defines no Roles.' }),
         canUpdate && client.resourceIdentifier
-            ? h('div', { class: 'subsection' },
-                h('h3', { text: 'New Role' }),
-                form([
-                    { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'As the API sees it in the roles claim, e.g. manager. Cannot be changed later.' },
-                    { name: 'displayName', label: 'Display name', required: true, maxLength: 100 },
-                    { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
-                ], 'Create Role', values => run(
-                    () => api('POST', `/clients/${client.id}/api-roles`, { ...values, description: emptyToNull(values.description) }),
-                    'The Role was created.',
-                    context)))
+            ? h('div', { class: 'button-row panel-actions' }, button('New Role', () => openCreateApiRole(context, client)))
             : null);
+}
+
+function openCreateApiRole(context, client) {
+    formDialog({
+        title: 'New Role',
+        description: `A Role of ${client.name}, for Users and Groups.`,
+        content: close => form([
+            { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'As the API sees it in the roles claim, e.g. manager. Cannot be changed later.' },
+            { name: 'displayName', label: 'Display name', required: true, maxLength: 100 },
+            { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
+        ], 'Create Role', async values => {
+            const created = await run(
+                () => api('POST', `/clients/${client.id}/api-roles`, { ...values, description: emptyToNull(values.description) }),
+                'The Role was created.');
+
+            if (created !== undefined) {
+                close();
+                await context.reload();
+            }
+        }, { onCancel: close })
+    });
 }
 
 function clientActions(context, client) {
