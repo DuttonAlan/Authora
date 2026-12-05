@@ -46,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- For contributors: the admin interface moved from `src/Authora.Api/wwwroot/admin` to its own project `src/Authora.AdminUi`. Its address (`/admin/`), headers and the published files (`wwwroot/admin`) are unchanged.
 - Simpler look for the sign-in, consent and account pages: one column, thin lines, no decoration, in Authora's indigo and cool greys. The account pages get a top bar with Security, Connected apps and Sign out, and *Account and security* shows the session, two-step verification, password, connected applications and linked accounts as sections with their state.
 - Introspection reports an Access Token as active to the Client it was issued to and to the Clients in its audience, no longer to every Client that serves one of its Scopes.
 - The admin API and UserInfo accept only Access Tokens with Authora (`{Issuer}/api`) in their audience (`401 invalid_token` otherwise).

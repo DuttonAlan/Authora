@@ -45,6 +45,11 @@ using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// The admin interface lives in Authora.AdminUi as static web assets under /admin/. A publish copies them to
+// wwwroot/admin; run from the build output, in any environment and in tests, they are read from that project.
+// Without the manifest of the build output, as in a publish, this does nothing.
+builder.WebHost.UseStaticWebAssets();
+
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen(options =>
 {

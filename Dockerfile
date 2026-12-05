@@ -13,6 +13,7 @@ WORKDIR /source
 
 # Restore in its own layer, so it is only repeated when a project file changes.
 COPY global.json Authora.slnx .editorconfig ./
+COPY src/Authora.AdminUi/Authora.AdminUi.csproj src/Authora.AdminUi/
 COPY src/Authora.Api/Authora.Api.csproj src/Authora.Api/
 COPY src/Authora.Core/Authora.Core.csproj src/Authora.Core/
 COPY src/Authora.Infrastructure/Authora.Infrastructure.csproj src/Authora.Infrastructure/
