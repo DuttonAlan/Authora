@@ -3,8 +3,9 @@
 // See the LICENSE file in the project root for license information.
 
 import { api } from '../api.js';
+import { basePath } from '../auth.js';
 import { badge, button, copyable, details, entityHeader, form, formatDate, h, hint, initials, onceOnlyValue, pageHeader, panel, table } from '../dom.js';
-import { auditLink, confirmed, emptyToNull, run } from './common.js';
+import { auditLink, confirmed, emptyToNull, imageField, run } from './common.js';
 
 const grantTypes = [
     { value: 'authorization_code', label: 'Authorization Code' },
@@ -216,10 +217,55 @@ export async function detail(context, id) {
             ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context))) : null),
         redirectUrisPanel(context, client, canUpdate),
         postLogoutRedirectUrisPanel(context, client, canUpdate),
+        presentationPanel(context, client, canUpdate),
         scopesPanel(context, client, scopes, canUpdate),
         client.type === 'Confidential' ? apiPanel(context, client, canUpdate) : null,
         client.resourceIdentifier || apiRoles.length > 0 ? apiRolesPanel(context, client, apiRoles, canUpdate) : null,
         client.type === 'Confidential' ? secretsPanel(context, client) : null);
+}
+
+// How the application appears to Users on the sign-in and consent pages: its logo and links (RFC 7591 client_uri,
+// logo_uri, policy_uri and tos_uri). Authora serves the logo itself, so the pages load no images from other sites.
+function presentationPanel(context, client, canUpdate) {
+    const logo = client.logoUrl
+        ? h('div', { class: 'logo-current' }, h('img', { src: `${basePath()}${client.logoUrl}`, alt: `Logo of ${client.name}` }))
+        : h('p', { class: 'empty', text: 'No logo. The name is shown alone.' });
+
+    if (!canUpdate) {
+        return panel('Sign-in page',
+            hint('What Users see about this application when they sign in or allow it access.'),
+            logo,
+            details([
+                ['Homepage', client.clientUri ?? '–'],
+                ['Privacy policy', client.policyUri ?? '–'],
+                ['Terms of service', client.tosUri ?? '–']
+            ]));
+    }
+
+    return panel('Sign-in page',
+        hint('What Users see about this application when they sign in or allow it access.'),
+        logo,
+        imageField({
+            id: `client-logo-${client.id}`,
+            label: client.logoUrl ? 'Replace logo' : 'Upload logo',
+            help: 'PNG, JPEG or WebP, at most 256 KiB, ideally square. SVG is not accepted, because it can contain scripts.',
+            maxBytes: 256 * 1024,
+            onImage: image => run(() => api('PUT', `/clients/${client.id}/logo`, { image }), 'The logo was saved.', context)
+        }),
+        client.logoUrl ? h('div', { class: 'button-row' }, button('Remove logo', async () => {
+            if (await confirmed('Remove', `Remove the logo of ${client.name}?`)) {
+                run(() => api('DELETE', `/clients/${client.id}/logo`), 'The logo was removed.', context);
+            }
+        }, 'destructive')) : null,
+        h('div', { class: 'subsection' }, form([
+            { name: 'clientUri', label: 'Homepage', type: 'url', maxLength: 2048, value: client.clientUri, placeholder: 'https://notes.example.com', help: 'The name of the application links to it.' },
+            { name: 'policyUri', label: 'Privacy policy', type: 'url', maxLength: 2048, value: client.policyUri, placeholder: 'https://notes.example.com/privacy' },
+            { name: 'tosUri', label: 'Terms of service', type: 'url', maxLength: 2048, value: client.tosUri, placeholder: 'https://notes.example.com/terms', help: 'HTTPS links only. Users see them before they allow access.' }
+        ], 'Save links', values => run(() => api('PUT', `/clients/${client.id}/presentation`, {
+            clientUri: emptyToNull(values.clientUri),
+            policyUri: emptyToNull(values.policyUri),
+            tosUri: emptyToNull(values.tosUri)
+        }), 'The links were saved.', context))));
 }
 
 // A Confidential Client with a Resource Identifier is an API (RFC 8707): other Clients name it with the resource

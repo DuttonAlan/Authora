@@ -179,9 +179,8 @@ strong {
 /* The application the User signs in to, see _SignInTarget.cshtml. */
 .sign-in-target {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
+    align-items: flex-start;
+    gap: 12px;
     margin: 0 0 12px;
     padding: 10px 12px;
     border: 1px solid var(--border);
@@ -189,12 +188,157 @@ strong {
     background: var(--surface);
 }
 
-.sign-in-target-origin {
+.sign-in-target-logo {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius);
+    object-fit: contain;
+}
+
+.sign-in-target-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    min-width: 0;
+    margin: 0;
+}
+
+.sign-in-target-origin,
+.sign-in-target-links {
     flex-basis: 100%;
+}
+
+.sign-in-target-origin {
     color: var(--muted);
     font-family: var(--mono);
     font-size: 0.85rem;
     overflow-wrap: anywhere;
+}
+
+.sign-in-target-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    font-size: 0.85rem;
+}
+
+.consent-logo {
+    display: block;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 16px;
+    border-radius: var(--radius);
+    object-fit: contain;
+}
+
+/* The links of the Branding at the bottom of every page, see _Footer.cshtml. */
+.site-footer {
+    padding: 20px;
+    font-size: 0.85rem;
+}
+
+.site-footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 20px;
+}
+
+.site-footer a {
+    color: var(--muted);
+}
+
+.site-footer a:hover {
+    color: var(--text);
+}
+
+.account-shell .site-footer {
+    max-width: 720px;
+    margin: 0 auto;
+    border-top: 1px solid var(--border);
+}
+
+/* Layouts of the flows. The column and its footer fill the height, so the footer stays at the bottom. */
+.flow-column {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.flow-main {
+    flex: 1 0 auto;
+}
+
+/* Card: the column on a card, over the background image if there is one. */
+.layout-card {
+    background: var(--background) var(--background-image, none) center / cover no-repeat fixed;
+}
+
+.layout-card .flow-main {
+    flex-grow: 0;
+    max-width: 440px;
+    margin: 10vh auto 24px;
+    padding: 36px 32px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.5);
+    background: var(--background);
+}
+
+.layout-card .flow-column {
+    justify-content: space-between;
+}
+
+/* The links must stay readable on the image. */
+.layout-card .site-footer nav {
+    width: fit-content;
+    margin: 0 auto;
+    padding: 6px 16px;
+    border-radius: var(--radius);
+    background: var(--background);
+}
+
+/* Split: the image, or the accent color with the product name, on the left; the column on the right. */
+.layout-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.flow-aside {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: flex-end;
+    height: 100vh;
+    padding: 48px;
+    background: var(--accent) var(--background-image, none) center / cover no-repeat;
+}
+
+.flow-aside-name {
+    margin: 0;
+    color: var(--on-accent);
+    font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+
+@media (max-width: 899px) {
+    .layout-split {
+        display: block;
+    }
+
+    .flow-aside {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .layout-card .flow-main {
+        margin-top: 24px;
+        padding: 28px 20px;
+    }
 }
 
 .topbar {

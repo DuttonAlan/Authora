@@ -19,4 +19,10 @@ internal static partial class AppearanceLog
 
     [LoggerMessage(EventId = 23003, Level = LogLevel.Information, Message = "The logo of the Branding was removed.")]
     public static partial void BrandingLogoRemoved(this ILogger logger);
+
+    [LoggerMessage(EventId = 23004, Level = LogLevel.Information, Message = "A background image ({ContentType}, {Size} bytes) was set for the Branding.")]
+    public static partial void BrandingBackgroundChanged(this ILogger logger, string contentType, int size);
+
+    [LoggerMessage(EventId = 23005, Level = LogLevel.Information, Message = "The background image of the Branding was removed.")]
+    public static partial void BrandingBackgroundRemoved(this ILogger logger);
 }

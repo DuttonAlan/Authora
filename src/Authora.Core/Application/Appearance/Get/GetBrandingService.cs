@@ -19,6 +19,11 @@ public sealed class GetBrandingService(IBrandingRepository brandingRepository)
     public const string LogoPath = "/branding/logo";
 
     /// <summary>
+    ///     The path the background image is served at, see <see cref="GetBrandingResponse.BackgroundUrl"/>.
+    /// </summary>
+    public const string BackgroundPath = "/branding/background";
+
+    /// <summary>
     ///     Gets the Branding, or the defaults if it was never changed.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -34,8 +39,14 @@ public sealed class GetBrandingService(IBrandingRepository brandingRepository)
             branding.NeutralTone,
             branding.CornerStyle,
             branding.ColorScheme,
+            branding.Layout,
+            branding.PrivacyUrl,
+            branding.TermsUrl,
+            branding.SupportUrl,
             branding.LogoContentType,
             snapshot.HasLogo ? $"{LogoPath}?v={snapshot.Version}" : null,
+            branding.BackgroundContentType,
+            snapshot.HasBackground ? $"{BackgroundPath}?v={snapshot.Version}" : null,
             branding.ModifiedAt);
     }
 }

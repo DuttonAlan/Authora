@@ -505,7 +505,7 @@ public static class AuditEventTypes
     /// </summary>
     public static class Branding
     {
-        /// <summary>The product name, the accent color, the greys, the corners or the color scheme was changed.</summary>
+        /// <summary>The product name, the colors, the corners, the color scheme, the layout or the footer links were changed.</summary>
         public const string Updated = "branding.updated";
 
         /// <summary>A logo was uploaded; the Details name its type and size.</summary>
@@ -513,6 +513,12 @@ public static class AuditEventTypes
 
         /// <summary>The logo was removed.</summary>
         public const string LogoRemoved = "branding.logo-removed";
+
+        /// <summary>A background image was uploaded; the Details name its type and size.</summary>
+        public const string BackgroundChanged = "branding.background-changed";
+
+        /// <summary>The background image was removed.</summary>
+        public const string BackgroundRemoved = "branding.background-removed";
     }
 
     /// <summary>

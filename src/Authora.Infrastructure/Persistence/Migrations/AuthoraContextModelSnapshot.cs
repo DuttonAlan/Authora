@@ -319,6 +319,13 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(7)
                         .HasColumnType("character varying(7)");
 
+                    b.Property<byte[]>("Background")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("BackgroundContentType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<int>("ColorScheme")
                         .HasColumnType("integer");
 
@@ -327,6 +334,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Layout")
+                        .HasColumnType("integer");
 
                     b.Property<byte[]>("Logo")
                         .HasColumnType("bytea");
@@ -341,10 +351,22 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<int>("NeutralTone")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PrivacyUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
                     b.Property<string>("ProductName")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<string>("SupportUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("TermsUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
 
                     b.HasKey("Id");
 
@@ -375,6 +397,10 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)");
 
+                    b.Property<string>("ClientUri")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -396,6 +422,10 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PolicyUri")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
 
                     b.Property<int>("RefreshTokenTTL")
                         .HasColumnType("integer");
@@ -419,6 +449,10 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<string>("TosUri")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
                     b.Property<int>("Type")
                         .HasColumnType("integer");
 
@@ -428,6 +462,36 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("clients", "identity");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.ClientLogo", b =>
+                {
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("ClientId");
+
+                    b.ToTable("client_logos", "identity");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.ClientSecret", b =>
@@ -1483,6 +1547,15 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Navigation("PostLogoutRedirectUris");
 
                     b.Navigation("RedirectUris");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.ClientLogo", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.Client", null)
+                        .WithOne()
+                        .HasForeignKey("Authora.Core.Domain.Entities.ClientLogo", "ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.ClientSecret", b =>

@@ -15,10 +15,12 @@ namespace Authora.Core.Application.Clients.Get;
 ///     The Service to get a Client.
 /// </summary>
 /// <param name="clientRepository">An Instance of a IClientRepository to get a Client.</param>
+/// <param name="clientLogoRepository">An Instance of a IClientLogoRepository to find the version of the logo.</param>
 /// <param name="timeProvider">The TimeProvider to decide whether Secrets are active.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer, to recognize the Client of the admin interface.</param>
 public sealed class GetClientService(
     IClientRepository clientRepository,
+    IClientLogoRepository clientLogoRepository,
     TimeProvider timeProvider,
     IOptions<OAuthOptions> oauthOptions)
 {
@@ -39,6 +41,7 @@ public sealed class GetClientService(
             return null;
         }
 
+        var logoVersion = await clientLogoRepository.GetLogoVersion(client.Id, cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
         var scopes = client.AllowedScopes
@@ -87,6 +90,10 @@ public sealed class GetClientService(
             servedScopes,
             secrets,
             client.CreatedAt,
-            client.ModifiedAt);
+            client.ModifiedAt,
+            client.ClientUri,
+            client.PolicyUri,
+            client.TosUri,
+            logoVersion is null ? null : ClientLogoPath.For(client.Id, logoVersion));
     }
 }

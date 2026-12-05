@@ -68,6 +68,64 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
     }
 
     [Fact]
+    public async Task LayoutFooterAndBackground_AreShownOnThePages()
+    {
+        using var background = await SendAsync(HttpMethod.Put, "/api/branding/background", new { image = Convert.ToBase64String(Png) }, PermissionNames.Branding.Update);
+        Assert.Equal(HttpStatusCode.NoContent, background.StatusCode);
+
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName = "Acme Login",
+            accentColor = "#3451b2",
+            neutralTone = "Cool",
+            cornerStyle = "Rounded",
+            colorScheme = "System",
+            layout = "Split",
+            privacyUrl = "https://example.com/privacy",
+            termsUrl = (string?)null,
+            supportUrl = "mailto:help@example.com"
+        }, PermissionNames.Branding.Update);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var login = await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken);
+        Assert.Contains("<body class=\"flow-shell layout-split\">", login, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"flow-aside\" aria-hidden=\"true\">", login, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"https://example.com/privacy\" target=\"_blank\" rel=\"noopener noreferrer\">Privacy</a>", login, StringComparison.Ordinal);
+        Assert.Contains("<a href=\"mailto:help@example.com\" target=\"_blank\" rel=\"noopener noreferrer\">Help</a>", login, StringComparison.Ordinal);
+        Assert.DoesNotContain(">Terms</a>", login, StringComparison.Ordinal);
+
+        // The stylesheet points to the background image, which Authora serves itself.
+        var css = await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken);
+        Assert.Matches("--background-image: url\\(\"/branding/background\\?v=[0-9a-f]{16}\"\\);", css);
+
+        using var image = await _client.GetAsync("/branding/background", TestContext.Current.CancellationToken);
+        Assert.Equal("image/png", image.Content.Headers.ContentType?.MediaType);
+
+        using var remove = await SendAsync(HttpMethod.Delete, "/api/branding/background", null, PermissionNames.Branding.Update);
+        Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
+        Assert.Contains("--background-image: none;", await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("http://example.com/privacy")]
+    public async Task Update_WithUnsafeFooterLink_IsRejected(string privacyUrl)
+    {
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName = "Authora",
+            accentColor = "#3451b2",
+            neutralTone = "Cool",
+            cornerStyle = "Rounded",
+            colorScheme = "System",
+            layout = "Centered",
+            privacyUrl
+        }, PermissionNames.Branding.Update);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Update_WithTooLightAccent_IsRejectedWithReadableSuggestion()
     {
         using var response = await SendAsync(HttpMethod.Put, "/api/branding", new

@@ -22,7 +22,9 @@ using Authora.Core.Application.Account.VerifyEmail;
 using Authora.Core.Application.AdminUi.GetSettings;
 using Authora.Core.Application.Appearance;
 using Authora.Core.Application.Appearance.Get;
+using Authora.Core.Application.Appearance.RemoveBackground;
 using Authora.Core.Application.Appearance.RemoveLogo;
+using Authora.Core.Application.Appearance.SetBackground;
 using Authora.Core.Application.Appearance.SetLogo;
 using Authora.Core.Application.Appearance.Update;
 using Authora.Core.Application.ApiRoles.Create;
@@ -46,12 +48,15 @@ using Authora.Core.Application.Clients.Enable;
 using Authora.Core.Application.Clients.Get;
 using Authora.Core.Application.Clients.GetAll;
 using Authora.Core.Application.Clients.Register;
+using Authora.Core.Application.Clients.RemoveLogo;
 using Authora.Core.Application.Clients.RemovePostLogoutRedirectUri;
 using Authora.Core.Application.Clients.RemoveRedirectUri;
 using Authora.Core.Application.Clients.RevokeSecret;
 using Authora.Core.Application.Clients.SetFirstParty;
+using Authora.Core.Application.Clients.SetLogo;
 using Authora.Core.Application.Clients.SetMfaRequired;
 using Authora.Core.Application.Clients.SetPkceOptional;
+using Authora.Core.Application.Clients.SetPresentation;
 using Authora.Core.Application.Clients.ServeScope;
 using Authora.Core.Application.Clients.StopServingScope;
 using Authora.Core.Application.Clients.Update;
@@ -202,6 +207,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<UpdateBrandingService>();
         serviceCollection.AddTransient<SetBrandingLogoService>();
         serviceCollection.AddTransient<RemoveBrandingLogoService>();
+        serviceCollection.AddTransient<SetBrandingBackgroundService>();
+        serviceCollection.AddTransient<RemoveBrandingBackgroundService>();
         serviceCollection.AddTransient<GetSignInTargetService>();
 
         // Second factors register themselves as ISecondFactor; without any, signing in needs the password only.
@@ -312,6 +319,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<RemoveRedirectUriService>();
         serviceCollection.AddTransient<RevokeClientSecretService>();
         serviceCollection.AddTransient<UpdateClientService>();
+        serviceCollection.AddTransient<SetClientPresentationService>();
+        serviceCollection.AddTransient<SetClientLogoService>();
+        serviceCollection.AddTransient<RemoveClientLogoService>();
 
         serviceCollection.AddTransient<CheckConsentService>();
         serviceCollection.AddTransient<ConsentRevoker>();

@@ -54,6 +54,11 @@ public sealed class Branding
     public const int LogoMaxBytes = 256 * 1024;
 
     /// <summary>
+    ///     Maximum size of the background image in bytes: 1 MiB.
+    /// </summary>
+    public const int BackgroundMaxBytes = 1024 * 1024;
+
+    /// <summary>
     ///     Used by EF Core to materialize the Branding from the database.
     /// </summary>
     private Branding()
@@ -92,6 +97,26 @@ public sealed class Branding
     public ColorScheme ColorScheme { get; private set; } = ColorScheme.System;
 
     /// <summary>
+    ///     How the sign-in, consent and sign-out pages are laid out.
+    /// </summary>
+    public PageLayout Layout { get; private set; } = PageLayout.Centered;
+
+    /// <summary>
+    ///     The link to the privacy policy, shown at the bottom of every page, or null.
+    /// </summary>
+    public string? PrivacyUrl { get; private set; }
+
+    /// <summary>
+    ///     The link to the terms of use, shown at the bottom of every page, or null.
+    /// </summary>
+    public string? TermsUrl { get; private set; }
+
+    /// <summary>
+    ///     The link or <c>mailto:</c> address for help, shown at the bottom of every page, or null.
+    /// </summary>
+    public string? SupportUrl { get; private set; }
+
+    /// <summary>
     ///     The logo image, or null if the product name is shown alone. Set via <see cref="SetLogo(byte[])"/>.
     /// </summary>
     public byte[]? Logo { get; private set; }
@@ -100,6 +125,17 @@ public sealed class Branding
     ///     The media type of the <see cref="Logo"/>: <c>image/png</c>, <c>image/jpeg</c> or <c>image/webp</c>.
     /// </summary>
     public string? LogoContentType { get; private set; }
+
+    /// <summary>
+    ///     The background image of the <see cref="PageLayout.Card"/> and <see cref="PageLayout.Split"/> layouts, or null.
+    ///     Set via <see cref="SetBackground(byte[])"/>.
+    /// </summary>
+    public byte[]? Background { get; private set; }
+
+    /// <summary>
+    ///     The media type of the <see cref="Background"/>.
+    /// </summary>
+    public string? BackgroundContentType { get; private set; }
 
     /// <summary>
     ///     Point in time (UTC) when the Branding was first saved.
@@ -168,22 +204,38 @@ public sealed class Branding
     }
 
     /// <summary>
-    ///     Sets the greys, the corners and whether the pages are light or dark.
+    ///     Sets the greys, the corners, whether the pages are light or dark, and the layout.
     /// </summary>
     /// <param name="neutralTone">The greys.</param>
     /// <param name="cornerStyle">The corners.</param>
     /// <param name="colorScheme">Light, dark or following the system.</param>
+    /// <param name="layout">The layout of the sign-in pages.</param>
     /// <exception cref="DomainValidationException">Thrown when a value is not defined.</exception>
-    public void SetStyle(NeutralTone neutralTone, CornerStyle cornerStyle, ColorScheme colorScheme)
+    public void SetStyle(NeutralTone neutralTone, CornerStyle cornerStyle, ColorScheme colorScheme, PageLayout layout)
     {
-        if (!Enum.IsDefined(neutralTone) || !Enum.IsDefined(cornerStyle) || !Enum.IsDefined(colorScheme))
+        if (!Enum.IsDefined(neutralTone) || !Enum.IsDefined(cornerStyle) || !Enum.IsDefined(colorScheme) || !Enum.IsDefined(layout))
         {
-            throw new DomainValidationException("Neutral tone, corner style or color scheme is not supported.");
+            throw new DomainValidationException("Neutral tone, corner style, color scheme or layout is not supported.");
         }
 
         NeutralTone = neutralTone;
         CornerStyle = cornerStyle;
         ColorScheme = colorScheme;
+        Layout = layout;
+    }
+
+    /// <summary>
+    ///     Sets the links at the bottom of every page. A null or empty link removes it.
+    /// </summary>
+    /// <param name="privacyUrl">The privacy policy: an absolute HTTPS link.</param>
+    /// <param name="termsUrl">The terms of use: an absolute HTTPS link.</param>
+    /// <param name="supportUrl">Help: an absolute HTTPS link or a <c>mailto:</c> address.</param>
+    /// <exception cref="DomainValidationException">Thrown when a link is too long or of another kind.</exception>
+    public void SetFooterLinks(string? privacyUrl, string? termsUrl, string? supportUrl)
+    {
+        PrivacyUrl = WebLink.Normalize(privacyUrl, "Privacy policy link", nameof(privacyUrl));
+        TermsUrl = WebLink.Normalize(termsUrl, "Terms of use link", nameof(termsUrl));
+        SupportUrl = WebLink.Normalize(supportUrl, "Support link", nameof(supportUrl), allowMailto: true);
     }
 
     /// <summary>
@@ -193,23 +245,28 @@ public sealed class Branding
     /// <exception cref="DomainValidationException">Thrown when the image is empty, too large or of another type.</exception>
     public void SetLogo(byte[] image)
     {
-        ArgumentNullException.ThrowIfNull(image);
-
-        if (image.Length == 0)
-        {
-            throw new DomainValidationException("The logo is empty.", nameof(image));
-        }
-
-        if (image.Length > LogoMaxBytes)
-        {
-            throw new DomainValidationException(
-                $"The logo must not be larger than {LogoMaxBytes / 1024} KiB.",
-                nameof(image));
-        }
-
-        LogoContentType = DetectImageType(image)
-            ?? throw new DomainValidationException("The logo must be a PNG, JPEG or WebP image.", nameof(image));
+        LogoContentType = ImageFile.GetContentType(image, LogoMaxBytes, "The logo", nameof(image));
         Logo = image;
+    }
+
+    /// <summary>
+    ///     Sets the background image. Its type is recognized from its content.
+    /// </summary>
+    /// <param name="image">The image: PNG, JPEG or WebP, at most <see cref="BackgroundMaxBytes"/>.</param>
+    /// <exception cref="DomainValidationException">Thrown when the image is empty, too large or of another type.</exception>
+    public void SetBackground(byte[] image)
+    {
+        BackgroundContentType = ImageFile.GetContentType(image, BackgroundMaxBytes, "The background image", nameof(image));
+        Background = image;
+    }
+
+    /// <summary>
+    ///     Removes the background image.
+    /// </summary>
+    public void RemoveBackground()
+    {
+        Background = null;
+        BackgroundContentType = null;
     }
 
     /// <summary>
@@ -239,26 +296,5 @@ public sealed class Branding
         }
 
         return RgbColor.Black;
-    }
-
-    private static string? DetectImageType(ReadOnlySpan<byte> image)
-    {
-        if (image.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
-        {
-            return "image/png";
-        }
-
-        if (image.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]))
-        {
-            return "image/jpeg";
-        }
-
-        // RIFF, then the size in four bytes, then WEBP.
-        if (image.Length >= 12 && image.StartsWith("RIFF"u8) && image[8..12].SequenceEqual("WEBP"u8))
-        {
-            return "image/webp";
-        }
-
-        return null;
     }
 }

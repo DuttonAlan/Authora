@@ -53,18 +53,22 @@ public static class BrandingStylesheet
 
         var radius = string.Create(CultureInfo.InvariantCulture, $"{Radius(branding.CornerStyle)}px");
 
+        // Only Authora's own path with a hexadecimal version, so nothing can break out of url(). It must stay absolute:
+        // a url() in a custom property resolves against the stylesheet that uses it (site.css), not this one.
+        var backgroundImage = BrandingEndpoints.GetBackgroundUrl(branding) is { } backgroundUrl ? $"url(\"{backgroundUrl}\")" : "none";
+
         switch (branding.ColorScheme)
         {
             case ColorScheme.Light:
-                AppendBlock(css, PagesSelector, [("color-scheme", "light"), ("--radius", radius), .. All(light)]);
+                AppendBlock(css, PagesSelector, [("color-scheme", "light"), ("--radius", radius), ("--background-image", backgroundImage), .. All(light)]);
                 AppendMedia(css, MoreContrastMedia, MoreContrast(dark: false));
                 break;
             case ColorScheme.Dark:
-                AppendBlock(css, PagesSelector, [("color-scheme", "dark"), ("--radius", radius), .. All(dark)]);
+                AppendBlock(css, PagesSelector, [("color-scheme", "dark"), ("--radius", radius), ("--background-image", backgroundImage), .. All(dark)]);
                 AppendMedia(css, MoreContrastMedia, MoreContrast(dark: true));
                 break;
             default:
-                AppendBlock(css, PagesSelector, [("color-scheme", "light dark"), ("--radius", radius), .. All(light)]);
+                AppendBlock(css, PagesSelector, [("color-scheme", "light dark"), ("--radius", radius), ("--background-image", backgroundImage), .. All(light)]);
                 AppendMedia(css, DarkMedia, All(dark));
                 AppendMedia(css, MoreContrastMedia, MoreContrast(dark: false));
                 AppendMedia(css, $"{MoreContrastMedia} and (prefers-color-scheme: dark)", MoreContrast(dark: true));

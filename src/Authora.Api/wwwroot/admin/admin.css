@@ -1871,7 +1871,7 @@ a.attention:hover {
     max-height: 56px;
 }
 
-.brand-preview {
+.brand-preview-frame {
     --p-background: #f5f7fa;
     --p-surface: #ffffff;
     --p-text: #171b22;
@@ -1880,15 +1880,59 @@ a.attention:hover {
     --p-border-strong: #c9cfd9;
     --p-accent: #3451b2;
     --p-radius: 8px;
+    --p-background-image: none;
 
     display: grid;
-    gap: 6px;
-    padding: 24px 22px;
+    overflow: hidden;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: var(--p-background);
     color: var(--p-text);
     color-scheme: light;
+}
+
+.brand-preview {
+    display: grid;
+    gap: 6px;
+    padding: 24px 22px;
+}
+
+/* Card: the column on a card over the background image. */
+.preview-card {
+    padding: 28px 18px;
+    background: var(--p-background) var(--p-background-image) center / cover no-repeat;
+}
+
+.preview-card .brand-preview {
+    border: 1px solid var(--p-border);
+    border-radius: calc(var(--p-radius) * 1.5);
+    background: var(--p-background);
+}
+
+/* Split: the background image or the accent on the left. */
+.preview-split {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+}
+
+.brand-preview-aside {
+    display: none;
+}
+
+.preview-split .brand-preview-aside {
+    display: flex;
+    align-items: flex-end;
+    padding: 16px;
+    background: var(--p-accent) var(--p-background-image) center / cover no-repeat;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.brand-preview-footer {
+    margin-top: 10px;
+    color: var(--p-muted);
+    font-size: 12px;
+    text-align: center;
 }
 
 .brand-preview p {

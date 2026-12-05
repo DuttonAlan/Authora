@@ -1,12 +1,20 @@
 @using Authora.Api.Appearance
+@using Authora.Core.Domain.Enums
 @inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
 @{
     // Pages that set ViewData["Shell"] = "account" are account settings for a signed-in User: they get a top bar with
-    // the account navigation. Every other page is a step of a flow (sign-in, consent, sign-out) and gets one column.
+    // the account navigation. Every other page is a step of a flow (sign-in, consent, sign-out) and gets the layout of
+    // the Branding: one column, a card, or split with the background image.
     var isAccount = ViewData["Shell"] as string == "account";
     var path = Context.Request.Path;
     var branding = await BrandingCache.GetAsync(Context.RequestAborted);
     var logoUrl = BrandingEndpoints.GetLogoUrl(branding);
+    var layoutClass = branding.Layout switch
+    {
+        PageLayout.Card => "layout-card",
+        PageLayout.Split => "layout-split",
+        _ => "layout-centered"
+    };
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -46,21 +54,35 @@
         <main class="account-main">
             @RenderBody()
         </main>
+        <partial name="_Footer" model="branding" />
     </body>
 }
 else
 {
-    <body class="flow-shell">
-        <main class="flow-main">
-            <p class="brand">
-                @if (logoUrl is not null)
+    <body class="flow-shell @layoutClass">
+        @if (branding.Layout == PageLayout.Split)
+        {
+            @* The background image, or the accent color with the product name; decoration only. *@
+            <div class="flow-aside" aria-hidden="true">
+                @if (!branding.HasBackground)
                 {
-                    <img src="@logoUrl" alt="" />
+                    <p class="flow-aside-name">@branding.ProductName</p>
                 }
-                <span>@branding.ProductName</span>
-            </p>
-            @RenderBody()
-        </main>
+            </div>
+        }
+        <div class="flow-column">
+            <main class="flow-main">
+                <p class="brand">
+                    @if (logoUrl is not null)
+                    {
+                        <img src="@logoUrl" alt="" />
+                    }
+                    <span>@branding.ProductName</span>
+                </p>
+                @RenderBody()
+            </main>
+            <partial name="_Footer" model="branding" />
+        </div>
     </body>
 }
 </html>

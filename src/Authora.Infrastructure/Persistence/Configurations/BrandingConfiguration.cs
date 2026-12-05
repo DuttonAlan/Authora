@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Domain.Entities;
+using Authora.Core.Domain.ValueObjects;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -42,7 +43,22 @@ public sealed class BrandingConfiguration : IEntityTypeConfiguration<Branding>
         builder.Property(x => x.ColorScheme)
             .IsRequired();
 
+        builder.Property(x => x.Layout)
+            .IsRequired();
+
+        builder.Property(x => x.PrivacyUrl)
+            .HasMaxLength(WebLink.MaxLength);
+
+        builder.Property(x => x.TermsUrl)
+            .HasMaxLength(WebLink.MaxLength);
+
+        builder.Property(x => x.SupportUrl)
+            .HasMaxLength(WebLink.MaxLength);
+
         builder.Property(x => x.LogoContentType)
+            .HasMaxLength(32);
+
+        builder.Property(x => x.BackgroundContentType)
             .HasMaxLength(32);
 
         builder.Property(x => x.CreatedAt)

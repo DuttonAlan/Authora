@@ -4,12 +4,11 @@
 
 import { api } from '../api.js';
 import { basePath } from '../auth.js';
-import { button, formatDate, h, hint, pageHeader, panel, replace, toast } from '../dom.js';
-import { auditLink, confirmed, run } from './common.js';
+import { button, formatDate, h, hint, pageHeader, panel, replace } from '../dom.js';
+import { auditLink, confirmed, emptyToNull, imageField, run } from './common.js';
 
 // The same rule as the server (Branding.MinimumAccentContrast): white text on the accent must stay readable.
 const minimumContrast = 4.5;
-const logoMaxBytes = 256 * 1024;
 
 // The light greys of each tone, as the server derives them (BrandingPalette), for the preview.
 const tones = {
@@ -36,8 +35,27 @@ export async function show(context) {
         h('div', { class: 'appearance' },
             h('div', { class: 'stack' },
                 stylePanel(context, branding, canUpdate, preview),
-                logoPanel(context, branding, canUpdate)),
-            panel('Preview', hint('The light appearance of the sign-in page, as Users see it once you save.'), preview.element)));
+                imagePanel(context, branding, canUpdate, {
+                    title: 'Logo',
+                    hint: 'Shown next to the product name and as the icon of the browser tab.',
+                    url: branding.logoUrl,
+                    empty: 'No logo. The product name is shown alone.',
+                    help: 'PNG, JPEG or WebP, at most 256 KiB. A wide logo about 28 pixels tall works best. SVG is not accepted, because it can contain scripts.',
+                    maxBytes: 256 * 1024,
+                    path: '/branding/logo',
+                    noun: 'logo'
+                }),
+                imagePanel(context, branding, canUpdate, {
+                    title: 'Background image',
+                    hint: 'Shown by the Card and Split layouts. The Split layout shows the accent color without one.',
+                    url: branding.backgroundUrl,
+                    empty: 'No background image.',
+                    help: 'PNG, JPEG or WebP, at most 1 MiB. A calm photo or pattern about 1600 pixels wide works best.',
+                    maxBytes: 1024 * 1024,
+                    path: '/branding/background',
+                    noun: 'background image'
+                })),
+            panel('Preview', hint('The light appearance of the sign-in page on a wide screen, as Users see it once you save.'), preview.element)));
 }
 
 function stylePanel(context, branding, canUpdate, preview) {
@@ -48,6 +66,10 @@ function stylePanel(context, branding, canUpdate, preview) {
     const tone = select('neutralTone', branding.neutralTone, [['Warm', 'Warm, like paper'], ['Neutral', 'Neutral grey'], ['Cool', 'Cool, slightly blue']], canUpdate);
     const corners = select('cornerStyle', branding.cornerStyle, [['Sharp', 'Sharp'], ['Rounded', 'Rounded'], ['Round', 'Round']], canUpdate);
     const scheme = select('colorScheme', branding.colorScheme, [['System', 'Follow the system'], ['Light', 'Always light'], ['Dark', 'Always dark']], canUpdate);
+    const layout = select('layout', branding.layout, [['Centered', 'Centered column'], ['Card', 'Card on the background'], ['Split', 'Split with the background']], canUpdate);
+    const privacy = link('privacyUrl', branding.privacyUrl, 'https://example.com/privacy', canUpdate);
+    const terms = link('termsUrl', branding.termsUrl, 'https://example.com/terms', canUpdate);
+    const support = link('supportUrl', branding.supportUrl, 'https://example.com/help or mailto:help@example.com', canUpdate);
 
     const update = () => {
         const accent = colorText.value.trim().toLowerCase();
@@ -57,7 +79,14 @@ function stylePanel(context, branding, canUpdate, preview) {
             colorPicker.value = accent;
         }
 
-        preview.update({ productName: productName.value.trim() || branding.productName, accent: valid ? accent : null, tone: tone.value, corners: corners.value });
+        preview.update({
+            productName: productName.value.trim() || branding.productName,
+            accent: valid ? accent : null,
+            tone: tone.value,
+            corners: corners.value,
+            layout: layout.value,
+            links: [[privacy, 'Privacy'], [terms, 'Terms'], [support, 'Help']].filter(([input]) => input.value.trim()).map(([, label]) => label)
+        });
         showContrast(contrast, valid ? accent : null, suggestion => {
             colorText.value = suggestion;
             update();
@@ -69,7 +98,7 @@ function stylePanel(context, branding, canUpdate, preview) {
         update();
     });
 
-    for (const input of [productName, colorText, tone, corners, scheme]) {
+    for (const input of [productName, colorText, tone, corners, scheme, layout, privacy, terms, support]) {
         input.addEventListener('input', update);
     }
 
@@ -84,6 +113,12 @@ function stylePanel(context, branding, canUpdate, preview) {
         field(tone.id, 'Greys', tone, 'The tone of backgrounds, lines and secondary text.'),
         field(corners.id, 'Corners', corners),
         field(scheme.id, 'Light or dark', scheme, 'The admin interface always follows the system.'),
+        field(layout.id, 'Layout', layout, 'For the sign-in, consent and sign-out pages. On narrow screens, Split shows the column only.'),
+        h('div', { class: 'subsection' },
+            h('h3', { text: 'Links at the bottom of every page' }),
+            field(privacy.id, 'Privacy policy', privacy),
+            field(terms.id, 'Terms of use', terms),
+            field(support.id, 'Help', support, 'HTTPS links; Help may also be a mailto: address. Leave a field empty to hide the link.')),
         canUpdate ? h('div', { class: 'button-row form-actions' }, h('button', { type: 'submit', class: 'primary' }, 'Save')) : null);
 
     element.addEventListener('submit', event => {
@@ -93,7 +128,11 @@ function stylePanel(context, branding, canUpdate, preview) {
             accentColor: colorText.value.trim(),
             neutralTone: tone.value,
             cornerStyle: corners.value,
-            colorScheme: scheme.value
+            colorScheme: scheme.value,
+            layout: layout.value,
+            privacyUrl: emptyToNull(privacy.value),
+            termsUrl: emptyToNull(terms.value),
+            supportUrl: emptyToNull(support.value)
         }), 'The appearance was saved. The pages show it at once.', context);
     });
 
@@ -102,54 +141,41 @@ function stylePanel(context, branding, canUpdate, preview) {
         element);
 }
 
-function logoPanel(context, branding, canUpdate) {
-    const current = branding.logoUrl
-        ? h('div', { class: 'logo-current' }, h('img', { src: `${basePath()}${branding.logoUrl}`, alt: 'Current logo' }))
-        : h('p', { class: 'empty', text: 'No logo. The product name is shown alone.' });
+// The logo or the background image: the current one, a file field to replace it, and a button to remove it.
+function imagePanel(context, branding, canUpdate, { title, hint: text, url, empty, help, maxBytes, path, noun }) {
+    const current = url
+        ? h('div', { class: 'logo-current' }, h('img', { src: `${basePath()}${url}`, alt: `Current ${noun}` }))
+        : h('p', { class: 'empty', text: empty });
 
-    const file = h('input', { id: 'branding-logo', type: 'file', accept: 'image/png,image/jpeg,image/webp', disabled: !canUpdate, 'aria-describedby': 'branding-logo-help' });
-
-    file.addEventListener('change', async () => {
-        const chosen = file.files?.[0];
-
-        if (!chosen) {
-            return;
-        }
-
-        if (chosen.size > logoMaxBytes) {
-            toast('The logo must not be larger than 256 KiB.', 'error');
-            file.value = '';
-            return;
-        }
-
-        const image = await readBase64(chosen);
-        await run(() => api('PUT', '/branding/logo', { image }), 'The logo was saved.', context);
-    });
-
-    return panel('Logo',
-        hint('Shown next to the product name and as the icon of the browser tab.'),
+    return panel(title,
+        hint(text),
         current,
-        canUpdate ? h('div', { class: 'field' },
-            h('label', { for: 'branding-logo', text: branding.logoUrl ? 'Replace logo' : 'Upload logo' }),
-            file,
-            h('p', { class: 'help', id: 'branding-logo-help', text: 'PNG, JPEG or WebP, at most 256 KiB. A wide logo about 28 pixels tall works best. SVG is not accepted, because it can contain scripts.' })) : null,
-        canUpdate && branding.logoUrl ? h('div', { class: 'button-row panel-actions' },
-            button('Remove logo', async () => {
-                if (await confirmed('Remove', 'Remove the logo? The product name is shown alone.')) {
-                    run(() => api('DELETE', '/branding/logo'), 'The logo was removed.', context);
+        canUpdate ? imageField({
+            id: `branding-${noun.replace(' ', '-')}`,
+            label: url ? `Replace ${noun}` : `Upload ${noun}`,
+            help,
+            maxBytes,
+            onImage: image => run(() => api('PUT', path, { image }), `The ${noun} was saved.`, context)
+        }) : null,
+        canUpdate && url ? h('div', { class: 'button-row panel-actions' },
+            button(`Remove ${noun}`, async () => {
+                if (await confirmed('Remove', `Remove the ${noun}?`)) {
+                    run(() => api('DELETE', path), `The ${noun} was removed.`, context);
                 }
             }, 'destructive')) : null);
 }
 
 /**
- * A small sign-in page in the colors being edited. The colors are set as custom properties through the CSS object
- * model, which the Content Security Policy allows, unlike style attributes.
+ * A small sign-in page in the colors and layout being edited. The colors are set as custom properties through the
+ * CSS object model, which the Content Security Policy allows, unlike style attributes.
  */
 function previewCard(branding) {
     const name = h('span', { text: branding.productName });
     const logo = branding.logoUrl ? h('img', { src: `${basePath()}${branding.logoUrl}`, alt: '' }) : null;
+    const asideName = h('span', { text: branding.productName });
+    const footer = h('p', { class: 'brand-preview-footer' });
 
-    const element = h('div', { class: 'brand-preview', 'aria-hidden': 'true' },
+    const card = h('div', { class: 'brand-preview' },
         h('p', { class: 'brand-preview-name' }, logo, name),
         h('p', { class: 'brand-preview-title', text: 'Sign in' }),
         h('p', { class: 'brand-preview-target' }, h('span', { text: 'Continue to ' }), h('strong', { text: 'Notes App' }), h('span', { class: 'brand-preview-origin', text: 'https://notes.example.com' })),
@@ -158,13 +184,27 @@ function previewCard(branding) {
         h('span', { class: 'brand-preview-label', text: 'Password' }),
         h('span', { class: 'brand-preview-input', text: '••••••••' }),
         h('span', { class: 'brand-preview-button', text: 'Sign in' }),
-        h('span', { class: 'brand-preview-link', text: 'Forgot password?' }));
+        h('span', { class: 'brand-preview-link', text: 'Forgot password?' }),
+        footer);
+
+    const element = h('div', { class: 'brand-preview-frame', 'aria-hidden': 'true' },
+        h('div', { class: 'brand-preview-aside' }, branding.backgroundUrl ? null : asideName),
+        card);
+
+    if (branding.backgroundUrl) {
+        element.style.setProperty('--p-background-image', `url("${basePath()}${branding.backgroundUrl}")`);
+    }
 
     return {
         element,
-        update({ productName, accent, tone, corners }) {
+        update({ productName, accent, tone, corners, layout, links }) {
             name.textContent = productName;
-            const greys = tones[tone] ?? tones.Warm;
+            asideName.textContent = productName;
+            replace(footer, links.join(' · '));
+            footer.hidden = links.length === 0;
+            element.className = `brand-preview-frame preview-${layout.toLowerCase()}`;
+
+            const greys = tones[tone] ?? tones.Cool;
 
             for (const [key, value] of Object.entries(greys)) {
                 element.style.setProperty(`--p-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, value);
@@ -208,18 +248,13 @@ function field(id, label, input, help) {
         help ? h('p', { class: 'help', text: help }) : null);
 }
 
+function link(name, value, placeholder, canUpdate) {
+    return h('input', { id: `branding-`, name, type: 'text', inputmode: 'url', maxlength: 2048, value: value ?? '', placeholder, disabled: !canUpdate });
+}
+
 function select(name, value, options, canUpdate) {
     return h('select', { id: `branding-${name}`, name, disabled: !canUpdate },
         options.map(([optionValue, label]) => h('option', { value: optionValue, selected: optionValue === value }, label)));
-}
-
-function readBase64(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '');
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-    });
 }
 
 // WCAG 2 contrast, as RgbColor.ContrastWith on the server.

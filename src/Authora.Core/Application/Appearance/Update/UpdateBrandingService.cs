@@ -26,7 +26,12 @@ public sealed class UpdateBrandingService(
     ILogger<UpdateBrandingService> logger)
 {
     /// <summary>
-    ///     Changes the product name, the colors, the corners and the color scheme.
+    ///     The longest link recorded in full in the audit log; three of them fit into its Details with the rest.
+    /// </summary>
+    private const int MaxAuditedLinkLength = 200;
+
+    /// <summary>
+    ///     Changes the product name, the colors, the corners, the color scheme, the layout and the footer links.
     /// </summary>
     /// <param name="request">The request to change the Branding.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -46,17 +51,28 @@ public sealed class UpdateBrandingService(
 
         branding.SetProductName(request.ProductName);
         branding.SetAccentColor(request.AccentColor);
-        branding.SetStyle(request.NeutralTone, request.CornerStyle, request.ColorScheme);
+        branding.SetStyle(request.NeutralTone, request.CornerStyle, request.ColorScheme, request.Layout);
+        branding.SetFooterLinks(request.PrivacyUrl, request.TermsUrl, request.SupportUrl);
 
         auditLog.Record(AuditEntry.ForBranding(
             AuditEventTypes.Branding.Updated,
             string.Create(
                 CultureInfo.InvariantCulture,
-                $"Product name '{branding.ProductName}', accent {branding.AccentColor}, {branding.NeutralTone} greys, {branding.CornerStyle} corners, color scheme {branding.ColorScheme}")));
+                $"Product name '{branding.ProductName}', accent {branding.AccentColor}, {branding.NeutralTone} greys, {branding.CornerStyle} corners, color scheme {branding.ColorScheme}, layout {branding.Layout}, privacy {Describe(branding.PrivacyUrl)}, terms {Describe(branding.TermsUrl)}, support {Describe(branding.SupportUrl)}")));
 
         await brandingRepository.SaveChangesAsync(cancellationToken);
         brandingCache.Invalidate();
 
         logger.BrandingUpdated(branding.ProductName, branding.AccentColor);
+    }
+
+    private static string Describe(string? link)
+    {
+        return link switch
+        {
+            null => "none",
+            { Length: <= MaxAuditedLinkLength } => $"'{link}'",
+            _ => $"'{link[..MaxAuditedLinkLength]}…' (shortened)"
+        };
     }
 }
