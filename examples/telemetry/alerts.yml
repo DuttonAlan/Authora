@@ -1,0 +1,50 @@
+# Example alerts for Authora as Prometheus rules. The thresholds are starting points: adjust them to your traffic.
+# See docs/how-to/monitor-authora.md and docs/reference/telemetry.md.
+
+groups:
+  - name: authora
+    rules:
+      # Many failed sign-ins across all accounts: password guessing or credential stuffing.
+      - alert: AuthoraFailedSignInRateHigh
+        expr: sum(rate(authora_sign_ins_total{result="failed"}[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than one failed sign-in per second for 10 minutes.
+
+      # Accounts are being locked out: guessing against specific Users.
+      - alert: AuthoraLockouts
+        expr: sum(increase(authora_lockouts_total[15m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5 Users were locked out within 15 minutes.
+
+      # A reused Authorization Code or Refresh Token was probably stolen; Authora revoked its Grant. A replayed DPoP
+      # proof was rejected. Check the audit log (oauth.authorization-code-reused, oauth.refresh-token-reused,
+      # oauth.dpop-proof-replayed).
+      - alert: AuthoraTokenReuse
+        expr: sum by (kind) (increase(authora_token_reuse_detected_total[5m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Reuse detected: {{ $labels.kind }}."
+
+      # A Client was not told that a Session ended (client.backchannel-logout-failed in the audit log).
+      - alert: AuthoraBackchannelLogoutGivenUp
+        expr: sum(increase(authora_backchannel_logout_deliveries_total{result="given_up"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A back-channel logout notification was given up.
+
+      # The hash chain of the audit log falls behind: normally the backlog is sealed every few seconds
+      # (Authora:Audit:SealInterval). max, because every instance reports the same database-wide value.
+      - alert: AuthoraUnsealedAuditBacklog
+        expr: max(authora_audit_unsealed_events) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 1000 audit events have not been sealed for 10 minutes.

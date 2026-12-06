@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Diagnostics;
 using System.Globalization;
 
 using Authora.Api.Authentication;
@@ -11,6 +12,7 @@ using Authora.Core.Application.Consents.Remember;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Authorize;
 using Authora.Core.Application.OAuth.PushedAuthorization.Consume;
+using Authora.Core.Telemetry;
 
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -61,6 +63,7 @@ namespace Authora.Api.Pages.OAuth;
 /// <param name="options">The OAuth settings with the Issuer.</param>
 /// <param name="timeProvider">The clock for <c>max_age</c>.</param>
 /// <param name="antiforgery">Validates the antiforgery token of the consent form.</param>
+/// <param name="metrics">Counts the error responses.</param>
 [IgnoreAntiforgeryToken]
 public sealed class AuthorizeModel(
     ValidateAuthorizationRequestService validateAuthorizationRequestService,
@@ -71,8 +74,12 @@ public sealed class AuthorizeModel(
     ConsumePushedAuthorizationRequestService consumePushedAuthorizationRequestService,
     IOptions<OAuthOptions> options,
     TimeProvider timeProvider,
-    IAntiforgery antiforgery) : PageModel
+    IAntiforgery antiforgery,
+    AuthoraMetrics metrics) : PageModel
 {
+    // The span of the current request, for the result.
+    private Activity? _activity;
+
     /// <summary>
     ///     Name of the consent form field with the pressed button. Only the consent form sends it.
     /// </summary>
@@ -118,6 +125,8 @@ public sealed class AuthorizeModel(
     /// <returns>The consent screen, a redirect to the sign-in page, or the error.</returns>
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
+        using var activity = _activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.Authorize);
+
         var request = AuthorizationRequest.FromParameters(name => Request.Query[name].ToArray());
         var result = await validateAuthorizationRequestService.ExecuteAsync(request, cancellationToken);
 
@@ -127,6 +136,7 @@ public sealed class AuthorizeModel(
         }
 
         var validated = result.Request;
+        activity?.SetTag(AuthoraTelemetry.Attributes.ClientId, validated.Client.Id.ToString());
 
         // Validated before signing in, so Users are not asked to sign in for a request that would fail anyway.
         var mustSignIn = User.Identity?.IsAuthenticated != true
@@ -201,6 +211,8 @@ public sealed class AuthorizeModel(
             return BadRequest();
         }
 
+        using var activity = _activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.Authorize);
+
         var request = AuthorizationRequest.FromParameters(name => Request.Form[name].ToArray());
         var result = await validateAuthorizationRequestService.ExecuteAsync(request, cancellationToken);
 
@@ -210,6 +222,7 @@ public sealed class AuthorizeModel(
         }
 
         var validated = result.Request;
+        activity?.SetTag(AuthoraTelemetry.Attributes.ClientId, validated.Client.Id.ToString());
 
         if (User.Identity?.IsAuthenticated != true)
         {
@@ -286,6 +299,8 @@ public sealed class AuthorizeModel(
             return PushedRequestUsed();
         }
 
+        _activity.SetResult("code_issued");
+
         return RedirectToClient(validated.RedirectUri, new Dictionary<string, string?>
         {
             ["code"] = code,
@@ -304,6 +319,8 @@ public sealed class AuthorizeModel(
     /// </remarks>
     private ChallengeResult SignIn(AuthorizationRequest request, ValidatedAuthorizationRequest validated)
     {
+        _activity.SetResult("sign_in_required");
+
         var parameters = GetReturnParameters(request, validated);
 
         if (!validated.IsPushed)
@@ -333,6 +350,8 @@ public sealed class AuthorizeModel(
         ValidatedAuthorizationRequest validated,
         AuthenticationRequirement requirement)
     {
+        _activity.SetResult(requirement == AuthenticationRequirement.Enrollment ? "enrollment_required" : "step_up_required");
+
         var page = requirement == AuthenticationRequirement.Enrollment ? AuthenticatorModel.PagePath : StepUpModel.PagePath;
         var returnUrl = GetAuthorizeUrl(GetReturnParameters(request, validated));
 
@@ -385,6 +404,8 @@ public sealed class AuthorizeModel(
 
     private PageResult ShowConsent(AuthorizationRequest request, ValidatedAuthorizationRequest validated)
     {
+        _activity.SetResult("consent_required");
+
         ConsentRequest = validated;
         Parameters = GetReturnParameters(request, validated);
 
@@ -396,6 +417,8 @@ public sealed class AuthorizeModel(
         AuthorizationRequestValidationResult result,
         CancellationToken cancellationToken)
     {
+        CountError(result.Error);
+
         if (result.ErrorRedirectUri is null)
         {
             // The Client or Redirect URI is invalid, so the error must not be sent anywhere (RFC 6749, Section 4.1.2.1).
@@ -425,6 +448,8 @@ public sealed class AuthorizeModel(
         Dictionary<string, string?> parameters,
         CancellationToken cancellationToken)
     {
+        CountError(parameters.GetValueOrDefault("error"));
+
         if (validated.PushedAuthorizationRequestId is { } pushedRequestId
             && !await consumePushedAuthorizationRequestService.ExecuteAsync(pushedRequestId, validated.Client.Id.ToString(), cancellationToken))
         {
@@ -438,8 +463,25 @@ public sealed class AuthorizeModel(
     ///     Shows that the reference of a pushed request was used for another response, e.g. in a second tab, or expired
     ///     while the User was signing in. Nothing is sent to the Client.
     /// </summary>
+    /// <summary>
+    ///     Counts an error response, sent to the Client or shown to the User, and records it on the span.
+    /// </summary>
+    private void CountError(string? error)
+    {
+        if (error is null)
+        {
+            return;
+        }
+
+        metrics.TokenError(AuthoraMetrics.Endpoints.Authorize, error);
+        _activity.SetResult("error");
+        _activity.SetOAuthError(error);
+    }
+
     private PageResult PushedRequestUsed()
     {
+        _activity.SetResult("request_used");
+
         return ShowError("The request was already completed or has expired. Return to the application and start again.");
     }
 

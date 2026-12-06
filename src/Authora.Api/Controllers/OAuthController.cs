@@ -12,6 +12,7 @@ using Authora.Core.Application.OAuth.Introspect;
 using Authora.Core.Application.OAuth.PushedAuthorization.Push;
 using Authora.Core.Application.OAuth.Revoke;
 using Authora.Core.Application.OAuth.Token;
+using Authora.Core.Telemetry;
 
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
@@ -35,6 +36,7 @@ namespace Authora.Api.Controllers;
 /// <param name="introspectTokenService">The Service to introspect tokens.</param>
 /// <param name="pushAuthorizationRequestService">The Service to store pushed authorization requests.</param>
 /// <param name="dpopOptions">The DPoP settings, whether server nonces are required.</param>
+/// <param name="metrics">Counts the error responses.</param>
 [Route("oauth")]
 [ApiExplorerSettings(IgnoreApi = true)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
@@ -43,7 +45,8 @@ public sealed class OAuthController(
     RevokeTokenService revokeTokenService,
     IntrospectTokenService introspectTokenService,
     PushAuthorizationRequestService pushAuthorizationRequestService,
-    IOptions<DpopOptions> dpopOptions) : ControllerBase
+    IOptions<DpopOptions> dpopOptions,
+    AuthoraMetrics metrics) : ControllerBase
 {
     /// <summary>
     ///     The token endpoint. Exchanges an Authorization Code (with PKCE) or a Refresh Token for new tokens, or issues a Confidential Client an Access Token for itself (client_credentials). With a DPoP proof, the Access Token is bound to its key.
@@ -78,7 +81,7 @@ public sealed class OAuthController(
         }
         catch (OAuthException exception)
         {
-            return OAuthError(exception);
+            return OAuthError(AuthoraMetrics.Endpoints.Token, exception);
         }
     }
 
@@ -111,7 +114,7 @@ public sealed class OAuthController(
         }
         catch (OAuthException exception)
         {
-            return OAuthError(exception);
+            return OAuthError(AuthoraMetrics.Endpoints.PushedAuthorization, exception);
         }
     }
 
@@ -139,7 +142,7 @@ public sealed class OAuthController(
         }
         catch (OAuthException exception)
         {
-            return OAuthError(exception);
+            return OAuthError(AuthoraMetrics.Endpoints.Revoke, exception);
         }
     }
 
@@ -167,7 +170,7 @@ public sealed class OAuthController(
         }
         catch (OAuthException exception)
         {
-            return OAuthError(exception);
+            return OAuthError(AuthoraMetrics.Endpoints.Introspect, exception);
         }
     }
 
@@ -188,8 +191,10 @@ public sealed class OAuthController(
     ///     401 and a <c>WWW-Authenticate</c> header, all other errors with 400. <c>use_dpop_nonce</c> carries a new
     ///     nonce in the <c>DPoP-Nonce</c> header (RFC 9449, Section 8).
     /// </summary>
-    private ObjectResult OAuthError(OAuthException exception)
+    private ObjectResult OAuthError(string endpoint, OAuthException exception)
     {
+        metrics.TokenError(endpoint, exception.Error);
+
         var statusCode = StatusCodes.Status400BadRequest;
 
         if (exception.Error == OAuthErrors.InvalidClient)

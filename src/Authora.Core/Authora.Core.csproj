@@ -17,4 +17,8 @@
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Authora.Api.IntegrationTests" />
+  </ItemGroup>
+
 </Project>

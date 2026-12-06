@@ -203,6 +203,29 @@ A background service deletes expired data.
 | `Authora:Audit:SealInterval` | `00:00:05` | 1 second to 5 minutes | How often new audit events are sealed into the hash chain. |
 | `Authora:Audit:BatchSize` | `1000` | 1 to 10000 | Events sealed or verified per batch. |
 
+## Metrics and traces
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Telemetry:Enabled` | `false` | | Turns on the OpenTelemetry SDK and the OTLP exporter. Off, nothing is sent anywhere. |
+| `Authora:Telemetry:Metrics` | `true` | | Export metrics, when enabled. |
+| `Authora:Telemetry:Traces` | `true` | | Export traces, when enabled. |
+| `Authora:Telemetry:Logs` | `false` | | Export logs through OTLP too, with trace and span Ids, when enabled. The console logging stays as it is. |
+| `Authora:Telemetry:TraceSampleRatio` | `1.0` | 0 to 1 | Share of the traces that start in Authora which are recorded. A span with a trusted parent follows its parent's decision. |
+| `Authora:Telemetry:TrustIncomingTraceContext` | `false` | | Continue the trace of an incoming `traceparent` header. Off, every request starts a new trace, so outside callers cannot choose trace Ids or force sampling. Also applies while `Enabled` is off, e.g. to the `TraceId` of log scopes. |
+
+Where and how the data is sent is configured with the standard environment variables of OpenTelemetry, which the SDK reads itself; Authora has no copies of them:
+
+| Variable | Default | Use |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4317` | The OTLP receiver, usually an OpenTelemetry Collector. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | `grpc` or `http/protobuf`. With `http/protobuf`, the paths `/v1/metrics`, `/v1/traces` and `/v1/logs` are added to the endpoint. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | | Headers of the export requests, e.g. `Authorization=Bearer …` for a hosted backend. |
+| `OTEL_SERVICE_NAME` | `authora` | The service name. |
+| `OTEL_RESOURCE_ATTRIBUTES` | | Further resource attributes, e.g. `deployment.environment.name=production`. `service.instance.id` is a new random Id per process unless set here. |
+
+The per-signal variants (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` etc.) and the batch and interval variables (`OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_BSP_*`) work too. See [Monitor Authora](../how-to/monitor-authora.md) and [Metrics and traces](telemetry.md).
+
 ## ASP.NET Core settings
 
 Standard ASP.NET Core settings work as usual, for example:

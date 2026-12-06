@@ -115,4 +115,14 @@ public interface ISessionRepository
     ///     longer tracked, so loading it again returns the current values.
     /// </exception>
     public Task SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Counts the Sessions that are active: not revoked, expired or idle for longer than the idle timeout. For the
+    ///     gauge <c>authora.sessions.active</c>.
+    /// </summary>
+    /// <param name="now">The current point in time (UTC).</param>
+    /// <param name="idleTimeout">How long a Session may be unused.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The number of active Sessions.</returns>
+    public Task<long> CountActiveSessions(DateTime now, TimeSpan idleTimeout, CancellationToken cancellationToken = default);
 }

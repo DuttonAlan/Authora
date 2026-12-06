@@ -96,6 +96,14 @@ Authora runs as one or several identical instances against one database. There i
 
 Everything a request needs from an earlier request lives in the database (Sessions, codes, tokens, Consents, used DPoP proofs) or in values protected with the shared Data Protection keys (antiforgery tokens, the cookies of the admin interface and of external sign-ins, DPoP nonces), so consecutive requests can go to different instances without sticky sessions. See [Run several instances](../how-to/run-several-instances.md).
 
+## Observability
+
+Authora reports what it does in three ways: the [audit log](audit-log-integrity.md) in its own database, for who did what; structured [logs](../reference/log-events.md) with stable Event Ids; and, when `Authora:Telemetry:Enabled` is set, metrics and traces through OpenTelemetry (OTLP), see [Monitor Authora](../how-to/monitor-authora.md).
+
+The instrumentation lives in Authora.Core as plain `System.Diagnostics`: a Meter and an ActivitySource, both named `Authora`. Services add to counters (sign-ins, issued tokens, detected reuse) and open spans for the use cases with several steps (`IssueToken`, `Authorize`, sign-in, back-channel logout delivery, sealing, cleanup); without a listener, this costs next to nothing. Only Authora.Api references the OpenTelemetry SDK: it adds the instrumentation of ASP.NET Core, HttpClient and Npgsql and the OTLP exporter. Authora exports only OTLP and has no Prometheus endpoint, so no unauthenticated endpoint is added to the public listener; a Collector does the conversion.
+
+Telemetry leaves Authora, so it carries no personal data: metric tags take values from small fixed sets, and span attributes carry Client Ids and OAuth error codes but no User Ids, Emails, IP addresses, request paths or tokens. Incoming trace context is ignored unless trusted, so callers cannot choose trace Ids. See [Metrics and traces](../reference/telemetry.md).
+
 ## Startup
 
 At startup, Authora:

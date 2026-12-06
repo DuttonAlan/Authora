@@ -1,0 +1,16 @@
+# Prometheus for Authora: scrapes the metrics the OpenTelemetry Collector received through OTLP.
+# Used by the 'telemetry' profile of docker-compose.yml; see docs/how-to/monitor-authora.md.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: otel-collector
+    # Keeps job and instance as the Collector sets them: the service name and the instance of Authora.
+    honor_labels: true
+    static_configs:
+      - targets: ["otel-collector:8889"]

@@ -7,6 +7,7 @@ using System.Net;
 using System.Text;
 
 using Authora.Core.Domain.Entities;
+using Authora.Core.Telemetry;
 
 namespace Authora.Core.Application.Email;
 
@@ -36,7 +37,10 @@ public static class EmailTemplates
             intro: $"someone asked to reset the password of your account {user?.Email}. To choose a new password, open "
                 + $"this link within {FormatDuration(validFor)}:",
             buttonText: "Choose a new password",
-            outro: "If you did not ask for this, ignore this email. Your password stays unchanged.");
+            outro: "If you did not ask for this, ignore this email. Your password stays unchanged.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.PasswordReset
+        };
     }
 
     /// <summary>
@@ -56,7 +60,10 @@ public static class EmailTemplates
             intro: $"please confirm that {user?.Email} is your email address by opening this link within "
                 + $"{FormatDuration(validFor)}:",
             buttonText: "Confirm email address",
-            outro: "If you did not create an account or change its email address, ignore this email.");
+            outro: "If you did not create an account or change its email address, ignore this email.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.EmailVerification
+        };
     }
 
     /// <summary>
@@ -75,7 +82,10 @@ public static class EmailTemplates
                 + $"{changedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC. You were signed out "
                 + "everywhere else, and applications will ask you to sign in again.",
             buttonText: null,
-            outro: "If you did not change your password, contact your administrator right away.");
+            outro: "If you did not change your password, contact your administrator right away.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.PasswordChanged
+        };
     }
 
     /// <summary>
@@ -94,7 +104,10 @@ public static class EmailTemplates
                 + $"{resetAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC. You were signed out "
                 + "everywhere, and applications will ask you to sign in again.",
             buttonText: null,
-            outro: "If you did not reset your password, contact your administrator right away.");
+            outro: "If you did not reset your password, contact your administrator right away.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.PasswordWasReset
+        };
     }
 
     /// <summary>
@@ -119,7 +132,7 @@ public static class EmailTemplates
             buttonText: null,
             outro: "If you did not change your email address, contact your administrator right away.");
 
-        return message with { ToAddress = oldEmail };
+        return message with { ToAddress = oldEmail, Purpose = AuthoraMetrics.EmailPurposes.EmailChanged };
     }
 
     /// <summary>

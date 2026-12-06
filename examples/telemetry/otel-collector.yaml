@@ -1,0 +1,43 @@
+# OpenTelemetry Collector for Authora: receives OTLP, offers the metrics to Prometheus and sends the traces to Jaeger.
+# Used by the 'telemetry' profile of docker-compose.yml; see docs/how-to/monitor-authora.md.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+
+exporters:
+  # Prometheus scrapes this endpoint; it is only reachable inside the Compose network. Names become e.g.
+  # authora_sign_ins_total, with the labels job (service.name) and instance (service.instance.id).
+  prometheus:
+    endpoint: 0.0.0.0:8889
+
+  # Any OTLP trace backend works the same way, e.g. Tempo or a hosted APM.
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+  # Logs, if Authora:Telemetry:Logs is set, are printed by the Collector; send them to Loki or another backend instead.
+  debug: {}
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/jaeger]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

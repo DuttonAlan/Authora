@@ -169,6 +169,8 @@ On the first start, Authora creates the administrator from `Authora:Bootstrap:Ad
 
 Send the application logs to a system outside Authora's database, e.g. your log platform or a SIEM. They contain the security events (sign-ins, lockouts, token reuse, key changes) and the checkpoints of the audit log's hash chain, which are the only way to detect a rebuilt chain. See [Check the integrity of the audit log](verify-the-audit-log.md) and the [log events](../reference/log-events.md).
 
+To see sign-ins, token traffic, errors and latencies in Prometheus, Grafana or an APM, turn on metrics and traces through OpenTelemetry, see [Monitor Authora](monitor-authora.md).
+
 ## Next steps
 
 - [Back up and restore](back-up-and-restore.md)

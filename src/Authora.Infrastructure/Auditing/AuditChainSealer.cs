@@ -4,6 +4,7 @@
 
 using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Telemetry;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.EntityFrameworkCore;
@@ -104,6 +105,11 @@ public sealed class AuditChainSealer(
         {
             return 0;
         }
+
+        // Only a batch that seals something gets a span, not every poll; the queries before it have no parent and are
+        // not recorded (see the sampler in Authora.Api).
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.AuditChainSeal);
+        activity?.SetTag(AuthoraTelemetry.Attributes.SealedEvents, events.Count);
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var sequence = last?.Sequence ?? 0;

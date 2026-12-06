@@ -7,6 +7,7 @@ using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Telemetry;
 using Authora.Infrastructure.Auditing;
 using Authora.Infrastructure.BackchannelLogout;
 using Authora.Infrastructure.Cleanup;
@@ -100,7 +101,11 @@ public static class ServiceCollectionExtensions
         }
 
         // Disabled while Authora:Email:Host is not set, see IEmailSender.IsEnabled.
-        serviceCollection.AddSingleton<IEmailSender, SmtpEmailSender>();
+        // Counted for the metric authora.email.sent.
+        serviceCollection.AddSingleton<SmtpEmailSender>();
+        serviceCollection.AddSingleton<IEmailSender>(serviceProvider => new CountingEmailSender(
+            serviceProvider.GetRequiredService<SmtpEmailSender>(),
+            serviceProvider.GetRequiredService<AuthoraMetrics>()));
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailOptions>, EmailCertificateValidator>());
         serviceCollection.AddHostedService<EmailStatusService>();
         serviceCollection.AddSingleton<BackgroundEmailQueue>();

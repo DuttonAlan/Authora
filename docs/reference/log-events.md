@@ -31,6 +31,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 23001 – 23005 | Branding: changed appearance, logo and background image, see below |
 | 24001 | Running several instances: Data Protection keys that are not shared, see below |
 | 25001 – 25006, 25011 – 25016 | Signing keys Authora manages itself, see below |
+| 26001 | Metrics and traces, see below |
 
 ## Email
 
@@ -261,6 +262,14 @@ With `Authora:Oidc:KeyManagement` set to `Automatic`, see [Rotate signing keys](
 | 25014 | Error | The maintenance of the signing keys failed | Retried with the next run; health check `signing-keys` is `Degraded`. |
 | 25015 | Debug | The maintenance of the signing keys was skipped, because another instance holds the lock | Expected with several instances. |
 | 25016 | Error | The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded | The previously loaded files stay published; health check `signing-keys` is `Degraded` until a load of the files succeeds. |
+
+## Metrics and traces
+
+See [Metrics and traces](telemetry.md).
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 26001 | Warning | The value of the gauge … could not be read from the database | `authora.sessions.active` or `authora.audit.unsealed_events`, e.g. while the database is unavailable. The gauge reports nothing until a later read succeeds. Only when metrics are exported. |
 
 ## Events worth alerting on
 
