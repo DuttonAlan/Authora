@@ -20,8 +20,10 @@ namespace Authora.Core.Application.Mfa.ConfirmEnrollment;
 /// </summary>
 /// <remarks>
 ///     A wrong code does not count towards the lockout: the User is signed in, and the secret is theirs anyway. The
-///     time step of the confirming code cannot be used again to sign in.
+///     time step of the confirming code cannot be used again to sign in. A User who already has another second factor,
+///     e.g. a passkey, must have completed one in the Session, see <see cref="SecondFactorChangeGuard"/>.
 /// </remarks>
+/// <param name="guard">Checks the Session.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to confirm the authenticator and store the recovery codes.</param>
 /// <param name="secretProtector">Decrypts the secret.</param>
 /// <param name="secretHasher">The hasher of the recovery codes.</param>
@@ -29,6 +31,7 @@ namespace Authora.Core.Application.Mfa.ConfirmEnrollment;
 /// <param name="auditLog">The audit log to record the setup.</param>
 /// <param name="logger">The Logger to record the setup.</param>
 public sealed class ConfirmTotpEnrollmentService(
+    SecondFactorChangeGuard guard,
     IMfaRepository mfaRepository,
     ITotpSecretProtector secretProtector,
     ISecretHasher secretHasher,
@@ -40,15 +43,19 @@ public sealed class ConfirmTotpEnrollmentService(
     ///     Checks the first code and confirms the setup.
     /// </summary>
     /// <param name="userId">Id of the signed-in User.</param>
+    /// <param name="sessionId">Id of the Session of the browser.</param>
     /// <param name="code">The code the app shows.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The outcome, with the recovery codes once confirmed.</returns>
     /// <exception cref="ConflictException">Thrown when another request confirmed or restarted the setup at the same time.</exception>
     public async Task<ConfirmTotpEnrollmentResult> ExecuteAsync(
         Guid userId,
+        Guid sessionId,
         string? code,
         CancellationToken cancellationToken = default)
     {
+        var checkedContext = await guard.CheckAsync(userId, sessionId, cancellationToken);
+
         // Held until the commit: the secret checked below is the one that is confirmed, not one that a restart of the
         // setup replaced in the meantime.
         await using var transaction = await mfaRepository.BeginMfaChangeAsync(userId, cancellationToken);
@@ -59,6 +66,19 @@ public sealed class ConfirmTotpEnrollmentService(
         if (authenticator is { IsConfirmed: true })
         {
             return ConfirmTotpEnrollmentResult.AlreadyEnrolled;
+        }
+
+        // Under the lock, so a passkey registered or a Session ended in the meantime is seen.
+        var recheck = await guard.CheckAgainAsync(checkedContext, cancellationToken);
+
+        if (recheck.User is null)
+        {
+            return ConfirmTotpEnrollmentResult.SessionEnded;
+        }
+
+        if (recheck.NeedsStepUp)
+        {
+            return ConfirmTotpEnrollmentResult.StepUpRequired;
         }
 
         if (authenticator is null || !authenticator.CanBeConfirmed(now.UtcDateTime))

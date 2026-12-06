@@ -36,7 +36,7 @@ public sealed class VerifyEmailModel(VerifyEmailService verifyEmailService) : Pa
     /// <summary>
     ///     The message when the User was changed at the same time.
     /// </summary>
-    public const string ConflictMessage = "Your account was changed at the same time, so the email address was not confirmed.";
+    public const string ConflictMessage = "Your account was changed at the same time, so the email address was not confirmed. Please try again.";
 
     /// <summary>
     ///     The message once the address is confirmed.
@@ -100,7 +100,10 @@ public sealed class VerifyEmailModel(VerifyEmailService verifyEmailService) : Pa
         }
         catch (ConflictException)
         {
-            return Failed(ConflictMessage);
+            // The link is not used up, but the other change may have ended it.
+            IsValidLink = await verifyEmailService.IsValidLinkAsync(Token, cancellationToken);
+
+            return Failed(IsValidLink ? ConflictMessage : InvalidLinkMessage);
         }
 
         if (result != VerifyEmailResult.Verified)
@@ -116,8 +119,12 @@ public sealed class VerifyEmailModel(VerifyEmailService verifyEmailService) : Pa
 
     private PageResult Failed(string message)
     {
-        // The link is used up or never worked, so the form is not shown again.
-        Token = null;
+        // The form is only shown again while the link still works.
+        if (!IsValidLink)
+        {
+            Token = null;
+        }
+
         ErrorMessage = message;
         ModelState.Clear();
 

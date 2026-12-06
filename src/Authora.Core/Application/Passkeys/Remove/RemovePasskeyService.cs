@@ -27,7 +27,7 @@ namespace Authora.Core.Application.Passkeys.Remove;
 /// <param name="auditLog">The audit log to record the removal.</param>
 /// <param name="logger">The Logger to record the removal.</param>
 public sealed class RemovePasskeyService(
-    PasskeyChangeGuard guard,
+    SecondFactorChangeGuard guard,
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
     IPasskeyRepository passkeyRepository,
@@ -109,7 +109,7 @@ public enum RemovePasskeyResult
     NotFound,
 
     /// <summary>
-    ///     The User has a second factor but did not complete one in the Session, see <see cref="PasskeyChangeGuard"/>.
+    ///     The User has a second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
     /// </summary>
     StepUpRequired,
 

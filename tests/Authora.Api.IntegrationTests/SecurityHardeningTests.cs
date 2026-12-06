@@ -3,11 +3,14 @@
 // See the LICENSE file in the project root for license information.
 
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 using Authora.Api.RateLimiting;
 using Authora.Api.Security;
+using Authora.Core.Application.Authorization;
 
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
@@ -66,6 +69,37 @@ public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFi
         Assert.Contains("samesite=strict", cookie, StringComparison.Ordinal);
         Assert.Contains("path=/", cookie, StringComparison.Ordinal);
         Assert.DoesNotContain("domain=", cookie, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TokenEndpoint_WithTooManyParameters_ReturnsInvalidRequest()
+    {
+        using var form = new FormUrlEncodedContent(Enumerable.Range(0, 1100).Select(i => new KeyValuePair<string, string>($"p{i}", "v")));
+        using var response = await _client.PostAsync("/oauth/token", form, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("\"invalid_request\"", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AdminApi_WithNulCharacter_ReturnsBadRequest()
+    {
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+
+        using var search = new HttpRequestMessage(HttpMethod.Get, "/api/users?search=a%00b");
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/users")
+        {
+            Content = JsonContent.Create(new { email = $"{Guid.NewGuid():N}@example.com", firstName = "A\0B", lastName = "C", password = "correct-horse-battery-staple" })
+        };
+
+        foreach (var request in new[] { search, create })
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
     }
 
     [Fact]

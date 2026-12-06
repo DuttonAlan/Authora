@@ -37,12 +37,12 @@ public sealed class UpdateUserService(
     /// <param name="id">Id of the User.</param>
     /// <param name="request">The request to update the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>A Task that completes once the User is updated.</returns>
+    /// <returns>Whether the new invitation was sent, or null if the User needed none.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or the new Email is already used by another User.</exception>
     /// <exception cref="ArgumentException">Thrown when a value is empty, only whitespace, too long, or the Email is not valid.</exception>
     /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
-    public async Task ExecuteAsync(
+    public async Task<UpdateUserResponse?> ExecuteAsync(
         Guid id,
         UpdateUserRequest request,
         CancellationToken cancellationToken = default)
@@ -50,6 +50,7 @@ public sealed class UpdateUserService(
         User user;
         EmailMessage? verification = null;
         EmailMessage? invitation = null;
+        bool needsInvitation;
 
         await using (var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken))
         {
@@ -104,8 +105,10 @@ public sealed class UpdateUserService(
 
             await userRepository.SaveChangesAsync(cancellationToken);
 
+            needsInvitation = emailChanged && user.IsInvitationPending;
+
             // Joins the transaction, so the link is only issued if the change is committed.
-            if (emailChanged && user.IsInvitationPending)
+            if (needsInvitation)
             {
                 invitation = invitationSender.IsAvailable && user.CanSignIn
                     ? await invitationSender.PrepareAsync(user, cancellationToken)
@@ -119,15 +122,18 @@ public sealed class UpdateUserService(
             await transaction.CommitAsync(cancellationToken);
         }
 
-        if (invitation is not null)
+        if (needsInvitation)
         {
-            await invitationSender.TrySendAsync(user, invitation, cancellationToken);
+            return new UpdateUserResponse(
+                invitation is not null && await invitationSender.TrySendAsync(user, invitation, cancellationToken));
         }
 
         if (verification is not null)
         {
             await emailVerificationSender.QueueAsync(user, verification, "the Email was changed", cancellationToken);
         }
+
+        return null;
     }
 
     private static string? FormatDetails(List<string> sentFields, bool emailChanged)

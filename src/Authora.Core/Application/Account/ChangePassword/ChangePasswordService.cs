@@ -147,14 +147,8 @@ public sealed class ChangePasswordService(
         logger.PasswordChangeFailed(userId, "wrong current password");
         await RecordFailureAsync(userId, sessionId, "Wrong current password", cancellationToken);
 
-        if (lockoutEndAt > now)
+        if (await lockout.ReportLockoutAsync(userId, lockoutEndAt, now, cancellationToken))
         {
-            logger.LockedOut(userId, lockoutEndAt.Value);
-
-            await auditLog.RecordNowAsync(
-                AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, userId, $"Until {lockoutEndAt.Value:O}"),
-                cancellationToken);
-
             return ChangePasswordResult.LockedOut;
         }
 

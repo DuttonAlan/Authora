@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
+using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Verify;
@@ -55,6 +56,33 @@ public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<A
 
         Assert.True(checkpoint.IsIntact, checkpoint.Problem);
         Assert.True(checkpoint.CheckpointMatches);
+    }
+
+    [Fact]
+    public async Task Snapshot_DoesNotSeeLinksDeletedMeanwhile()
+    {
+        var token = await CreateVerifierTokenAsync();
+        await CreateGroupAsync(token);
+        await SealAsync();
+
+        var (last, _) = await GetLastLinkAsync();
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var repository = scope.ServiceProvider.GetRequiredService<IAuditChainRepository>();
+
+            await using var snapshot = await repository.BeginSnapshotAsync(TestContext.Current.CancellationToken);
+            await repository.GetLinks(0, 1, TestContext.Current.CancellationToken);
+
+            // Like a cleanup that commits between two batches of the verification.
+            await ExecuteAsync(context => context.AuditChainLinks.Where(link => link.Sequence == last.Sequence).ExecuteDeleteAsync());
+
+            Assert.NotNull(await repository.GetLink(last.Sequence, TestContext.Current.CancellationToken));
+        }
+
+        // The event is sealed again.
+        await SealAsync();
+        Assert.True((await VerifyAsync(token)).IsIntact);
     }
 
     [Fact]

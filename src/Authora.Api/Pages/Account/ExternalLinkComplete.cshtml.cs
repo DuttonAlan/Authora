@@ -68,8 +68,8 @@ public sealed class ExternalLinkCompleteModel(CompletePendingLinkService complet
     {
         var pending = linkCookie.Read(Request);
 
-        var userId = Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
-        var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
+        var userId = User.GetUserId();
+        var sessionId = User.GetSessionId();
 
         var result = await completeLinkService.ExecuteAsync(pending, userId, sessionId, cancellationToken);
 

@@ -253,11 +253,13 @@ public sealed class UsersController(
     ///     Leading and trailing whitespace is trimmed from all set fields.
     ///     A different Email is no longer verified, and a verification link is sent to it in the background (see
     ///     <c>Authora:EmailVerification:SendAutomatically</c>); a change of upper and lower case only keeps the verification.
+    ///     A User who is still invited gets a new invitation at the different Email instead.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="request">The request to update the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>204 No Content if the User was updated.</returns>
+    /// <returns>204 No Content if the User was updated, or 200 OK if that needed a new invitation.</returns>
+    /// <response code="200">Responds with whether the new invitation was sent, if the Email of an invited User was changed.</response>
     /// <response code="204">Responds with no content once the User was updated.</response>
     /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
     /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
@@ -266,6 +268,7 @@ public sealed class UsersController(
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}")]
     [Consumes("application/json")]
+    [ProducesResponseType<UpdateUserResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
@@ -278,12 +281,9 @@ public sealed class UsersController(
         UpdateUserRequest request,
         CancellationToken cancellationToken)
     {
-        await updateUserService.ExecuteAsync(
-            id,
-            request,
-            cancellationToken);
+        var response = await updateUserService.ExecuteAsync(id, request, cancellationToken);
 
-        return NoContent();
+        return response is null ? NoContent() : Ok(response);
     }
 
     /// <summary>

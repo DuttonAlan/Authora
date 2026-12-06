@@ -175,15 +175,7 @@ public sealed class SignInService(
             logger.SignInFailed(user.Id, user.HasPassword ? "wrong password" : "the User has no password");
             await RecordFailureAsync(user.Id, "Wrong password", cancellationToken);
 
-            if (lockoutEndAt > now)
-            {
-                logger.LockedOut(user.Id, lockoutEndAt.Value);
-                metrics.Lockout();
-
-                await auditLog.RecordNowAsync(
-                    AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, user.Id, $"Until {lockoutEndAt.Value:O}"),
-                    cancellationToken);
-            }
+            await lockout.ReportLockoutAsync(user.Id, lockoutEndAt, now, cancellationToken);
 
             return (SignInResult.Failed, AuthoraMetrics.SignInResults.Failed);
         }

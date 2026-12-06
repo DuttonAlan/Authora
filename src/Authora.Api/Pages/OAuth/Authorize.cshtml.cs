@@ -149,7 +149,7 @@ public sealed class AuthorizeModel(
 
         var mustConsent = !mustSignIn
             && requirement == AuthenticationRequirement.Satisfied
-            && await checkConsentService.ExecuteAsync(validated, GetUserId(), cancellationToken) == ConsentCheckResult.Required;
+            && await checkConsentService.ExecuteAsync(validated, User.GetUserId(), cancellationToken) == ConsentCheckResult.Required;
 
         if (validated.Prompts.Contains(PromptValues.None))
         {
@@ -255,7 +255,7 @@ public sealed class AuthorizeModel(
         }
 
         // Remembered before the code is issued, so the code of a third-party Client is bound to the Consent.
-        await rememberConsentService.ExecuteAsync(validated, GetUserId(), cancellationToken);
+        await rememberConsentService.ExecuteAsync(validated, User.GetUserId(), cancellationToken);
 
         return await IssueCodeAsync(validated, cancellationToken);
     }
@@ -284,10 +284,10 @@ public sealed class AuthorizeModel(
     /// </summary>
     private async Task<IActionResult> IssueCodeAsync(ValidatedAuthorizationRequest validated, CancellationToken cancellationToken)
     {
-        var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
+        var sessionId = User.GetSessionId();
         var code = await issueAuthorizationCodeService.ExecuteAsync(
             validated,
-            GetUserId(),
+            User.GetUserId(),
             sessionId,
             GetAuthenticatedAt(),
             GetAuthenticationMethods(),
@@ -362,7 +362,7 @@ public sealed class AuthorizeModel(
     /// </summary>
     private Task<AuthenticationRequirement> CheckSessionStrengthAsync(ValidatedAuthorizationRequest validated, CancellationToken cancellationToken)
     {
-        return checkAuthenticationRequirementService.ExecuteAsync(validated, GetUserId(), GetAuthenticationMethods(), cancellationToken);
+        return checkAuthenticationRequirementService.ExecuteAsync(validated, User.GetUserId(), GetAuthenticationMethods(), cancellationToken);
     }
 
     /// <summary>
@@ -381,11 +381,6 @@ public sealed class AuthorizeModel(
     private List<string> GetAuthenticationMethods()
     {
         return User.FindAll(SessionClaimTypes.AuthenticationMethod).Select(claim => claim.Value).ToList();
-    }
-
-    private Guid GetUserId()
-    {
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 
     /// <summary>

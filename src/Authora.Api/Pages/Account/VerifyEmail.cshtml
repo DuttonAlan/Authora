@@ -18,7 +18,11 @@ else
     @if (Model.ErrorMessage is not null)
     {
         <p class="error" role="alert">@Model.ErrorMessage</p>
-        <p>Ask your administrator for a new link.</p>
+
+        @if (!Model.IsValidLink)
+        {
+            <p>Ask your administrator for a new link.</p>
+        }
     }
 
     @if (Model.IsValidLink)

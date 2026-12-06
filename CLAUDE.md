@@ -78,7 +78,7 @@ Admin controllers carry `[Authorize(AuthorizationPolicies.AdminApi)]` (token mus
 
 ### Errors
 
-- Admin API: services throw `NotFoundException` (404), `ConflictException` (409) or `DomainValidationException` (400); `ProblemDetailsExceptionHandler` maps them, plus unique-violation and concurrency `DbUpdateException`s, to 409. `InvalidOperationException`/`ArgumentException` are intentionally **not** mapped and stay 500 — don't throw them for business-rule violations.
+- Admin API: services throw `NotFoundException` (404), `ConflictException` (409) or `DomainValidationException` (400); `ProblemDetailsExceptionHandler` maps them, plus unique-violation and concurrency `DbUpdateException`s, to 409, and text PostgreSQL rejects (U+0000) to 400. `InvalidOperationException`/`ArgumentException` are intentionally **not** mapped and stay 500 — don't throw them for business-rule violations.
 - OAuth endpoints (`/oauth/*`): throw `OAuthException` with codes from `OAuthErrors`; responses use the RFC `{"error", "error_description"}` shape, not ProblemDetails.
 
 ### Conventions

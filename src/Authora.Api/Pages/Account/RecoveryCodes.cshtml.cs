@@ -76,7 +76,7 @@ public sealed class RecoveryCodesModel(
     /// <returns>A Task that completes once the page is loaded.</returns>
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Status = await getMfaStatusService.ExecuteAsync(GetUserId(), cancellationToken);
+        Status = await getMfaStatusService.ExecuteAsync(User.GetUserId(), cancellationToken);
     }
 
     /// <summary>
@@ -86,8 +86,8 @@ public sealed class RecoveryCodesModel(
     /// <returns>The page with the new codes or an error, the step-up, or the sign-in page if the Session ended.</returns>
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
-        var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
+        var userId = User.GetUserId();
+        var sessionId = User.GetSessionId();
 
         RegenerateRecoveryCodesResult result;
 
@@ -117,10 +117,5 @@ public sealed class RecoveryCodesModel(
 
                 return Page();
         }
-    }
-
-    private Guid GetUserId()
-    {
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 }

@@ -2,6 +2,7 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Data;
 using System.Globalization;
 
 using Authora.Core.Abstractions;
@@ -16,6 +17,12 @@ namespace Authora.Infrastructure.Persistence.Repositories;
 /// <param name="context">The DbContext to read the chain.</param>
 public sealed class AuditChainRepository(AuthoraContext context) : IAuditChainRepository
 {
+    /// <inheritdoc/>
+    public async Task<ITransaction> BeginSnapshotAsync(CancellationToken cancellationToken = default)
+    {
+        return new EfTransaction(await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken));
+    }
+
     /// <inheritdoc/>
     public async Task<IReadOnlyList<(AuditChainLink Link, AuditEvent? Event)>> GetLinks(
         long afterSequence,

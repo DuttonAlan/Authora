@@ -117,11 +117,19 @@ function openCreate(context) {
     });
 }
 
+async function saveProfile(context, id, values) {
+    const saved = await run(() => api('PUT', `/users/${id}`, values), 'The User was saved.', context);
+
+    if (saved?.invitationSent === false) {
+        toast('The new invitation could not be sent. Send it again on this page.', 'error');
+    }
+}
+
 function createForm(context, canInvite, close) {
     const fields = [
         { name: 'email', label: 'Email', type: 'email', required: true, maxLength: 254 },
-        { name: 'firstName', label: 'First name', required: true, maxLength: 100 },
-        { name: 'lastName', label: 'Last name', required: true, maxLength: 100 },
+        { name: 'firstName', label: 'First name', required: true, maxLength: 50 },
+        { name: 'lastName', label: 'Last name', required: true, maxLength: 50 },
         {
             name: 'invite', label: 'Invite by email', type: 'checkbox', value: true,
             help: 'The User gets a link to choose their own password. Turn it off to set a password yourself.'
@@ -201,9 +209,9 @@ export async function detail(context, id) {
             linkedAccountsPanel(context, user, identities, deleted),
             !deleted && context.can('users.update') ? panel('Profile', form([
                 { name: 'email', label: 'Email', type: 'email', required: true, value: user.email, maxLength: 254 },
-                { name: 'firstName', label: 'First name', required: true, value: user.firstName, maxLength: 100 },
-                { name: 'lastName', label: 'Last name', required: true, value: user.lastName, maxLength: 100 }
-            ], 'Save', values => run(() => api('PUT', `/users/${id}`, values), 'The User was saved.', context)),
+                { name: 'firstName', label: 'First name', required: true, value: user.firstName, maxLength: 50 },
+                { name: 'lastName', label: 'Last name', required: true, value: user.lastName, maxLength: 50 }
+            ], 'Save', values => saveProfile(context, id, values)),
             emailVerificationActions(context, user)) : null),
         rolesPanel(context, user, roles, allRoles, deleted),
         apiRolesPanel(context, user, apiRoles, apis, deleted),

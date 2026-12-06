@@ -33,7 +33,7 @@ internal sealed class OAuthForm
     /// <param name="request">The current request.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The form.</returns>
-    /// <exception cref="OAuthException">Thrown when the body is not <c>application/x-www-form-urlencoded</c>.</exception>
+    /// <exception cref="OAuthException">Thrown when the body is not <c>application/x-www-form-urlencoded</c>, or exceeds the limits of a form.</exception>
     public static async Task<OAuthForm> ReadAsync(HttpRequest request, CancellationToken cancellationToken)
     {
         if (!MediaTypeHeaderValue.TryParse(request.ContentType, out var contentType)
@@ -42,7 +42,15 @@ internal sealed class OAuthForm
             throw new OAuthException(OAuthErrors.InvalidRequest, $"The request body must be {FormContentType}.");
         }
 
-        return new OAuthForm(request, await request.ReadFormAsync(cancellationToken));
+        try
+        {
+            return new OAuthForm(request, await request.ReadFormAsync(cancellationToken));
+        }
+        catch (InvalidDataException)
+        {
+            // E.g. more than 1024 parameters.
+            throw new OAuthException(OAuthErrors.InvalidRequest, "The request body has too many or too long parameters.");
+        }
     }
 
     /// <summary>

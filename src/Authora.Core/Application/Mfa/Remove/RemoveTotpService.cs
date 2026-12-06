@@ -144,14 +144,8 @@ public sealed class RemoveTotpService(
         logger.TotpRemovalFailed(userId, "wrong code");
         await RecordFailureAsync(userId, sessionId, "Wrong code", cancellationToken);
 
-        if (lockoutEndAt > now)
+        if (await lockout.ReportLockoutAsync(userId, lockoutEndAt, now, cancellationToken))
         {
-            logger.LockedOut(userId, lockoutEndAt.Value);
-
-            await auditLog.RecordNowAsync(
-                AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, userId, $"Until {lockoutEndAt.Value:O}"),
-                cancellationToken);
-
             return RemoveTotpResult.LockedOut;
         }
 

@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Mfa;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Exceptions;
 
@@ -16,14 +17,14 @@ namespace Authora.Core.Application.Passkeys.Rename;
 /// </summary>
 /// <remarks>
 ///     Like the other changes of passkeys, it needs a Session in which the User completed a second factor if they have
-///     one, see <see cref="PasskeyChangeGuard"/>.
+///     one, see <see cref="SecondFactorChangeGuard"/>.
 /// </remarks>
 /// <param name="guard">Checks the Session.</param>
 /// <param name="passkeyRepository">An Instance of a IPasskeyRepository to change the passkey.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class RenamePasskeyService(
-    PasskeyChangeGuard guard,
+    SecondFactorChangeGuard guard,
     IPasskeyRepository passkeyRepository,
     IAuditLog auditLog,
     ILogger<RenamePasskeyService> logger)
@@ -99,7 +100,7 @@ public enum RenamePasskeyResult
     NotFound,
 
     /// <summary>
-    ///     The User has a second factor but did not complete one in the Session, see <see cref="PasskeyChangeGuard"/>.
+    ///     The User has a second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
     /// </summary>
     StepUpRequired,
 

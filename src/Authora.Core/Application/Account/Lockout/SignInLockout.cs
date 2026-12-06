@@ -3,8 +3,11 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Audit;
 using Authora.Core.Domain.Entities;
+using Authora.Core.Telemetry;
 
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Account.Lockout;
@@ -20,13 +23,19 @@ namespace Authora.Core.Application.Account.Lockout;
 /// <param name="secretGenerator">The generator of the tokens of new browsers.</param>
 /// <param name="secretHasher">The hasher to look up and store the tokens.</param>
 /// <param name="options">The sign-in settings with the number of attempts and the duration.</param>
+/// <param name="auditLog">The audit log to record lockouts.</param>
+/// <param name="metrics">Counts lockouts.</param>
+/// <param name="logger">The Logger to record lockouts.</param>
 public sealed class SignInLockout(
     IUserRepository userRepository,
     IKnownDeviceRepository deviceRepository,
     ISignInDeviceAccessor deviceAccessor,
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
-    IOptions<SignInOptions> options)
+    IOptions<SignInOptions> options,
+    IAuditLog auditLog,
+    AuthoraMetrics metrics,
+    ILogger<SignInLockout> logger)
 {
     // Longer than every token Authora issues.
     private const int MaxTokenLength = 256;
@@ -61,6 +70,32 @@ public sealed class SignInLockout(
         return await FindDeviceAsync(userId, now, cancellationToken) is { } device
             ? await deviceRepository.RecordFailure(device.Id, now, settings.MaxFailedAttempts, settings.LockoutDuration, cancellationToken)
             : await userRepository.RecordFailedSignIn(userId, now, settings.MaxFailedAttempts, settings.LockoutDuration, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Logs, counts and audits the lockout if the failure counted by <see cref="RecordFailureAsync"/> caused one.
+    ///     Call it after recording the failure itself, so the audit log shows them in this order.
+    /// </summary>
+    /// <param name="userId">Id of the User.</param>
+    /// <param name="lockoutEndAt">The result of <see cref="RecordFailureAsync"/>.</param>
+    /// <param name="now">The current point in time (UTC).</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns><see langword="true"/> if the User is locked out in the browser of the request.</returns>
+    public async Task<bool> ReportLockoutAsync(Guid userId, DateTime? lockoutEndAt, DateTime now, CancellationToken cancellationToken = default)
+    {
+        if (lockoutEndAt is not { } endAt || endAt <= now)
+        {
+            return false;
+        }
+
+        logger.LockedOut(userId, endAt);
+        metrics.Lockout();
+
+        await auditLog.RecordNowAsync(
+            AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, userId, $"Until {endAt:O}"),
+            cancellationToken);
+
+        return true;
     }
 
     /// <summary>

@@ -33,7 +33,7 @@ namespace Authora.Core.Application.Passkeys.Register;
 /// <param name="auditLog">The audit log to record the registration.</param>
 /// <param name="logger">The Logger to record the registration.</param>
 public sealed class RegisterPasskeyService(
-    PasskeyChangeGuard guard,
+    SecondFactorChangeGuard guard,
     IMfaRepository mfaRepository,
     IPasskeyRepository passkeyRepository,
     PasskeyChallengeIssuer challengeIssuer,
@@ -218,7 +218,7 @@ public enum RegisterPasskeyStatus
     LimitReached,
 
     /// <summary>
-    ///     The User has a second factor but did not complete one in the Session, see <see cref="PasskeyChangeGuard"/>.
+    ///     The User has a second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
     /// </summary>
     StepUpRequired,
 

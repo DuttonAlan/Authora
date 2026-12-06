@@ -105,7 +105,7 @@ public sealed class AccountModel(
         {
             try
             {
-                if (await updateProfileService.ExecuteAsync(GetUserId(), new UpdateProfileRequest(FirstName, LastName), cancellationToken))
+                if (await updateProfileService.ExecuteAsync(User.GetUserId(), new UpdateProfileRequest(FirstName, LastName), cancellationToken))
                 {
                     StatusMessage = SavedMessage;
                 }
@@ -139,11 +139,9 @@ public sealed class AccountModel(
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
+        var userId = User.GetUserId();
 
         Profile = await getProfileService.ExecuteAsync(userId, cancellationToken);
         CanRequestEmailVerification = await requestEmailVerificationService.CanRequestAsync(userId, cancellationToken);
     }
-
-    private Guid GetUserId() => Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
 }

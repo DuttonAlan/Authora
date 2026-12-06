@@ -14,6 +14,14 @@ namespace Authora.Core.Abstractions;
 public interface IEmailTokenRepository
 {
     /// <summary>
+    ///     Begins a transaction, or joins the one of the caller, so a token is only consumed together with the change it
+    ///     is for.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction.</returns>
+    public Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Saves a new email token and marks the unused tokens of its User for its purpose as consumed, so only the
     ///     new one can be used.
     /// </summary>

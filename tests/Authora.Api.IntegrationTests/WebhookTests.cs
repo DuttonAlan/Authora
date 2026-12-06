@@ -12,9 +12,11 @@ using System.Text.Json;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
+using Authora.Core.Application.Webhooks;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
+using Authora.Infrastructure.Webhooks;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -180,6 +182,50 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal("Gone", webhook.GetProperty("disabledReason").GetString());
         Assert.Equal("GivenUp", Assert.Single(await GetDeliveriesAsync(token, created.Id)).GetProperty("status").GetString());
         Assert.Single(factory.WebhookReceiver.ReceivedFor(url));
+    }
+
+    [Fact]
+    public async Task Gone_ForSeveralDeliveries_DisablesTheWebhookOnce()
+    {
+        var token = await CreateAdminTokenAsync();
+        var url = $"https://siem.test/{Guid.NewGuid():N}";
+        var created = await CreateWebhookAsync(token, url, eventTypes: ["gone-batch.*"]);
+
+        factory.WebhookReceiver.Respond(url, HttpStatusCode.Gone);
+        await RecordAsync("gone-batch.first");
+        await RecordAsync("gone-batch.second");
+        await RecordAsync("gone-batch.third");
+
+        await factory.DeliverWebhooksAsync();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var webhookId = created.Id.ToString();
+
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents.CountAsync(
+            auditEvent => auditEvent.Type == AuditEventTypes.Webhooks.Disabled && auditEvent.TargetId == webhookId,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task WebhookDeletedDuringDelivery_StillRecordsTheOtherDeliveries()
+    {
+        var token = await CreateAdminTokenAsync();
+        var deleted = await CreateWebhookAsync(token, $"https://siem.test/{Guid.NewGuid():N}", eventTypes: ["deleted-during.*"]);
+        var kept = await CreateWebhookAsync(token, $"https://siem.test/{Guid.NewGuid():N}", eventTypes: ["deleted-during.*"]);
+
+        await factory.DeliverWebhooksAsync();
+        await RecordAsync("deleted-during.event");
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<WebhookFanOut>().FanOutDueAsync(TestContext.Current.CancellationToken);
+
+            var deliverer = ActivatorUtilities.CreateInstance<WebhookDeliverer>(scope.ServiceProvider, new DeletingWebhookSender(factory.Services, deleted.Id));
+
+            Assert.Equal(2, await deliverer.DeliverDueAsync(DateTime.UtcNow, TestContext.Current.CancellationToken));
+        }
+
+        Assert.Equal("Delivered", Assert.Single(await GetDeliveriesAsync(token, kept.Id)).GetProperty("status").GetString());
     }
 
     [Fact]
@@ -477,4 +523,21 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     private sealed record CreatedWebhook(Guid Id, string Secret);
+
+    /// <summary>
+    ///     Accepts every message, and deletes a webhook while the messages are sent.
+    /// </summary>
+    private sealed class DeletingWebhookSender(IServiceProvider services, Guid webhookId) : IWebhookSender
+    {
+        public async Task<WebhookSendResult> SendAsync(Webhook webhook, Guid messageId, DateTime now, byte[] body, CancellationToken cancellationToken = default)
+        {
+            await using var scope = services.CreateAsyncScope();
+
+            await scope.ServiceProvider.GetRequiredService<AuthoraContext>().Webhooks
+                .Where(candidate => candidate.Id == webhookId)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            return new WebhookSendResult(200, null);
+        }
+    }
 }

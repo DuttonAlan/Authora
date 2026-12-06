@@ -258,7 +258,7 @@ public static class ServiceCollectionExtensions
         // Passkeys (WebAuthn), registered after the authenticator app so the pages list the factors in this order.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Scoped<ISecondFactor, PasskeySecondFactor>());
         serviceCollection.AddTransient<PasskeyChallengeIssuer>();
-        serviceCollection.AddTransient<PasskeyChangeGuard>();
+        serviceCollection.AddTransient<SecondFactorChangeGuard>();
         serviceCollection.AddTransient<PasskeyVerifier>();
         serviceCollection.AddTransient<RegisterPasskeyService>();
         serviceCollection.AddTransient<RemovePasskeyService>();

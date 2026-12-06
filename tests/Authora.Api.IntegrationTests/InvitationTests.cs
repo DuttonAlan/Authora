@@ -15,6 +15,7 @@ using Authora.Core.Application.Account.AcceptInvitation;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Email;
+using Authora.Core.Application.Exceptions;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
@@ -131,12 +132,49 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
         var (id, oldEmail, _) = await InviteAsync(token);
         var newEmail = NewEmail();
 
-        Assert.Equal(HttpStatusCode.NoContent, await SendAsync(token, HttpMethod.Put, $"/api/users/{id}", new { email = newEmail }));
+        Assert.True(await ChangeEmailAsync(token, id, newEmail));
 
         var message = Assert.Single(factory.EmailSender.SentTo(newEmail));
 
         Assert.Contains(InvitationModel.InvalidLinkMessage, await GetPageAsync(ReadToken(Assert.Single(factory.EmailSender.SentTo(oldEmail)))), StringComparison.Ordinal);
         Assert.Contains(newEmail, await GetPageAsync(ReadToken(message)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ChangedEmail_WithFailedDelivery_SaysSo()
+    {
+        var token = await CreateAdministratorTokenAsync();
+        var (id, _, _) = await InviteAsync(token);
+        factory.EmailSender.Fail = true;
+
+        try
+        {
+            Assert.False(await ChangeEmailAsync(token, id, NewEmail()));
+        }
+        finally
+        {
+            factory.EmailSender.Fail = false;
+        }
+    }
+
+    [Fact]
+    public async Task UserChangedAtTheSameTime_KeepsTheInvitation()
+    {
+        var token = await CreateAdministratorTokenAsync();
+        var (id, email, _) = await InviteAsync(token);
+        var invitation = ReadToken(Assert.Single(factory.EmailSender.SentTo(email)));
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var service = ActivatorUtilities.CreateInstance<AcceptInvitationService>(scope.ServiceProvider, new RacingPasswordHasher(factory.Services, id));
+
+            await Assert.ThrowsAsync<ConflictException>(() =>
+                service.ExecuteAsync(new AcceptInvitationRequest(invitation, Password), TestContext.Current.CancellationToken));
+        }
+
+        Assert.False(await HasAnyPasswordAsync(id));
+        Assert.True(await RedeemDirectlyAsync(invitation));
+        Assert.False(await RedeemDirectlyAsync(invitation));
     }
 
     [Fact]
@@ -255,6 +293,16 @@ public sealed partial class InvitationTests(AuthoraApiFactory factory) : IClassF
         var created = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
 
         return (created.GetProperty("id").GetGuid(), email, created.GetProperty("invitationSent").GetBoolean());
+    }
+
+    private async Task<bool> ChangeEmailAsync(string accessToken, Guid id, string email)
+    {
+        using var request = CreateRequest(accessToken, HttpMethod.Put, $"/api/users/{id}", new { email });
+        using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("invitationSent").GetBoolean();
     }
 
     private async Task<HttpStatusCode> SendAsync(string accessToken, HttpMethod method, string path, object? body = null)

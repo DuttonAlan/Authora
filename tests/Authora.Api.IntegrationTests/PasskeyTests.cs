@@ -10,12 +10,14 @@ using System.Text.Json;
 using Authora.Api.Authentication;
 using Authora.Api.Pages;
 using Authora.Api.Pages.Account;
+using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Mfa.GetStatus;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Domain.Mfa;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -244,6 +246,35 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         using var authenticator = new SoftwareAuthenticator();
         await RegisterPasskeyAsync(mfaSession, authenticator, "Phone");
         Assert.Single(await GetPasskeysAsync(userId));
+    }
+
+    [Fact]
+    public async Task AuthenticatorSetup_InSessionWithoutThePasskey_NeedsStepUp()
+    {
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+
+        // Signed in with the password alone, and with the setup already open, before the User registers a passkey.
+        var sessionToken = await factory.CreateSessionAsync(userId);
+        await GetPageAsync(AuthenticatorModel.PagePath, sessionToken);
+        using var authenticator = await CreateUserPasskeyAsync(userId);
+
+        using var page = await GetAsync(AuthenticatorModel.PagePath, sessionToken);
+        AssertStepUp(page);
+
+        using var confirmed = await PostPageAsync(AuthenticatorModel.PagePath, sessionToken, pendingToken: null, ("Code", await GetTotpCodeAsync(userId)));
+        AssertStepUp(confirmed);
+        Assert.Empty(await GetEventsAsync(AuditEventTypes.Mfa.Enrolled, userId));
+
+        var mfaSession = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.HardwareKey]);
+        using var allowed = await PostPageAsync(AuthenticatorModel.PagePath, mfaSession, pendingToken: null, ("Code", await GetTotpCodeAsync(userId)));
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Single(await GetEventsAsync(AuditEventTypes.Mfa.Enrolled, userId));
+
+        static void AssertStepUp(HttpResponseMessage response)
+        {
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.StartsWith(StepUpModel.PagePath, response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -675,6 +706,15 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Contains(
             AuthenticationContextClasses.PhishingResistant,
             document.GetProperty("acr_values_supported").EnumerateArray().Select(value => value.GetString()));
+    }
+
+    private async Task<string> GetTotpCodeAsync(Guid userId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var authenticator = await scope.ServiceProvider.GetRequiredService<IMfaRepository>().GetTotpAuthenticator(userId, TestContext.Current.CancellationToken);
+        var secret = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>().Unprotect(authenticator!.ProtectedSecret);
+
+        return Totp.ComputeCode(secret!, Totp.GetTimeStep(DateTimeOffset.UtcNow));
     }
 
     private static string ToBase64(string base64Url)

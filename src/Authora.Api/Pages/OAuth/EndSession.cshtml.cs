@@ -97,7 +97,7 @@ public sealed class EndSessionModel(
             return Finish(validated, signedOut: true);
         }
 
-        if (validated.IsHintFor(GetUserId(), GetAuthenticatedAt()))
+        if (validated.IsHintFor(User.GetUserId(), GetAuthenticatedAt()))
         {
             await SignOutAsync(validated, confirmedByUser: false, cancellationToken);
 
@@ -195,11 +195,6 @@ public sealed class EndSessionModel(
         Response.Headers.Location = $"{Request.PathBase}{Request.Path}{QueryString.Create(fields)}";
 
         return StatusCode(StatusCodes.Status303SeeOther);
-    }
-
-    private Guid GetUserId()
-    {
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 
     private DateTime GetAuthenticatedAt()

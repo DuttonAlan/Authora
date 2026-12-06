@@ -10,9 +10,12 @@ using System.Net;
 
 using Authora.Api.Authentication;
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.ChangePassword;
 using Authora.Core.Telemetry;
+using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 
@@ -75,6 +78,29 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
         Assert.Equal(maxFailedAttempts, Sum(signIns, ("result", "failed")));
         Assert.Equal(1, Sum(signIns, ("result", "locked_out"), ("method", "password")));
         Assert.Equal(0, Sum(signIns, ("result", "succeeded")));
+    }
+
+    [Fact]
+    public async Task ChangePassword_TooManyWrongPasswords_CountsLockout()
+    {
+        using var lockouts = Collect(factory, AuthoraMetrics.Instruments.Lockouts);
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+        await factory.CreateSessionAsync(userId);
+
+        for (var attempt = 0; attempt < new SignInOptions().MaxFailedAttempts; attempt++)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var session = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().Sessions
+                .SingleAsync(session => session.UserId == userId, TestContext.Current.CancellationToken);
+
+            await scope.ServiceProvider.GetRequiredService<ChangePasswordService>().ExecuteAsync(
+                userId,
+                session.Id,
+                new ChangePasswordRequest("wrong-password", "another-correct-horse-battery"),
+                TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(1, Sum(lockouts));
     }
 
     [Fact]

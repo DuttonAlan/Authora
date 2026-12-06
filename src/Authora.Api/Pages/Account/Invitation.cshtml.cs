@@ -41,7 +41,7 @@ public sealed class InvitationModel(
     /// <summary>
     ///     The message when the User was changed at the same time.
     /// </summary>
-    public const string ConflictMessage = "Your account was changed at the same time, so the password was not set.";
+    public const string ConflictMessage = "Your account was changed at the same time, so the password was not set. Please try again.";
 
     /// <summary>
     ///     The one-time token from the link. Kept in the form, so it is sent again with the password.
@@ -120,7 +120,7 @@ public sealed class InvitationModel(
         }
         catch (ConflictException)
         {
-            ErrorMessage = ConflictMessage;
+            return await ShowFormAsync(ConflictMessage, cancellationToken);
         }
 
         ClearInput();
@@ -128,7 +128,7 @@ public sealed class InvitationModel(
         return Page();
     }
 
-    // Invalid input does not use up the link, so the form stays as long as the link works.
+    // Invalid input and conflicts do not use up the link, so the form stays as long as the link works.
     private async Task<IActionResult> ShowFormAsync(string? error, CancellationToken cancellationToken)
     {
         Email = (await acceptInvitationService.GetInvitedUserAsync(Token, cancellationToken))?.Email;

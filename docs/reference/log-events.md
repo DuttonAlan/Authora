@@ -159,7 +159,7 @@ Challenges, public keys and responses are never logged, only the Ids of passkeys
 | 17006 | Warning | A passkey response of User … was rejected: … | Malformed response, unknown, used or expired challenge (e.g. a replay), not a passkey of the User, wrong signature or origin. Counts towards the lockout. |
 | 17007 | Warning | The signature counter of passkey … of User … did not increase … | The authenticator may have been cloned. The response is rejected; the passkey stays registered until the User or an administrator removes it. |
 | 17008 | Information | Passkey … of User … was removed by an administrator | `DELETE /api/users/{id}/passkeys/{passkeyId}`. All Sessions and tokens of the User were revoked. |
-| 17009 | Information | User … must complete a second factor in Session … before changing their passkeys | The Session was signed in with the password alone, e.g. before the User had a second factor; the User is sent to the step-up. |
+| 17009 | Information | User … must complete a second factor in Session … before changing their second factors | Adding, renaming or removing a passkey, or setting up an authenticator app. The Session was signed in with the password alone, e.g. before the User had a second factor; the User is sent to the step-up. |
 
 ## Back-channel logout
 

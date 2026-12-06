@@ -49,9 +49,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - New passwords must not be among the 10,000 most common ones. Existing passwords keep working.
 - The rate limits count an IPv6 /64 network as one client. Before, changing the address within the network avoided every limit.
 - Only administrators can give out `clients.manage-first-party`, which is equivalent to `admin`. Before, anyone who held it and could grant Permissions or assign Roles could pass it on.
+- Setting up an authenticator app needs a step-up if the User already has another second factor, like changing passkeys. Before, a Session signed in with the password alone could add an app to an account with a passkey and replace the recovery codes.
 
 ### Fixed
 
+- The links to accept an invitation, reset a password or verify an Email keep working if saving fails because the User was changed at the same moment, e.g. by a failed sign-in. Before, the link was used up.
+- `PUT /api/users/{id}` says whether the new invitation was sent (`200` with `invitationSent`) when the Email of an invited User changes, and the admin interface shows a failure.
+- Deleting a webhook or a Client during a delivery run no longer makes the other receivers get their messages again.
+- A webhook whose receiver answers several deliveries with `410 Gone` is recorded as disabled once, not once per delivery.
+- The verification of the audit log no longer reports missing links when the cleanup deletes old events at the same time.
+- `authora.lockouts` also counts lockouts caused on the account pages.
+- Too many form parameters at the OAuth endpoints return `invalid_request`, and the character U+0000 in requests to the admin API returns `400`. Before, both returned `500`.
+- The admin interface limits the names of Users to 50 characters, like the server.
 - The restore guide: the documented command failed halfway and mixed old and new data if the database had been upgraded after the backup. Restore into an empty database instead, and also end open email links. See [Back up and restore](docs/how-to/back-up-and-restore.md#restore).
 - A token refresh that fails or is aborted before the new tokens are saved no longer uses up the Refresh Token. Before, repeating the request counted as reuse and revoked the Grant.
 - Instances that start or reload the same signing keys at the same moment no longer both record `system.signing-keys-changed`.

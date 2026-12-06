@@ -56,7 +56,7 @@ public sealed class AcceptInvitationService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns><see langword="true"/> if the password was set, <see langword="false"/> if the link does not work.</returns>
     /// <exception cref="DomainValidationException">Thrown when the password does not follow the <see cref="PasswordPolicy"/>. The token is not used up then.</exception>
-    /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time. The token is used up then.</exception>
+    /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time. The token is not used up then.</exception>
     public async Task<bool> ExecuteAsync(AcceptInvitationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -64,10 +64,16 @@ public sealed class AcceptInvitationService(
         // Checked first, so a refused password does not use up the link.
         PasswordPolicy.ThrowIfInvalid(request.Password, nameof(request));
 
+        // Committed together with the change, so the link keeps working if saving fails.
+        await using var transaction = await emailTokenRedeemer.BeginAsync(cancellationToken);
+
         var user = await emailTokenRedeemer.RedeemAsync(request.Token, EmailTokenPurpose.Invitation, cancellationToken);
 
         if (user is not { CanSignIn: true })
         {
+            // The link of a User who cannot sign in is used up.
+            await transaction.CommitAsync(cancellationToken);
+
             var reason = user is null ? "Unknown, expired, used or replaced link" : "The User cannot sign in";
             var rejected = user is null
                 ? new AuditEntry(AuditEventTypes.Account.InvitationAccepted, Details: reason)
@@ -88,6 +94,7 @@ public sealed class AcceptInvitationService(
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Account.InvitationAccepted, user.Id));
 
         await userRepository.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         logger.InvitationAccepted(user.Id);
 

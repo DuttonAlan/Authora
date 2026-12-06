@@ -254,15 +254,8 @@ public sealed class CompleteSignInService(
         logger.SecondFactorFailed(userId, challenge.Id, method);
         await RecordFailureAsync(eventType, userId, $"Wrong second factor ({method}), pending sign-in {challenge.Id}", cancellationToken);
 
-        if (lockoutEndAt > now)
+        if (await lockout.ReportLockoutAsync(userId, lockoutEndAt, now, cancellationToken))
         {
-            logger.LockedOut(userId, lockoutEndAt.Value);
-            metrics.Lockout();
-
-            await auditLog.RecordNowAsync(
-                AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, userId, $"Until {lockoutEndAt.Value:O}"),
-                cancellationToken);
-
             return CompleteSignInResult.LockedOut;
         }
 

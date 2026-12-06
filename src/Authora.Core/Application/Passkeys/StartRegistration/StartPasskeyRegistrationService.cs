@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Mfa;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 
@@ -21,7 +22,7 @@ namespace Authora.Core.Application.Passkeys.StartRegistration;
 /// <param name="challengeIssuer">Creates the challenge.</param>
 /// <param name="relyingParty">Creates the options.</param>
 public sealed class StartPasskeyRegistrationService(
-    PasskeyChangeGuard guard,
+    SecondFactorChangeGuard guard,
     IPasskeyRepository passkeyRepository,
     PasskeyChallengeIssuer challengeIssuer,
     IPasskeyRelyingParty relyingParty)
@@ -77,7 +78,7 @@ public enum StartPasskeyRegistrationStatus
     LimitReached,
 
     /// <summary>
-    ///     The User has a second factor but did not complete one in the Session, see <see cref="PasskeyChangeGuard"/>.
+    ///     The User has a second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
     /// </summary>
     StepUpRequired,
 
