@@ -10,7 +10,7 @@ Authora never changes the database schema at startup. Every new version may brin
 4. Deploy the new server version.
 5. Check `GET /health`. It reports `Unhealthy` (`503`) while migrations are pending.
 
-Authora does not promise that a running server version keeps working with the schema of a newer version. Stop all instances before step 3, unless the changelog says that a release can be applied while the previous version runs.
+Authora does not promise that a running server version keeps working with the schema of a newer version. Stop all instances before step 3, unless the changelog says that a release can be applied while the previous version runs. Then you can replace the instances one at a time, see [Run several instances](run-several-instances.md#_5-upgrade-one-instance-at-a-time).
 
 ## Option 1: the migrator image
 
@@ -57,4 +57,4 @@ The script is idempotent: it only applies migrations that are missing.
 
 ## After the migrations
 
-If you use a separate, restricted database user for the server (see [Deploy to production](deploy-to-production.md#2-prepare-the-database)), new tables get its permissions through the default privileges. Check the changelog for migrations that need a manual grant.
+If you use a separate, restricted database user for the server (see [Deploy to production](deploy-to-production.md#_2-prepare-the-database)), new tables get its permissions through the default privileges. Check the changelog for migrations that need a manual grant.

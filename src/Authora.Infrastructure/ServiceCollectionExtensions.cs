@@ -61,7 +61,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddHealthChecks()
             .AddDbContextCheck<AuthoraContext>("database", tags: [HealthCheckTags.Ready])
             .AddCheck<MigrationsHealthCheck>("migrations", tags: [HealthCheckTags.Ready])
-            .AddCheck<SigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready]);
+            .AddCheck<SigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready])
+            .AddCheck<ShutdownHealthCheck>("shutdown", tags: [HealthCheckTags.Ready]);
 
         serviceCollection.AddSingleton<ISecretGenerator, SecretGenerator>();
         serviceCollection.AddSingleton<ISecretHasher, Sha256SecretHasher>();

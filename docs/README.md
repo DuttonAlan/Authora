@@ -22,6 +22,7 @@ Running Authora:
 
 - [Deploy to production](how-to/deploy-to-production.md)
 - [Configure a reverse proxy](how-to/configure-a-reverse-proxy.md)
+- [Run several instances](how-to/run-several-instances.md)
 - [Apply database migrations and upgrade](how-to/upgrade-authora.md)
 - [Persist Data Protection keys](how-to/persist-data-protection-keys.md)
 - [Rotate signing keys](how-to/rotate-signing-keys.md)

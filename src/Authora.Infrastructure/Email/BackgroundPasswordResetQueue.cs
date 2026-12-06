@@ -27,6 +27,8 @@ public sealed class BackgroundPasswordResetQueue(ILogger<BackgroundPasswordReset
     private readonly Channel<QueuedPasswordResetRequest> _channel = Channel.CreateBounded<QueuedPasswordResetRequest>(
         new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
 
+    private volatile bool _closed;
+
     /// <summary>
     ///     The queued requests, read by the processing.
     /// </summary>
@@ -43,8 +45,25 @@ public sealed class BackgroundPasswordResetQueue(ILogger<BackgroundPasswordReset
             return true;
         }
 
-        logger.PasswordResetQueueFull(Capacity);
+        if (_closed)
+        {
+            logger.PasswordResetQueueClosed();
+        }
+        else
+        {
+            logger.PasswordResetQueueFull(Capacity);
+        }
 
         return false;
+    }
+
+    /// <summary>
+    ///     Accepts no further requests, so the processing ends once it has handled the queued ones. Called when the
+    ///     server stops.
+    /// </summary>
+    internal void Close()
+    {
+        _closed = true;
+        _channel.Writer.TryComplete();
     }
 }

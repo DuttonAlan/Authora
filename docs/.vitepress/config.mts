@@ -81,6 +81,7 @@ export default defineConfig({
         items: [
           { text: 'Deploy to production', link: '/how-to/deploy-to-production' },
           { text: 'Configure a reverse proxy', link: '/how-to/configure-a-reverse-proxy' },
+          { text: 'Run several instances', link: '/how-to/run-several-instances' },
           { text: 'Apply database migrations and upgrade', link: '/how-to/upgrade-authora' },
           { text: 'Persist Data Protection keys', link: '/how-to/persist-data-protection-keys' },
           { text: 'Rotate signing keys', link: '/how-to/rotate-signing-keys' },

@@ -92,7 +92,7 @@ The algorithm is fixed to what every authenticator app supports: TOTP with HMAC-
 
 ## Rate limits
 
-Per client IP address. Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
+Per client IP address and **per instance**: the counters are kept in memory, so with several instances behind a load balancer a client gets up to *number of instances × limit* requests per minute. Limit at the load balancer or reverse proxy for a global limit, see [Run several instances](../how-to/run-several-instances.md#_3-set-the-rate-limits-at-the-proxy). Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
@@ -117,7 +117,7 @@ The forwarded headers are only read when one of the lists is set. See [Configure
 
 | Setting | Default | Description |
 |---|---|---|
-| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers and the DPoP server nonces, shared by all instances. **Back it up**: without the keys, no authenticator app works any more and every identity provider needs its Client Secret set again. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory. The container image sets `/var/lib/authora/keys`. |
+| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers and the DPoP server nonces, shared by all instances. **Back it up**: without the keys, no authenticator app works any more and every identity provider needs its Client Secret set again. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory, and outside `Development` Authora logs the warning 24001 at startup, because several instances cannot share them. The container image sets `/var/lib/authora/keys`. |
 | `Authora:DataProtection:CertificatePath` | not set | PKCS#12 file (`.pfx`) with a certificate and its private key that encrypts the keys at rest. Requires `KeysPath`. |
 | `Authora:DataProtection:CertificatePassword` | not set | Password of the certificate file. |
 

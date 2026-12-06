@@ -65,6 +65,39 @@ public sealed class FakeEmailSender : IEmailSender
     /// </summary>
     public bool Fail { get; set; }
 
+    private TaskCompletionSource? _hold;
+
+    /// <summary>
+    ///     Completes when a held email is waiting in <see cref="SendAsync"/>, see <see cref="Hold"/>.
+    /// </summary>
+    public TaskCompletionSource Waiting { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    ///     Completes when a held email was cancelled before <see cref="Release"/>, e.g. by a shutdown timeout.
+    /// </summary>
+    public TaskCompletionSource Cancelled { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    ///     Makes <see cref="SendAsync"/> wait, like a slow mail server, until <see cref="Release"/> or until its
+    ///     CancellationToken is cancelled.
+    /// </summary>
+    public void Hold()
+    {
+        Waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>
+    ///     Lets the held emails and all later ones through.
+    /// </summary>
+    public void Release()
+    {
+        var hold = _hold;
+        _hold = null;
+        hold?.TrySetResult();
+    }
+
     /// <inheritdoc/>
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
@@ -80,8 +113,32 @@ public sealed class FakeEmailSender : IEmailSender
             throw new EmailDeliveryException("The email could not be sent through smtp.example.com:587: connection refused.");
         }
 
+        var hold = _hold;
+
+        if (hold is not null)
+        {
+            return SendHeldAsync(message, hold, cancellationToken);
+        }
+
         _sent.Enqueue(message);
 
         return Task.CompletedTask;
+    }
+
+    private async Task SendHeldAsync(EmailMessage message, TaskCompletionSource hold, CancellationToken cancellationToken)
+    {
+        Waiting.TrySetResult();
+
+        try
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            Cancelled.TrySetResult();
+            throw;
+        }
+
+        _sent.Enqueue(message);
     }
 }
