@@ -29,10 +29,11 @@ const sections = [
 <template>
   <section class="home-section" aria-labelledby="docs-heading">
     <div class="home-container">
-      <h2 id="docs-heading" class="home-heading">Read the documentation</h2>
+      <p v-reveal class="home-eyebrow">Documentation</p>
+      <h2 id="docs-heading" v-reveal class="home-heading">Read the <span class="home-gradient">documentation</span></h2>
       <ul class="doors" role="list">
-        <li v-for="section in sections" :key="section.title">
-          <a class="door" :href="withBase(section.href)">
+        <li v-for="(section, index) in sections" :key="section.title" v-reveal="index">
+          <a v-spotlight class="door home-card" :href="withBase(section.href)">
             <span class="door-title">{{ section.title }}</span>
             <span class="door-text">{{ section.text }}</span>
           </a>
@@ -61,15 +62,7 @@ li {
   flex: 1;
   flex-direction: column;
   gap: 6px;
-  padding: 20px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
-  background-color: var(--vp-c-bg-soft);
-  transition: border-color 0.2s;
-}
-
-.door:hover {
-  border-color: var(--vp-c-brand-1);
+  padding: 24px;
 }
 
 .door:focus-visible {
@@ -86,7 +79,13 @@ li {
 
 .door-title::after {
   content: ' →';
+  display: inline-block;
   color: var(--vp-c-brand-1);
+  transition: transform 0.25s;
+}
+
+.door:hover .door-title::after {
+  transform: translateX(4px);
 }
 
 .door-text {

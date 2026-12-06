@@ -15,8 +15,9 @@ const notSupported = [
 <template>
   <section class="home-section" aria-labelledby="scope-heading">
     <div class="home-container scope-grid">
-      <div class="scope">
-        <h2 id="scope-heading" class="home-heading">Small on purpose</h2>
+      <div v-reveal class="scope">
+        <p class="home-eyebrow">Scope</p>
+        <h2 id="scope-heading" class="home-heading">Small <span class="home-gradient">on purpose</span></h2>
         <p class="home-subheading">
           Authora covers sign-in for the applications you run. It leaves out what a small project rarely needs, and
           the documentation says exactly what that is. Not supported today:
@@ -27,7 +28,7 @@ const notSupported = [
         <a class="home-link" :href="withBase('/reference/standards#not-supported')">Everything that is not supported</a>
       </div>
 
-      <aside class="status" aria-labelledby="status-heading">
+      <aside v-reveal="1" class="status" aria-labelledby="status-heading">
         <svg class="status-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /><path d="M12 9v4" /><path d="M12 17h.01" /></svg>
         <h3 id="status-heading">Project status: early</h3>
         <p>

@@ -4,6 +4,7 @@ import { withBase } from 'vitepress'
 
 const audiences = [
   {
+    icon: 'app',
     title: 'For your applications',
     summary: 'Standard OAuth 2.1 and OpenID Connect, so the client libraries you already use work with it.',
     items: [
@@ -17,6 +18,7 @@ const audiences = [
     link: { text: 'Connect an application', href: '/how-to/connect-an-application' },
   },
   {
+    icon: 'admin',
     title: 'For administrators',
     summary: 'A browser interface at /admin, and a REST API for everything in it.',
     items: [
@@ -30,6 +32,7 @@ const audiences = [
     link: { text: 'Manage users and access', href: '/how-to/manage-users-and-access' },
   },
   {
+    icon: 'ops',
     title: 'For operators',
     summary: 'Two container images and a PostgreSQL database. Nothing else to run.',
     items: [
@@ -47,14 +50,26 @@ const audiences = [
 <template>
   <section class="home-section" aria-labelledby="audiences-heading">
     <div class="home-container">
-      <h2 id="audiences-heading" class="home-heading">What Authora does</h2>
+      <p v-reveal class="home-eyebrow">Features</p>
+      <h2 id="audiences-heading" v-reveal class="home-heading">What Authora <span class="home-gradient">does</span></h2>
       <p class="home-subheading">
         One server covers the whole sign-in of a small project, from the app that asks for a token to the person
         who keeps it running.
       </p>
 
       <div class="audiences">
-        <article v-for="audience in audiences" :key="audience.title" class="audience">
+        <article
+          v-for="(audience, index) in audiences"
+          :key="audience.title"
+          v-reveal="index"
+          v-spotlight
+          class="audience home-card"
+        >
+          <span class="icon" aria-hidden="true">
+            <svg v-if="audience.icon === 'app'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-3 3 3 3" /><path d="m16 9 3 3-3 3" /><path d="m13.5 6-3 12" /></svg>
+            <svg v-else-if="audience.icon === 'admin'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18.5 14a6.5 6.5 0 0 1 3 6" /></svg>
+            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01" /><path d="M7 16.5h.01" /></svg>
+          </span>
           <h3>{{ audience.title }}</h3>
           <p class="summary">{{ audience.summary }}</p>
           <ul role="list">
@@ -70,7 +85,7 @@ const audiences = [
 <style scoped>
 .audiences {
   display: grid;
-  gap: 40px;
+  gap: 20px;
   margin-top: 40px;
 }
 
@@ -79,8 +94,24 @@ const audiences = [
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding-top: 24px;
-  border-top: 1px solid var(--vp-c-divider);
+  padding: 28px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--authora-c-grad-1), var(--authora-c-grad-3));
+  box-shadow: 0 8px 24px -8px var(--authora-c-brand-glow);
+  color: #fff;
+}
+
+.icon svg {
+  width: 22px;
+  height: 22px;
 }
 
 h3 {
@@ -134,7 +165,7 @@ li::before {
 @media (min-width: 768px) {
   .audiences {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 32px;
+    gap: 20px;
   }
 }
 </style>

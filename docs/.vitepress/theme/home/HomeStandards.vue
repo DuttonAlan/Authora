@@ -31,15 +31,16 @@ const specifications = [
 <template>
   <section class="home-section" aria-labelledby="standards-heading">
     <div class="home-container standards-grid">
-      <div class="conformance">
-        <h2 id="standards-heading" class="home-heading">Tested against the specifications</h2>
+      <div v-reveal class="conformance">
+        <p class="home-eyebrow">Conformance</p>
+        <h2 id="standards-heading" class="home-heading">Tested against the <span class="home-gradient">specifications</span></h2>
         <p class="home-subheading">
           Every pull request runs the OpenID Foundation's conformance suite against the container. A result that
           changes fails the build.
         </p>
 
         <ul class="plans" role="list">
-          <li v-for="plan in plans" :key="plan.name" class="plan">
+          <li v-for="(plan, index) in plans" :key="plan.name" v-reveal="index" v-spotlight class="plan home-card">
             <svg class="check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.5 2.5L16 9.5" /></svg>
             <div>
               <p class="plan-name">{{ plan.name }} test plan</p>
@@ -52,7 +53,7 @@ const specifications = [
         <a class="home-link" :href="withBase('/reference/standards')">Standards and limitations</a>
       </div>
 
-      <div class="specs-wrap">
+      <div v-reveal="1" class="specs-wrap">
         <h3 class="specs-heading">Implemented specifications</h3>
         <dl class="specs">
           <div v-for="spec in specifications" :key="spec.id" class="spec">
@@ -79,7 +80,7 @@ const specifications = [
 .plans {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   margin: 32px 0 0;
   padding: 0;
   list-style: none;
@@ -87,8 +88,9 @@ const specifications = [
 
 .plan {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: flex-start;
+  padding: 16px 20px;
 }
 
 .check {
@@ -139,12 +141,18 @@ const specifications = [
 }
 
 .spec {
+  transition: background-color 0.2s, padding 0.2s;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
   justify-content: space-between;
   padding: 10px 0;
   border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.spec:hover {
+  padding-inline: 8px;
+  background-color: var(--vp-c-bg-soft);
 }
 
 dt {

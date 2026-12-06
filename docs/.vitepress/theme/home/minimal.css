@@ -1,0 +1,324 @@
+/*
+ * Minimal variant of the homepage, switched on with `pageClass: home-minimal` in the page's frontmatter.
+ * Same components and content, but greyscale and still: no motion, no glow, no gradients, no colour fields.
+ * Every rule is scoped to .Layout.home-minimal so it outweighs the components' scoped styles.
+ */
+
+.Layout.home-minimal {
+  /*
+   * One spacing scale for the whole page: --min-section above and below every section (the same in the hero),
+   * --min-block between a heading block and what follows it and between items of a grid,
+   * --min-column between side-by-side columns on wide screens.
+   */
+  --min-section: 64px;
+  --min-block: 32px;
+  --min-column: 64px;
+
+  /* Monochrome: the accent tokens all collapse to the text colour. */
+  --authora-c-grad-1: var(--vp-c-text-1);
+  --authora-c-grad-2: var(--vp-c-text-1);
+  --authora-c-grad-3: var(--vp-c-text-1);
+  --authora-c-safe: var(--vp-c-text-1);
+  --authora-c-safe-text: var(--vp-c-text-2);
+  --authora-c-safe-soft: transparent;
+  --authora-c-brand-glow: transparent;
+  --authora-c-spot: transparent;
+  --vp-c-brand-1: var(--vp-c-text-1);
+  --vp-c-brand-2: var(--vp-c-text-2);
+  --vp-button-brand-bg: var(--vp-c-text-1);
+  --vp-button-brand-border: var(--vp-c-text-1);
+  --vp-button-brand-text: var(--vp-c-bg);
+  --vp-button-brand-hover-bg: var(--vp-c-text-2);
+  --vp-button-brand-hover-border: var(--vp-c-text-2);
+  --vp-button-brand-hover-text: var(--vp-c-bg);
+  --vp-button-brand-active-bg: var(--vp-c-text-2);
+  --vp-button-brand-active-text: var(--vp-c-bg);
+}
+
+/* Nothing moves. */
+.Layout.home-minimal .VPContent *,
+.Layout.home-minimal .VPContent *::before,
+.Layout.home-minimal .VPContent *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Decoration that only exists for colour or motion. */
+.Layout.home-minimal .home-hero .backdrop,
+.Layout.home-minimal .home-hero .flow-glow,
+.Layout.home-minimal .home-hero .pulse,
+.Layout.home-minimal .marquee-section,
+.Layout.home-minimal .sequence .live,
+.Layout.home-minimal .cta .glow,
+.Layout.home-minimal .cta .logo,
+.Layout.home-minimal .home-eyebrow,
+.Layout.home-minimal .home-terminal-bar span {
+  display: none;
+}
+
+.Layout.home-minimal .home-gradient,
+.Layout.home-minimal .home-hero .headline-accent {
+  background: none;
+  color: var(--vp-c-text-1);
+}
+
+/* Hero: lighter type, no bleed under the navigation bar. */
+.Layout.home-minimal .home-hero {
+  margin-top: 0;
+  padding: var(--min-section) 0;
+  overflow: visible;
+}
+
+.Layout.home-minimal .home-hero .headline {
+  max-width: 18ch;
+  font-size: clamp(2.25rem, 1.7rem + 2.2vw, 3.5rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.Layout.home-minimal .home-hero .headline-accent {
+  display: inline;
+  color: var(--vp-c-text-2);
+}
+
+.Layout.home-minimal .home-hero .badge {
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+  color: var(--vp-c-text-2);
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.Layout.home-minimal .home-hero .actions .VPButton.brand {
+  box-shadow: none;
+  transform: none;
+}
+
+.Layout.home-minimal .home-hero .status a,
+.Layout.home-minimal .home-link,
+.Layout.home-minimal .sequence .more a {
+  color: var(--vp-c-text-1);
+}
+
+@media (min-width: 960px) {
+  .Layout.home-minimal .home-hero {
+    padding: calc(var(--min-section) + 16px) 0 var(--min-section);
+  }
+}
+
+/* The sign-in diagram: a plain outlined card. */
+.Layout.home-minimal .sequence {
+  border: 1px solid var(--vp-c-divider);
+  background: var(--vp-c-bg);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.Layout.home-minimal .sequence .lane-authora {
+  border-color: var(--vp-c-text-1);
+}
+
+.Layout.home-minimal .sequence .local {
+  border-color: var(--vp-c-divider);
+  border-style: dashed;
+}
+
+/* Cards: hairline borders, no fill, no lift, no glow. */
+.Layout.home-minimal .home-card {
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+
+.Layout.home-minimal .home-card::before {
+  display: none;
+}
+
+.Layout.home-minimal .home-card:hover {
+  border-color: var(--vp-c-text-3);
+}
+
+.Layout.home-minimal .audience .icon {
+  width: auto;
+  height: auto;
+  margin-bottom: 4px;
+  background: none;
+  box-shadow: none;
+  color: var(--vp-c-text-2);
+  justify-content: start;
+}
+
+.Layout.home-minimal .audience li::before {
+  background-color: var(--vp-c-text-3);
+}
+
+/* Quickstart: the commands without the window chrome. */
+.Layout.home-minimal .home-terminal {
+  border-color: var(--vp-c-divider);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.Layout.home-minimal .home-terminal-bar {
+  display: none;
+}
+
+/* Project status: a neutral note instead of a yellow box. */
+.Layout.home-minimal .scope-grid .status {
+  border-color: var(--vp-c-divider);
+  background: none;
+}
+
+.Layout.home-minimal .scope-grid .status-icon {
+  color: var(--vp-c-text-2);
+}
+
+/* Closing call to action: text and buttons, no panel. */
+.Layout.home-minimal .cta {
+  border: 0;
+  border-top: 1px solid var(--vp-c-divider);
+  border-radius: 0;
+  background: none;
+}
+
+.Layout.home-minimal .cta .heading {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+
+/*
+ * Plain text and lists: everything below strips the remaining boxes and ornaments, so the page reads as a
+ * document. The hero is one column without the sign-in diagram.
+ */
+.Layout.home-minimal .home-hero .flow-wrap,
+.Layout.home-minimal .audience .icon,
+.Layout.home-minimal .plan .check,
+.Layout.home-minimal .scope-grid .status-icon,
+.Layout.home-minimal .cta-section {
+  display: none;
+}
+
+.Layout.home-minimal .home-hero .hero-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.Layout.home-minimal .home-hero .headline {
+  max-width: 22ch;
+}
+
+.Layout.home-minimal .home-hero .headline-accent {
+  color: var(--vp-c-text-1);
+}
+
+.Layout.home-minimal .home-hero .lead {
+  max-width: 40rem;
+}
+
+/* Cards become plain blocks of text. */
+.Layout.home-minimal .home-card,
+.Layout.home-minimal .home-card:hover {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.Layout.home-minimal .audiences {
+  gap: var(--min-block);
+}
+
+.Layout.home-minimal .plans {
+  gap: 16px;
+}
+
+.Layout.home-minimal .spec:hover {
+  padding-inline: 0;
+  background: none;
+}
+
+/* Documentation: a list of links. */
+.Layout.home-minimal .doors {
+  gap: var(--min-block);
+}
+
+.Layout.home-minimal .door-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Project status: a short paragraph, no box. */
+.Layout.home-minimal .scope-grid .status {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Quickstart: plain monochrome code. */
+.Layout.home-minimal .home-terminal {
+  border: 0;
+  border-radius: 0;
+}
+
+.Layout.home-minimal .home-quickstart .vp-doc div[class*='language-'] {
+  border-radius: 8px;
+}
+
+.Layout.home-minimal .home-quickstart .shiki span {
+  color: var(--vp-c-text-1) !important;
+}
+
+.Layout.home-minimal .vp-doc :not(pre) > code {
+  color: var(--vp-c-text-1);
+}
+
+/* Quickstart: intro, commands and next steps stacked, so the commands get the full width and show whole. */
+@media (min-width: 960px) {
+  .Layout.home-minimal .quickstart-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'intro'
+      'code'
+      'next';
+    grid-template-rows: auto;
+    row-gap: var(--min-block);
+  }
+
+  .Layout.home-minimal .quickstart-next {
+    max-width: 40rem;
+  }
+}
+
+/* Aligned spacing: every section and every gap inside one comes from the scale at the top of this file. */
+@media (min-width: 960px) {
+  .Layout.home-minimal {
+    --min-section: 80px;
+  }
+}
+
+.Layout.home-minimal .home-section {
+  padding: var(--min-section) 0;
+}
+
+.Layout.home-minimal .audiences,
+.Layout.home-minimal .plans,
+.Layout.home-minimal .doors {
+  margin-top: var(--min-block);
+}
+
+.Layout.home-minimal .scope-grid,
+.Layout.home-minimal .standards-grid,
+.Layout.home-minimal .quickstart-grid {
+  gap: var(--min-block);
+}
+
+@media (min-width: 960px) {
+  .Layout.home-minimal .scope-grid,
+  .Layout.home-minimal .standards-grid {
+    column-gap: var(--min-column);
+  }
+}

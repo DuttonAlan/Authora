@@ -1,7 +1,10 @@
 <script setup lang="ts">
 // The homepage's signature: the Authorization Code flow as a two-lane sequence diagram,
-// with the HTTP request of each step. A dot travels the arrows once on load; at rest every step is visible.
+// with the HTTP request of each step. While the card is on screen the flow plays on a loop, one step at a time,
+// with a dot travelling each arrow. Without JavaScript, or with reduced motion, every step is shown at rest.
 import { withBase } from 'vitepress'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { isStill } from './directives'
 
 type Step =
   | { kind: 'to-authora' | 'to-app'; text: string; code: string }
@@ -19,13 +22,46 @@ const steps: Step[] = [
   { kind: 'to-authora', text: 'Your app exchanges the code', code: 'POST /oauth/token' },
   { kind: 'to-app', text: 'Authora returns the tokens', code: 'access_token · id_token · refresh_token' },
 ]
+
+const root = ref<HTMLElement>()
+const playing = ref(false)
+const active = ref(-1)
+let timer: ReturnType<typeof setInterval> | undefined
+let observer: IntersectionObserver | undefined
+
+function start() {
+  if (timer) return
+  playing.value = true
+  active.value = 0
+  timer = setInterval(() => {
+    active.value = (active.value + 1) % (steps.length + 1)
+  }, 1500)
+}
+
+function stop() {
+  clearInterval(timer)
+  timer = undefined
+}
+
+onMounted(() => {
+  if (!root.value || isStill(root.value) || !('IntersectionObserver' in window)) return
+  // Plays only while visible, so it costs nothing when scrolled away.
+  observer = new IntersectionObserver(([entry]) => (entry.isIntersecting ? start() : stop()))
+  observer.observe(root.value)
+})
+
+onBeforeUnmount(() => {
+  stop()
+  observer?.disconnect()
+})
 </script>
 
 <template>
-  <figure class="sequence">
+  <figure ref="root" :class="['sequence', { playing, done: active === steps.length }]">
     <figcaption>
       <span class="title">Authorization Code flow with PKCE</span>
       <span class="subtitle">How your app signs a user in</span>
+      <span class="live" aria-hidden="true"><span class="live-dot" />live</span>
     </figcaption>
 
     <div class="lanes" aria-hidden="true">
@@ -37,7 +73,7 @@ const steps: Step[] = [
       <li
         v-for="(step, index) in steps"
         :key="step.code"
-        :class="['step', step.kind]"
+        :class="['step', step.kind, { 'is-active': active === index, 'is-past': active > index }]"
         :style="{ '--step': index }"
       >
         <template v-if="step.kind === 'at-authora'">
@@ -73,12 +109,29 @@ const steps: Step[] = [
   position: relative;
   margin: 0;
   padding: 24px 20px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 16px;
-  background-color: var(--vp-c-bg-soft);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background:
+    linear-gradient(var(--authora-c-card), var(--authora-c-card)) padding-box,
+    conic-gradient(from var(--authora-angle), var(--vp-c-divider) 0deg, var(--authora-c-grad-1) 60deg, var(--authora-c-grad-3) 120deg, var(--vp-c-divider) 180deg, var(--vp-c-divider) 360deg) border-box;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sequence {
+    animation: spin-border 6s linear infinite;
+  }
+}
+
+@keyframes spin-border {
+  to {
+    --authora-angle: 360deg;
+  }
 }
 
 figcaption {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -96,6 +149,42 @@ figcaption {
   color: var(--vp-c-text-2);
   font-size: 14px;
   line-height: 20px;
+}
+
+.live {
+  display: none;
+  position: absolute;
+  top: 2px;
+  right: 0;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--authora-c-safe-soft);
+  color: var(--authora-c-safe-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 18px;
+  text-transform: uppercase;
+}
+
+.playing .live {
+  display: inline-flex;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: blink 1.5s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 /* The two participants. Their center lines run down the card behind the steps. */
@@ -215,40 +304,64 @@ figcaption {
   border-right: 8px solid var(--arrow-color);
 }
 
-/* The traveling dot: decoration only, it never carries information. */
-@media (prefers-reduced-motion: no-preference) {
-  .step:not(.at-authora) .arrow {
-    background: radial-gradient(circle, var(--vp-c-brand-1) 0 3.5px, transparent 4.5px) no-repeat;
+/* While playing: the current step is lit, the others wait in the background, and a dot travels the current arrow. */
+.step {
+  transition: opacity 0.4s, transform 0.4s;
+}
+
+.playing .step {
+  opacity: 0.4;
+}
+
+.playing .step.is-past {
+  opacity: 0.75;
+}
+
+.playing .step.is-active,
+.playing.done .step {
+  opacity: 1;
+}
+
+.playing .step.is-active {
+  transform: scale(1.02);
+}
+
+.step.is-active .arrow::before {
+  box-shadow: 0 0 12px var(--arrow-color);
+}
+
+.step.is-active:not(.at-authora) .arrow {
+  background: radial-gradient(circle, #fff 0 2px, var(--vp-c-brand-1) 2.5px 4px, transparent 5px) no-repeat;
+  background-size: 10px 10px;
+  animation: travel 1.1s cubic-bezier(0.5, 0, 0.3, 1) both;
+}
+
+.to-authora .arrow {
+  --from: 0%;
+  --to: 100%;
+}
+
+.to-app .arrow {
+  --from: 100%;
+  --to: 0%;
+}
+
+.step.is-active .local {
+  box-shadow: 0 0 0 4px var(--authora-c-safe-soft), 0 0 24px var(--authora-c-safe-soft);
+}
+
+@keyframes travel {
+  0% {
+    background-position: var(--from) 0;
+    background-size: 0 0;
+  }
+  12%,
+  88% {
     background-size: 10px 10px;
-    animation: travel 0.7s ease-in-out both;
-    animation-delay: calc(0.4s + var(--step) * 0.6s);
   }
-
-  .to-authora .arrow {
-    --from: 0%;
-    --to: 100%;
-  }
-
-  .to-app .arrow {
-    --from: 100%;
-    --to: 0%;
-  }
-
-  @keyframes travel {
-    0% {
-      background-position: var(--from) 0;
-      background-size: 0 0;
-    }
-    10% {
-      background-size: 10px 10px;
-    }
-    90% {
-      background-size: 10px 10px;
-    }
-    100% {
-      background-position: var(--to) 0;
-      background-size: 0 0;
-    }
+  100% {
+    background-position: var(--to) 0;
+    background-size: 0 0;
   }
 }
 
@@ -267,6 +380,7 @@ figcaption {
   border-radius: 12px;
   background-color: var(--authora-c-safe-soft);
   text-align: left;
+  transition: box-shadow 0.4s;
 }
 
 .lock {
