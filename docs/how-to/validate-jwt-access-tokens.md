@@ -8,7 +8,7 @@ By default Authora's Access Tokens are opaque and checked through introspection.
 
 In the admin interface, open the API's Client → **API** panel:
 
-- **Access Token format:** `JWT`
+- **Advanced** → **Access Token format:** `JWT`
 - **Maximum JWT Access Token lifetime (seconds):** how long a JWT for this API may live at most, `900` (15 minutes) by default, at most `86400`. It caps the Access Token lifetime of every Client that requests a token for the API. Shorter means revocation takes effect sooner.
 
 Or with the admin API:

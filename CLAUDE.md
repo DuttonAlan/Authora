@@ -33,6 +33,9 @@ docker build --target runtime -t authora .
 docker build --target migrator -t authora-migrator .
 docker compose up --build   # local stack on https://localhost:8443; needs .env and secrets/, see docs/tutorials/getting-started.md
 
+# Upgrade from the previous release (published images) to the working tree, and restored backups (bash; Git, Docker, OpenSSL). Same as .github/workflows/upgrade.yml
+bash tests/upgrade/run.sh
+
 # OpenID conformance suite, Basic OP and RP-Initiated Logout OP plans, against the container (bash; Docker, curl, OpenSSL). Same as .github/workflows/conformance.yml
 bash tests/conformance/run.sh                  # KEEP_RUNNING=1 keeps the suite's UI at https://localhost.emobix.co.uk:8443
 ```

@@ -106,7 +106,7 @@ If the application keeps Access or Refresh Tokens of the User, drop them too: Au
 
 ## 3. Register the URI
 
-In the admin interface, open the Client and enter the endpoint under **Edit** → **Back-Channel Logout URI**, e.g. `https://app.example.com/backchannel-logout`. Tick *The Client requires sid in Logout Tokens* if your endpoint relies on `sid`; Authora always sends it, the box only records it. Or with the admin API (Permission `clients.update`):
+In the admin interface, open the Client and enter the endpoint under **Edit** → **Advanced** → **Back-Channel Logout URI**, e.g. `https://app.example.com/backchannel-logout`. Tick *The Client requires sid in Logout Tokens* if your endpoint relies on `sid`; Authora always sends it, the box only records it. Or with the admin API (Permission `clients.update`):
 
 ```sh
 curl -X PUT https://auth.example.com/api/clients/$CLIENT_ID \

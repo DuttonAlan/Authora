@@ -127,8 +127,8 @@ function registerForm(context, scopes, close) {
         { name: 'grantTypes', label: 'Grant Types', type: 'checks', options: grantTypes, value: defaultGrantTypes },
         { name: 'redirectUris', label: 'Redirect URIs', type: 'textarea', help: 'One per line. HTTPS, or HTTP only for 127.0.0.1 and [::1].' },
         { name: 'postLogoutRedirectUris', label: 'Post-logout Redirect URIs', type: 'textarea', help: 'Optional. Where the application may send Users back after signing them out. One per line, same rules.' },
-        { name: 'accessTokenTTL', label: 'Access Token lifetime (seconds)', type: 'number', min: 1, max: 86400, help: 'Defaults to 3600.' },
-        { name: 'refreshTokenTTL', label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, help: 'Must be longer than the Access Token lifetime.' },
+        { name: 'accessTokenTTL', advanced: true, label: 'Access Token lifetime (seconds)', type: 'number', min: 1, max: 86400, help: 'Defaults to 3600.' },
+        { name: 'refreshTokenTTL', advanced: true, label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, help: 'Must be longer than the Access Token lifetime.' },
         {
             name: 'scopeIds', label: 'Allowed Scopes', type: 'checks',
             options: scopes.map(scope => ({ value: scope.id, label: scope.name }))
@@ -216,16 +216,14 @@ export async function detail(context, id) {
                     ['Consent', client.isFirstParty ? 'First-party: not asked' : 'Asked on every sign-in'],
                     ['PKCE', client.isPkceOptional ? badge('Optional', 'warn') : 'Required'],
                     ['Multi-factor authentication', client.requiresMfa ? 'Required' : 'Optional'],
-                    ['Pushed authorization requests', client.requiresPushedAuthorizationRequests ? 'Required' : 'Optional'],
-                    ['DPoP', client.requiresDpop ? 'Required' : 'Optional'],
+                    ...client.requiresPushedAuthorizationRequests ? [['Pushed authorization requests', 'Required']] : [],
+                    ...client.requiresDpop ? [['DPoP', 'Required']] : [],
                     ['Grant Types', h('span', { class: 'badge-row' }, client.grantTypes.map(grantType => h('code', { class: 'token', text: grantType })))],
                     ['Access Token lifetime', duration(client.accessTokenTTL)],
                     ['Refresh Token lifetime', duration(client.refreshTokenTTL)],
-                    ['Back-channel logout', client.backchannelLogoutUri
-                        ? h('span', { class: 'badge-row' },
-                            h('code', { text: client.backchannelLogoutUri }),
-                            client.backchannelLogoutSessionRequired ? badge('sid required') : null)
-                        : 'Not notified'],
+                    ...client.backchannelLogoutUri ? [['Back-channel logout', h('span', { class: 'badge-row' },
+                        h('code', { text: client.backchannelLogoutUri }),
+                        client.backchannelLogoutSessionRequired ? badge('sid required') : null)]] : [],
                     ['Created', formatDate(client.createdAt)],
                     ['Modified', formatDate(client.modifiedAt)]
                 ]),
@@ -233,10 +231,11 @@ export async function detail(context, id) {
             canUpdate ? panel('Edit', form([
                 { name: 'name', label: 'Name', required: true, value: client.name, maxLength: 100 },
                 { name: 'grantTypes', label: 'Grant Types', type: 'checks', options: grantTypesFor(client), value: client.grantTypes },
-                { name: 'accessTokenTTL', label: 'Access Token lifetime (seconds)', type: 'number', min: 1, max: 86400, value: client.accessTokenTTL },
-                { name: 'refreshTokenTTL', label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, value: client.refreshTokenTTL },
+                { name: 'accessTokenTTL', advanced: true, label: 'Access Token lifetime (seconds)', type: 'number', min: 1, max: 86400, value: client.accessTokenTTL },
+                { name: 'refreshTokenTTL', advanced: true, label: 'Refresh Token lifetime (seconds)', type: 'number', min: 1, max: 7776000, value: client.refreshTokenTTL },
                 {
                     name: 'backchannelLogoutUri',
+                    advanced: true,
                     label: 'Back-Channel Logout URI',
                     type: 'url',
                     maxLength: 2048,
@@ -246,6 +245,7 @@ export async function detail(context, id) {
                 },
                 {
                     name: 'backchannelLogoutSessionRequired',
+                    advanced: true,
                     label: 'The Client requires sid in Logout Tokens',
                     type: 'checkbox',
                     value: client.backchannelLogoutSessionRequired,
@@ -253,6 +253,7 @@ export async function detail(context, id) {
                 },
                 {
                     name: 'requiresPushedAuthorizationRequests',
+                    advanced: true,
                     label: 'Require pushed authorization requests',
                     type: 'checkbox',
                     value: client.requiresPushedAuthorizationRequests,
@@ -260,6 +261,7 @@ export async function detail(context, id) {
                 },
                 {
                     name: 'requiresDpop',
+                    advanced: true,
                     label: 'Require DPoP',
                     type: 'checkbox',
                     value: client.requiresDpop,
@@ -269,7 +271,9 @@ export async function detail(context, id) {
                         ? 'Not possible for the Client of the admin interface: it keeps its tokens on the server and sends no DPoP proofs.'
                         : 'Every token request must carry a DPoP proof (RFC 9449), so all Access Tokens are bound to a key the Client holds. This protects the tokens only at APIs that check the proof: an API that introspects tokens must reject a token with cnf that comes without one.'
                 }
-            ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context))) : null),
+            ], 'Save', values => run(() => api('PUT', `/clients/${id}`, values), 'The Client was saved.', context), {
+                advancedOpen: Boolean(client.backchannelLogoutUri) || client.requiresPushedAuthorizationRequests || client.requiresDpop
+            })) : null),
         redirectUrisPanel(context, client, canUpdate),
         postLogoutRedirectUrisPanel(context, client, canUpdate),
         presentationPanel(context, client, canUpdate),
@@ -357,6 +361,7 @@ function apiPanel(context, client, canUpdate) {
             },
             {
                 name: 'requiresResourceIndicator',
+                advanced: true,
                 label: 'Require the resource parameter',
                 type: 'checkbox',
                 value: client.requiresResourceIndicator,
@@ -364,6 +369,7 @@ function apiPanel(context, client, canUpdate) {
             },
             {
                 name: 'accessTokenFormat',
+                advanced: true,
                 label: 'Access Token format',
                 type: 'select',
                 value: client.accessTokenFormat,
@@ -375,6 +381,7 @@ function apiPanel(context, client, canUpdate) {
             },
             {
                 name: 'maxAccessTokenLifetime',
+                advanced: true,
                 label: 'Maximum JWT Access Token lifetime (seconds)',
                 type: 'number',
                 min: 1,
@@ -392,7 +399,7 @@ function apiPanel(context, client, canUpdate) {
                 accessTokenFormat: isApi ? values.accessTokenFormat : null,
                 maxAccessTokenLifetime: isApi ? values.maxAccessTokenLifetime : null
             }), 'The API settings were saved.', context);
-        })));
+        }, { advancedOpen: client.requiresResourceIndicator || client.accessTokenFormat === 'Jwt' })));
 }
 
 // The Roles an API defines for its own authorization. Tokens meant for the API carry the User's API Roles as "roles";

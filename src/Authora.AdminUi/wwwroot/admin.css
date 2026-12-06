@@ -960,6 +960,41 @@ select {
     display: none;
 }
 
+.advanced summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+}
+
+.advanced summary::-webkit-details-marker {
+    display: none;
+}
+
+.advanced summary:hover {
+    color: var(--text);
+}
+
+.advanced summary .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.advanced[open] summary .icon {
+    transform: rotate(90deg);
+}
+
+.advanced > .advanced-fields {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+}
+
 .form-actions {
     justify-content: flex-end;
     padding-top: 4px;

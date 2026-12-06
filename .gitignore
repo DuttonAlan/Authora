@@ -363,6 +363,9 @@ FodyWeavers.xsd
 # Authora: keys, downloaded suite scripts and results of the conformance tests (see tests/conformance/run.sh)
 /tests/conformance/.work/
 
+# Authora: keys of the upgrade test (see tests/upgrade/run.sh)
+/tests/upgrade/.work/
+
 # VitePress (docs website)
 docs/.vitepress/cache/
 docs/.vitepress/dist/

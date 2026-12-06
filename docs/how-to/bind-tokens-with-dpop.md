@@ -81,11 +81,11 @@ The code passes through the browser. To make a stolen code useless, name the key
 https://auth.example.com/oauth/authorize?client_id=…&response_type=code&…&dpop_jkt=0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I
 ```
 
-The code can then only be exchanged with a proof of that key (`invalid_grant` otherwise). With [pushed authorization requests](connect-an-application.md#use-pushed-authorization-requests), send a proof (`htu` is `https://auth.example.com/oauth/par`) in the `DPoP` header of `POST /oauth/par` instead: Authora binds the code to its key. If you send both, they must name the same key.
+The code can then only be exchanged with a proof of that key (`invalid_grant` otherwise). With [pushed authorization requests](use-pushed-authorization-requests.md), send a proof (`htu` is `https://auth.example.com/oauth/par`) in the `DPoP` header of `POST /oauth/par` instead: Authora binds the code to its key. If you send both, they must name the same key.
 
 ### Require DPoP for a Client
 
-Once the application always sends proofs, require them, so that a token request without one is rejected with `invalid_dpop_proof`. In the admin interface open the Client and tick **Require DPoP**, or:
+Once the application always sends proofs, require them, so that a token request without one is rejected with `invalid_dpop_proof`. In the admin interface open the Client and tick **Edit** → **Advanced** → **Require DPoP**, or:
 
 ```sh
 curl -X PUT https://auth.example.com/api/clients/$APP_CLIENT_ID \

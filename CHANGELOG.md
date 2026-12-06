@@ -35,6 +35,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The admin interface shows token lifetimes, back-channel logout, pushed authorization requests, DPoP and the token settings of APIs under **Advanced**, opened when one of these features is in use. The documentation has a section of its own for advanced guides.
+- Every change is tested with an upgrade from the previous release and with restored backups; releases are published only if that passes.
 - `/oauth/introspect` no longer shares the rate limit of `/oauth/token`, so a busy API cannot block the sign-ins of an application on the same server.
 - The release workflow publishes images only after the build, the tests and the OpenID conformance suite passed. Tests run against PostgreSQL 18.
 - A stopping instance sends the emails still queued in memory and handles the queued password reset requests before it exits, within the host's shutdown timeout (30 seconds by default), instead of dropping them. Give the container more time to stop than that, e.g. `stop_grace_period: 40s` in Docker Compose. New log events 14027 – 14030.
@@ -50,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The restore guide: the documented command failed halfway and mixed old and new data if the database had been upgraded after the backup. Restore into an empty database instead, and also end open email links. See [Back up and restore](docs/how-to/back-up-and-restore.md#restore).
 - A token refresh that fails or is aborted before the new tokens are saved no longer uses up the Refresh Token. Before, repeating the request counted as reuse and revoked the Grant.
 - Instances that start or reload the same signing keys at the same moment no longer both record `system.signing-keys-changed`.
 - The local stack of `docker-compose.yml` starts again: the PostgreSQL 18 image refused the database volume at `/var/lib/postgresql/data`, which now moved to `/var/lib/postgresql`. A volume with data of the former PostgreSQL 17 image is not reused; remove it with `docker compose down -v`.
