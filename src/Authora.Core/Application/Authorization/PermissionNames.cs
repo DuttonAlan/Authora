@@ -254,6 +254,23 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions for the keys that sign ID Tokens, Logout Tokens and JWT Access Tokens.
+    /// </summary>
+    public static class SigningKeys
+    {
+        /// <summary>
+        ///     Read the signing keys and their schedule. Private keys are never returned.
+        /// </summary>
+        public const string Read = "signing-keys.read";
+
+        /// <summary>
+        ///     Start a rotation and revoke keys. Revoking the active key makes every token it signed invalid once
+        ///     Clients fetch the JWKS again.
+        /// </summary>
+        public const string Rotate = "signing-keys.rotate";
+    }
+
+    /// <summary>
     ///     Permissions to monitor Authora.
     /// </summary>
     public static class Health
@@ -321,6 +338,8 @@ public static class PermissionNames
         IdentityProviders.Manage,
         Branding.Read,
         Branding.Update,
+        SigningKeys.Read,
+        SigningKeys.Rotate,
         Health.Read,
         Audit.Read,
         Audit.Verify

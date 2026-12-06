@@ -534,6 +534,30 @@ public static class AuditEventTypes
     }
 
     /// <summary>
+    ///     The lifecycle of the signing keys Authora manages itself (<c>Authora:Oidc:KeyManagement</c> set to
+    ///     <c>Automatic</c>). The Target is the key by its <c>kid</c>; the Details name the reason: <c>Scheduled</c>,
+    ///     <c>Manual</c> (an administrator started a rotation), <c>Revoked</c> or <c>Recovery</c> (the active key could not
+    ///     be decrypted). Scheduled changes have no actor.
+    /// </summary>
+    public static class SigningKeys
+    {
+        /// <summary>A key was generated and published; the Details name when it starts to sign.</summary>
+        public const string Created = "signing-key.created";
+
+        /// <summary>A key started to sign ID Tokens, Logout Tokens and JWT Access Tokens.</summary>
+        public const string Activated = "signing-key.activated";
+
+        /// <summary>A key stopped signing because a newer one took over; it stays published for a while.</summary>
+        public const string Retired = "signing-key.retired";
+
+        /// <summary>A retired key was removed from the JWKS after its retention, and its private key deleted.</summary>
+        public const string Removed = "signing-key.removed";
+
+        /// <summary>An administrator revoked a key: it was removed from the JWKS at once.</summary>
+        public const string Revoked = "signing-key.revoked";
+    }
+
+    /// <summary>
     ///     Events of Authora itself.
     /// </summary>
     public static class System
@@ -546,7 +570,7 @@ public static class AuditEventTypes
 
         /// <summary>
         ///     The signing key or the published keys changed. The Target is the new signing key, the Details
-        ///     list all published keys.
+        ///     list all published keys. Only recorded for key files; automatic keys record <see cref="SigningKeys"/>.
         /// </summary>
         public const string SigningKeysChanged = "system.signing-keys-changed";
 

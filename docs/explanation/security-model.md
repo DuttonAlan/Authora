@@ -39,7 +39,7 @@ Outside development, Authora refuses to start with an HTTP Issuer, with `Allowed
 
 ### Nothing in the database is directly usable
 
-Passwords are hashed with PBKDF2-HMAC-SHA512 (210,000 iterations). Codes, tokens, Session tokens, the one-time tokens of email links and Client Secrets are random 256-bit values stored only as SHA-256 hashes. The secrets of authenticator apps and the Client Secrets of external identity providers cannot be hashed, so they are encrypted with the Data Protection keys, which are not in the database. Signing keys are files, never in the database. A stolen backup therefore gives an attacker neither working tokens nor the ability to forge ID Tokens.
+Passwords are hashed with PBKDF2-HMAC-SHA512 (210,000 iterations). Codes, tokens, Session tokens, the one-time tokens of email links and Client Secrets are random 256-bit values stored only as SHA-256 hashes. The secrets of authenticator apps and the Client Secrets of external identity providers cannot be hashed, so they are encrypted with the Data Protection keys, which are not in the database. Signing keys are files, never in the database; with automatic key management they are in the database, but encrypted with the Data Protection keys like the secrets of authenticator apps. A stolen backup of the database therefore gives an attacker neither working tokens nor the ability to forge ID Tokens.
 
 ### Opaque Access Tokens by default
 
@@ -137,6 +137,10 @@ The Session cookie is only accepted by the sign-in and consent pages. The admin 
 ### Defense in depth in the browser
 
 Strict Content Security Policies with no inline scripts, `__Host-` cookies with `SameSite`, antiforgery tokens on every form, no CORS for the admin API, `X-Frame-Options: DENY` and `frame-ancestors 'none'` against clickjacking. See [HTTP security headers and cookies](../reference/http-security.md).
+
+### Keys are published before they sign and after they stop
+
+A token is only as trustworthy as the key that signed it, and an application can only check it with a key it knows. With automatic key management, Authora publishes a new key days before it signs and keeps a retired key published until every token it signed has expired, so a rotation never breaks a sign-in. Rotations are frequent (every 90 days by default), which limits what a leaked key is worth, and an emergency revocation removes a key from the JWKS at once. The private keys are encrypted with the Data Protection keys, so a copy of the database alone cannot sign; losing the Data Protection keys only costs a new key, not access. Key files remain the default, for operators who keep keys in a secret store or a hardware module of their own. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
 
 ### An audit log that cannot be quietly changed
 

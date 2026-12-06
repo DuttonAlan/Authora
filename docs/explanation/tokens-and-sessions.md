@@ -114,6 +114,21 @@ Reuse can only be detected while the used row still exists; the cleanup keeps ro
 
 The Grant's lifetime is absolute. Refreshing does not extend it, so a stolen Refresh Token cannot keep access alive forever. After it ends, the application has to send the user through Authora again; the consent screen only appears if the Consent was revoked or the application asks for more Scopes.
 
+## Signing keys
+
+ID Tokens, Logout Tokens and JWT Access Tokens are signed; an application checks them with the public keys of the JWKS, which it may cache for an hour. A rotation must therefore never sign with a key an application cannot know yet, and never drop a key while tokens it signed are still valid.
+
+With [automatic key management](../how-to/rotate-signing-keys.md#let-authora-rotate-keys), every key goes through four states that follow from its timestamps:
+
+| State | Published in the JWKS | Signs | How long |
+|---|---|---|---|
+| Next | Yes | No | At least `PublishLead` (2 days): longer than any JWKS cache. |
+| Active | Yes | Yes, the only one | `RotationInterval` (90 days). |
+| Retired | Yes | No | `RetainFor` (2 days): longer than the longest token it signed (a JWT Access Token, up to a day) plus the JWKS cache. |
+| Removed | No | No | Its private key is deleted; the public key stays for the audit trail. |
+
+Which key is active is decided by the time alone: of the published keys whose activation has passed, the newest. Every instance reads the keys every `KeyReloadInterval` and decides the same way, so all instances switch together without a leader; one that switches a little later signs with a key that is still published. Revoking a key skips the waiting: it leaves the JWKS at once, so tokens it signed stop validating, and the replacement signs without a lead time.
+
 ## Sessions
 
 The Session cookie holds a random token; the database holds its hash. Authora checks the idle timeout, the absolute lifetime and the User's security stamp on every request, so ending a Session on the server takes effect immediately, even though the cookie itself has no expiry. Every sign-in creates a new Session and ends the previous one in that browser, which prevents session fixation.

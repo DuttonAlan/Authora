@@ -6,6 +6,7 @@ using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.OAuth;
+using Authora.Core.Application.Oidc;
 
 namespace Authora.Api.Security;
 
@@ -99,6 +100,21 @@ internal static class ProductionSettingsCheck
         if (bool.TryParse(resourceAllowHttp, out var parsedResourceAllowHttp) && parsedResourceAllowHttp)
         {
             failures.Add($"'{OAuthOptions.SectionName}:{nameof(OAuthOptions.AllowHttpResourceIdentifiers)}' must be false outside Development.");
+        }
+
+        // Automatic signing keys are encrypted with Data Protection. Keys kept in the home directory of a container are
+        // lost on a restart, and with them every signing key.
+        var keyManagement = configuration[$"{OidcOptions.SectionName}:{nameof(OidcOptions.KeyManagement)}"];
+        var keysPath = configuration[$"{DataProtectionSettings.SectionName}:{nameof(DataProtectionSettings.KeysPath)}"];
+
+        if (Enum.TryParse<KeyManagementMode>(keyManagement, ignoreCase: true, out var parsedKeyManagement)
+            && parsedKeyManagement == KeyManagementMode.Automatic
+            && string.IsNullOrWhiteSpace(keysPath))
+        {
+            failures.Add(
+                $"'{DataProtectionSettings.SectionName}:{nameof(DataProtectionSettings.KeysPath)}' must be set outside Development "
+                + $"while '{OidcOptions.SectionName}:{nameof(OidcOptions.KeyManagement)}' is {nameof(KeyManagementMode.Automatic)}: "
+                + "the signing keys are encrypted with the Data Protection keys, so these must survive restarts and be shared by all instances.");
         }
 
         return failures;

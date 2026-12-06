@@ -12,7 +12,7 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 |---|---|
 | `ConnectionStrings:Database` | PostgreSQL connection string, e.g. `Host=db;Database=authora;Username=authora_app;Password=…`. |
 | `Authora:OAuth:Issuer` | The public URL of Authora, e.g. `https://auth.example.com`. HTTPS; HTTP only for loopback hosts in `Development`. No query, no fragment, no trailing `/`. All endpoint URLs and the `iss` claim are built from it. Use a dedicated host without a path: Authora serves its endpoints at the root, so a path prefix is not supported. Its host is the WebAuthn relying party Id: passkeys stop working when it changes. |
-| `Authora:Oidc:SigningKeyPath` | PEM file with the RSA private key (at least 2048 bits, unencrypted) that signs ID Tokens. Relative paths are resolved against the content root. |
+| `Authora:Oidc:SigningKeyPath` | PEM file with the RSA private key (at least 2048 bits, unencrypted) that signs ID Tokens. Relative paths are resolved against the content root. Not needed, and not allowed, with `Authora:Oidc:KeyManagement` set to `Automatic`. |
 | `AllowedHosts` | Host names Authora answers to, separated by `;`, e.g. `auth.example.com`. Outside `Development`, it must be set and must not contain `*`. |
 
 ## OAuth
@@ -41,10 +41,15 @@ Sender-constrained tokens with DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/r
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Oidc:SigningKeyPath` | – (required) | | See above. Startup fails if the file is missing, unreadable, encrypted, not RSA, shorter than 2048 bits or only a public key. |
-| `Authora:Oidc:AdditionalKeyPaths` | `[]` | | PEM files with RSA keys that are only published in the JWKS, for key rotation. Public keys are enough. |
+| `Authora:Oidc:KeyManagement` | `Files` | `Files` or `Automatic` | Where the signing keys come from: PEM files you create and replace (`Files`), or keys Authora generates, rotates and retires itself and keeps in the database, encrypted with the Data Protection keys (`Automatic`), see [Let Authora rotate keys](../how-to/rotate-signing-keys.md#let-authora-rotate-keys). With `Automatic`, `Authora:DataProtection:KeysPath` must be set outside `Development`. Changing it needs a restart. |
+| `Authora:Oidc:SigningKeyPath` | – (required with `Files`) | not set with `Automatic` | See above. Startup fails if the file is missing, unreadable, encrypted, not RSA, shorter than 2048 bits or only a public key. |
+| `Authora:Oidc:AdditionalKeyPaths` | `[]` | | PEM files with RSA keys that are only published in the JWKS, for key rotation. Public keys are enough. Also allowed with `Automatic`, to keep the last key file published after switching. |
 | `Authora:Oidc:IdTokenLifetime` | `00:05:00` | at most 1 hour | Lifetime of ID Tokens. |
-| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often the key files are checked for changes. Changing it needs a restart. |
+| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often the key files are checked for changes. With `Automatic`, how often every instance maintains the keys and reads them again from the database, so a new active key reaches every instance within one interval. Changing it needs a restart. |
+| `Authora:Oidc:AutomaticKeys:RotationInterval` | `90.00:00:00` | 1 day to 365 days | With `Automatic`: how long a key signs before the next one takes over. |
+| `Authora:Oidc:AutomaticKeys:PublishLead` | `2.00:00:00` | at least 2 hours, less than `RotationInterval` | With `Automatic`: how long a new key is published in the JWKS before it signs, so every Client that caches the JWKS (up to one hour) knows it in time. |
+| `Authora:Oidc:AutomaticKeys:RetainFor` | `2.00:00:00` | at least 25 hours | With `Automatic`: how long a key stays published after it stopped signing: at least the longest lifetime of a signed token (JWT Access Tokens: up to 1 day) plus the hour Clients cache the JWKS. |
+| `Authora:Oidc:AutomaticKeys:KeySize` | `3072` | `2048`, `3072` or `4096` | With `Automatic`: the size in bits of new RSA keys. Existing keys keep their size. |
 
 ## Back-channel logout
 
@@ -117,7 +122,7 @@ The forwarded headers are only read when one of the lists is set. See [Configure
 
 | Setting | Default | Description |
 |---|---|---|
-| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers and the DPoP server nonces, shared by all instances. **Back it up**: without the keys, no authenticator app works any more and every identity provider needs its Client Secret set again. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory, and outside `Development` Authora logs the warning 24001 at startup, because several instances cannot share them. The container image sets `/var/lib/authora/keys`. |
+| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers, the DPoP server nonces and, with `Authora:Oidc:KeyManagement` set to `Automatic`, the private signing keys, shared by all instances. **Back it up**: without the keys, no authenticator app works any more, every identity provider needs its Client Secret set again, and automatic signing keys are replaced by a new key that every Client has to fetch from the JWKS. Required outside `Development` with automatic signing keys. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory, and outside `Development` Authora logs the warning 24001 at startup, because several instances cannot share them. The container image sets `/var/lib/authora/keys`. |
 | `Authora:DataProtection:CertificatePath` | not set | PKCS#12 file (`.pfx`) with a certificate and its private key that encrypts the keys at rest. Requires `KeysPath`. |
 | `Authora:DataProtection:CertificatePassword` | not set | Password of the certificate file. |
 

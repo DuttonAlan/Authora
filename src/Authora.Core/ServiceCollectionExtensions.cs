@@ -136,6 +136,11 @@ using Authora.Core.Application.Scopes.Delete;
 using Authora.Core.Application.Scopes.Get;
 using Authora.Core.Application.Scopes.GetAll;
 using Authora.Core.Application.Scopes.Update;
+using Authora.Core.Application.SigningKeys;
+using Authora.Core.Application.SigningKeys.Get;
+using Authora.Core.Application.SigningKeys.Maintain;
+using Authora.Core.Application.SigningKeys.Revoke;
+using Authora.Core.Application.SigningKeys.Rotate;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.Activate;
 using Authora.Core.Application.Users.AssignApiRole;
@@ -295,6 +300,13 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcOptionsValidator>());
         serviceCollection.AddTransient<GetUserInfoService>();
         serviceCollection.AddTransient<IdTokenIssuer>();
+
+        // Signing keys Authora manages itself (Authora:Oidc:KeyManagement Automatic), and their administration.
+        serviceCollection.AddTransient<SigningKeyGenerator>();
+        serviceCollection.AddTransient<MaintainSigningKeysService>();
+        serviceCollection.AddTransient<GetSigningKeysService>();
+        serviceCollection.AddTransient<RotateSigningKeyService>();
+        serviceCollection.AddTransient<RevokeSigningKeyService>();
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BackchannelLogoutOptions>, BackchannelLogoutOptionsValidator>());
         serviceCollection.AddTransient<LogoutTokenIssuer>();

@@ -136,11 +136,11 @@ ID Tokens are never stored and are never accepted as Access Tokens.
 
 ## Signing keys and JWKS
 
-ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens) are signed with an RSA key (at least 2048 bits) from the PEM file at `Authora:Oidc:SigningKeyPath`. Keys are never stored in the database.
+ID Tokens, Logout Tokens and [JWT Access Tokens](oauth-endpoints.md#jwt-access-tokens) are signed with an RSA key (at least 2048 bits). By default it comes from the PEM file at `Authora:Oidc:SigningKeyPath` and is never stored in the database. With `Authora:Oidc:KeyManagement` set to `Automatic`, Authora generates its keys (3072 bits by default), stores them in the database with the private part encrypted with the Data Protection keys, and rotates them on a schedule: a new key is published `PublishLead` before it signs, and a retired key stays published for `RetainFor`.
 
-- The JWKS contains the signing key and the keys of `Authora:Oidc:AdditionalKeyPaths`, with only `kty`, `use`, `alg`, `kid`, `n` and `e`.
+- The JWKS contains the signing key and the keys of `Authora:Oidc:AdditionalKeyPaths`, and with automatic keys the next and the retired keys, with only `kty`, `use`, `alg`, `kid`, `n` and `e`. The signing key comes first.
 - The `kid` of each key is its JWK Thumbprint ([RFC 7638](https://www.rfc-editor.org/rfc/rfc7638)), so it is the same on every instance and after restarts.
-- Key files are re-read every `Authora:Oidc:KeyReloadInterval`. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
+- Key files, and automatic keys from the database, are re-read every `Authora:Oidc:KeyReloadInterval`. See [Rotate signing keys](../how-to/rotate-signing-keys.md).
 
 ## UserInfo
 

@@ -108,6 +108,9 @@ builder.Services.AddSingleton<ExternalLinkCookie>();
 // DPoP server nonces are protected with the same keys, so every instance that shares the key ring accepts them.
 builder.Services.AddSingleton<IDpopNonceIssuer, DataProtectionDpopNonceIssuer>();
 
+// So are the private signing keys Authora generates with 'Authora:Oidc:KeyManagement' set to Automatic.
+builder.Services.AddSingleton<ISigningKeyProtector, DataProtectionSigningKeyProtector>();
+
 builder.Services.AddHsts(options =>
 {
     options.MaxAge = TimeSpan.FromDays(365);

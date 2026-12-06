@@ -139,6 +139,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<BackchannelLogoutNotification> BackchannelLogoutNotifications => Set<BackchannelLogoutNotification>();
 
     /// <summary>
+    ///     The signing keys Authora manages itself, with their encrypted private keys, in the <c>auth</c> schema.
+    /// </summary>
+    public DbSet<ManagedSigningKey> SigningKeys => Set<ManagedSigningKey>();
+
+    /// <summary>
     ///     The one-time tokens of email links in the <c>auth</c> schema.
     /// </summary>
     public DbSet<EmailToken> EmailTokens => Set<EmailToken>();

@@ -72,7 +72,7 @@ sequenceDiagram
 
 - **Secure by default**: only hashes of secrets and tokens stored, strict headers and cookies, and Authora refuses to start with an insecure production configuration
 - **Tamper-evident audit log**, sealed into a hash chain you can verify
-- **Signing key rotation** without a restart
+- **Signing key rotation** without a restart, from key files or fully automatic (keys generated, published ahead, rotated and retired by Authora)
 - **Health checks** and documented log events
 - **Container images** for the server and its migrations on GitHub Container Registry
 

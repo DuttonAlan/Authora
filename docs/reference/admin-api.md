@@ -160,6 +160,16 @@ The appearance of the sign-in, consent and account pages: one for the whole serv
 | `PUT /api/branding/background` | `branding.update` | Set the background image of the `Card` and `Split` layouts, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 1 MiB; `400` for SVG. |
 | `DELETE /api/branding/background` | `branding.update` | Remove the background image; `Split` then shows the accent color. Succeeds also without one. |
 
+## Signing keys
+
+The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/signing-keys` | `signing-keys.read` | `keyManagement` (`Files` or `Automatic`) and `keys`: with `Automatic`, the keys Authora manages, newest first, including removed ones, then the key files of `AdditionalKeyPaths`; with `Files`, the key files. Each key has `id` (`null` for a key file), `keyId` (the `kid`), `algorithm` (`RS256`), `state` (`Next`, `Active`, `Retired`, `Removed`, `Revoked`, or `Published` for a key file that only verifies), `source` (`Automatic` or `File`), `createdAt`, `activatesAt` (when it signs or signed first), `retiresAt` (when it stopped signing; for the active key when it is due to), `removesAt` (for a retired key, when it leaves the JWKS), `removedAt` and `revokedAt`. The points in time are `null` for key files. |
+| `POST /api/signing-keys/rotate` | `signing-keys.rotate` | Start a rotation now: creates a next key that is published at once and signs after `Authora:Oidc:AutomaticKeys:PublishLead`. Returns the new key. `409` with key files, or while a next key is waiting. |
+| `POST /api/signing-keys/{id}/revoke` | `signing-keys.rotate` | Emergency: removes the key from the JWKS at once and deletes its private key. If it was the active key, the next key signs from now on, or a new key if there is none, without a lead time; tokens signed with the revoked key stop validating once Clients fetch the JWKS again. `204`; `404` for an unknown key; `409` with key files, or if the key is no longer published. |
+
 ## Audit log and health
 
 | Endpoint | Permission | Description |
@@ -183,6 +193,7 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Clients | `clients.read`, `clients.create`, `clients.update`, `clients.delete`, `clients.manage-secrets`, `clients.manage-first-party` |
 | Identity providers | `identity-providers.read`, `identity-providers.manage` |
 | Branding | `branding.read`, `branding.update` |
+| Signing keys | `signing-keys.read`, `signing-keys.rotate` |
 | Health | `health.read` |
 | Audit | `audit.read`, `audit.verify` |
 

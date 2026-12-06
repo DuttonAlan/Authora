@@ -6,8 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Upgrading
+
+- Apply the new migration `AutomaticSigningKeys` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Key files stay the default and keep working unchanged.
+- The new Permissions `signing-keys.read` and `signing-keys.rotate` are created at startup and given to the `admin` Role.
+
 ### Added
 
+- Automatic signing keys ([#59](https://github.com/DuttonAlan/Authora/issues/59)): with `Authora:Oidc:KeyManagement` set to `Automatic`, Authora generates its RSA keys, publishes each one `PublishLead` before it signs, rotates them every `RotationInterval` and removes retired keys after `RetainFor` (settings under `Authora:Oidc:AutomaticKeys`). The keys are stored in the database (`auth.signing_keys`) with the private part encrypted with the Data Protection keys, so every instance uses the same set; outside `Development` this mode needs `Authora:DataProtection:KeysPath`. See [Let Authora rotate keys](docs/how-to/rotate-signing-keys.md#let-authora-rotate-keys) and [Switch from key files to automatic keys](docs/how-to/rotate-signing-keys.md#switch-from-key-files-to-automatic-keys).
+- Admin API `GET /api/signing-keys` (both modes), `POST /api/signing-keys/rotate` and `POST /api/signing-keys/{id}/revoke`, and the admin interface page **Settings** → **Signing keys**.
+- Audit events `signing-key.created`, `signing-key.activated`, `signing-key.retired`, `signing-key.removed` and `signing-key.revoked`; log events 25001 – 25006 and 25011 – 25016; the health check `signing-keys` also covers automatic keys. The cleanup deletes removed keys after `Authora:Cleanup:AuditRetention` (log event 8010).
 - Running several instances behind a load balancer ([#62](https://github.com/DuttonAlan/Authora/issues/62)), without sticky sessions and without a leader instance: a guide, [Run several instances](docs/how-to/run-several-instances.md), and a Docker Compose example with two instances behind Caddy in [`examples/several-instances`](examples/several-instances/compose.yaml).
 - The readiness check `/health` reports `Unhealthy` as soon as an instance begins to shut down (new check `shutdown`), so a load balancer stops routing to it.
 - Outside `Development`, Authora logs a warning at startup (24001) if `Authora:DataProtection:KeysPath` is not set, because several instances cannot share keys kept in the home directory.

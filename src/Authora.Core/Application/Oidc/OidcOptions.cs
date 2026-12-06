@@ -20,8 +20,15 @@ public sealed class OidcOptions
     public static readonly TimeSpan MaxIdTokenLifetime = TimeSpan.FromHours(1);
 
     /// <summary>
+    ///     Where the signing keys come from: <see cref="KeyManagementMode.Files"/> (the default) or
+    ///     <see cref="KeyManagementMode.Automatic"/>. Changing it needs a restart.
+    /// </summary>
+    public KeyManagementMode KeyManagement { get; set; } = KeyManagementMode.Files;
+
+    /// <summary>
     ///     Path of a PEM file with the RSA private key (at least 2048 bits) that signs ID Tokens. Relative paths are
-    ///     resolved against the content root. Required. The key is kept out of the database, so a copy of the
+    ///     resolved against the content root. Required with <see cref="KeyManagementMode.Files"/>, not allowed with
+    ///     <see cref="KeyManagementMode.Automatic"/>. The key is kept out of the database, so a copy of the
     ///     database cannot be used to forge ID Tokens. The file is reloaded when it changes, see
     ///     <see cref="KeyReloadInterval"/>.
     /// </summary>
@@ -30,9 +37,15 @@ public sealed class OidcOptions
     /// <summary>
     ///     Paths of PEM files with further RSA keys that are published in the JWKS but never sign, for key rotation:
     ///     the next key before it signs, and the previous key until the ID Tokens it signed have expired.
-    ///     Public keys are enough, of private keys only the public part is published.
+    ///     Public keys are enough, of private keys only the public part is published. Also allowed with
+    ///     <see cref="KeyManagementMode.Automatic"/>, to keep the last key file published after switching.
     /// </summary>
     public List<string> AdditionalKeyPaths { get; set; } = [];
+
+    /// <summary>
+    ///     The settings of <see cref="KeyManagementMode.Automatic"/>. Ignored with <see cref="KeyManagementMode.Files"/>.
+    /// </summary>
+    public AutomaticKeysOptions AutomaticKeys { get; set; } = new();
 
     /// <summary>
     ///     Lifetime of ID Tokens. Defaults to 5 minutes, at most <see cref="MaxIdTokenLifetime"/>. An ID Token is only
@@ -52,8 +65,10 @@ public sealed class OidcOptions
 
     /// <summary>
     ///     How often the key files are checked for changes. A changed file or path is used from the next
-    ///     check on, without a restart. Defaults to 1 minute, between <see cref="MinKeyReloadInterval"/> and
-    ///     <see cref="MaxKeyReloadInterval"/>. Changing the interval itself needs a restart.
+    ///     check on, without a restart. With <see cref="KeyManagementMode.Automatic"/>, how often every instance
+    ///     maintains the keys and reads them again from the database. Defaults to 1 minute, between
+    ///     <see cref="MinKeyReloadInterval"/> and <see cref="MaxKeyReloadInterval"/>. Changing the interval itself
+    ///     needs a restart.
     /// </summary>
     public TimeSpan KeyReloadInterval { get; set; } = TimeSpan.FromMinutes(1);
 }
