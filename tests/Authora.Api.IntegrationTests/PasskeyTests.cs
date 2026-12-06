@@ -100,7 +100,7 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
 
         var registered = Assert.Single(await GetEventsAsync(AuditEventTypes.Passkeys.Registered, userId));
         Assert.Equal(AuditOutcome.Succeeded, registered.Outcome);
-        Assert.Equal($"Passkey {passkey.Id} (hwk), AAGUID {SoftwareAuthenticator.AaGuid}", registered.Details);
+        Assert.Equal($"Passkey {passkey.Id} (hwk), AAGUID {SoftwareAuthenticator.AaGuid}, 10 new recovery codes", registered.Details);
 
         Assert.Contains("<span class=\"state on\">1 registered</span>", await GetPageAsync(SecurityModel.PagePath, sessionToken), StringComparison.Ordinal);
         Assert.Contains("<strong>Security key</strong>", html, StringComparison.Ordinal);
@@ -262,8 +262,9 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
             Assert.Contains("data-passkey=\"get\"", html, StringComparison.Ordinal);
             Assert.Contains("Use a passkey", html, StringComparison.Ordinal);
 
-            // Only a passkey: no form for a code.
-            Assert.DoesNotContain("autocomplete=\"one-time-code\"", html, StringComparison.Ordinal);
+            // No authenticator app: the form for a code only takes recovery codes.
+            Assert.Contains("Lost your passkey?", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Authenticator app", html, StringComparison.Ordinal);
         }
 
         var options = await GetSignInOptionsAsync(pendingToken);
@@ -562,6 +563,61 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
 
         using var again = await SendAsync(HttpMethod.Delete, $"/api/users/{userId}/passkeys/{removedId}", token);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task RecoveryCodes_OfAUserWithOnlyPasskeys_SignInOnce_AndGoWithTheLastPasskey()
+    {
+        var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
+        var sessionToken = await factory.CreateSessionAsync(userId);
+        using var authenticator = new SoftwareAuthenticator();
+        string html;
+
+        using (var registered = await RegisterAsync(sessionToken, "Phone", authenticator.Create(await GetRegistrationOptionsAsync(sessionToken), "usb")))
+        {
+            html = await registered.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        }
+
+        var list = html[html.IndexOf("<ul class=\"codes\"", StringComparison.Ordinal)..];
+        var code = list[(list.IndexOf("<li>", StringComparison.Ordinal) + 4)..list.IndexOf("</li>", StringComparison.Ordinal)];
+
+        var pendingToken = await StartSignInAsync(email);
+        string? recoveredSession;
+
+        using (var response = await EnterCodeAsync(pendingToken, code))
+        {
+            recoveredSession = ReadCookie(response, SessionCookie.Name);
+        }
+
+        Assert.NotNull(recoveredSession);
+
+        // Used up, and no new codes as long as some are left.
+        using (var again = await EnterCodeAsync(await StartSignInAsync(email), code))
+        {
+            Assert.Null(ReadCookie(again, SessionCookie.Name));
+        }
+
+        var passkey = Assert.Single(await GetPasskeysAsync(userId));
+
+        using (var removed = await PostPageAsync($"{PasskeysModel.PagePath}?handler=Remove", recoveredSession, pendingToken: null, ("PasskeyId", passkey.Id.ToString())))
+        {
+            Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        }
+
+        Assert.Empty(await GetPasskeysAsync(userId));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        Assert.False(await context.RecoveryCodes.AnyAsync(recoveryCode => recoveryCode.UserId == userId, TestContext.Current.CancellationToken));
+
+        using var signIn = await SignInAsync(email, Password);
+        Assert.NotNull(ReadCookie(signIn, SessionCookie.Name));
+    }
+
+    private Task<HttpResponseMessage> EnterCodeAsync(string pendingToken, string code)
+    {
+        return PostPageAsync(SecondFactorModel.PagePath, sessionToken: null, pendingToken, ("Method", AuthenticationMethods.OneTimeCode), ("Code", code));
     }
 
     [Fact]

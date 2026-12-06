@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Email;
@@ -31,7 +32,8 @@ namespace Authora.Core.Application.Account.ChangePassword;
 /// <param name="passwordHasher">The hasher to verify the current and hash the new password.</param>
 /// <param name="emailSender">Sends the notification about the change, if email delivery is configured.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
-/// <param name="options">The sign-in settings with the lockout and the idle timeout.</param>
+/// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
+/// <param name="options">The sign-in settings with the idle timeout.</param>
 /// <param name="auditLog">The audit log to record the change and failed attempts.</param>
 /// <param name="logger">The Logger to record the change.</param>
 public sealed class ChangePasswordService(
@@ -41,6 +43,7 @@ public sealed class ChangePasswordService(
     IPasswordHasher passwordHasher,
     IEmailSender emailSender,
     TimeProvider timeProvider,
+    SignInLockout lockout,
     IOptions<SignInOptions> options,
     IAuditLog auditLog,
     ILogger<ChangePasswordService> logger)
@@ -81,7 +84,7 @@ public sealed class ChangePasswordService(
             return ChangePasswordResult.SessionEnded;
         }
 
-        if (user.IsLockedOut(now))
+        if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {
             logger.PasswordChangeFailed(user.Id, "the User is locked out");
             await RecordFailureAsync(user.Id, session.Id, "The User is locked out", cancellationToken);
@@ -139,12 +142,7 @@ public sealed class ChangePasswordService(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        var lockoutEndAt = await userRepository.RecordFailedSignIn(
-            userId,
-            now,
-            options.Value.MaxFailedAttempts,
-            options.Value.LockoutDuration,
-            cancellationToken);
+        var lockoutEndAt = await lockout.RecordFailureAsync(userId, now, cancellationToken);
 
         logger.PasswordChangeFailed(userId, "wrong current password");
         await RecordFailureAsync(userId, sessionId, "Wrong current password", cancellationToken);

@@ -99,6 +99,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<SignInChallenge> SignInChallenges => Set<SignInChallenge>();
 
     /// <summary>
+    ///     The browsers in which Users signed in before.
+    /// </summary>
+    public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();
+
+    /// <summary>
     ///     The Authorization Codes Table in the <c>auth</c> schema.
     /// </summary>
     public DbSet<AuthorizationCode> AuthorizationCodes => Set<AuthorizationCode>();

@@ -7,6 +7,7 @@ using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.Mfa;
 using Authora.Core.Application.Passkeys;
 
 using Microsoft.Extensions.Logging;
@@ -68,6 +69,7 @@ public sealed class RemoveUserPasskeyService(
         var passkey = await passkeyRepository.GetPasskey(user.Id, passkeyId, cancellationToken)
             ?? throw new NotFoundException($"Passkey '{passkeyId}' was not found.");
 
+        await SecondFactorRemover.RemoveCodesWithLastPasskeyAsync(mfaRepository, passkeyRepository, user.Id, cancellationToken);
         passkeyRepository.RemovePasskeys([passkey]);
         user.RotateSecurityStamp();
 

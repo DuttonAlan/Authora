@@ -49,7 +49,6 @@
                 @if (Model.Mfa.AuthenticatorApp is { } authenticatorApp)
                 {
                     <span class="description">On since @authenticatorApp.EnrolledAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture). You enter a code of the app after your password.</span>
-                    <span class="description">Recovery codes: @(Model.Mfa.RecoveryCodes?.Remaining ?? 0) of @(Model.Mfa.RecoveryCodes?.Total ?? 0) left.</span>
                 }
                 else
                 {
@@ -60,7 +59,6 @@
                 <span class="state @(Model.Mfa.AuthenticatorApp is not null ? "on" : null)">@(Model.Mfa.AuthenticatorApp is not null ? "On" : "Off")</span>
                 @if (Model.Mfa.AuthenticatorApp is not null)
                 {
-                    <a class="button small" href="/account/security/recovery-codes">Recovery codes</a>
                     <a class="button small subtle" href="/account/security/authenticator/remove">Remove authenticator app</a>
                 }
                 else
@@ -87,6 +85,20 @@
                 <a class="button small" href="/account/security/passkeys">@(Model.Mfa.Passkeys.Count > 0 ? "Manage passkeys" : "Add a passkey")</a>
             </div>
         </li>
+        @if (Model.Mfa.Enabled)
+        {
+            <li class="row">
+                <span class="row-icon"><partial name="_Icon" model="@("lock")" /></span>
+                <div class="row-text">
+                    <strong>Recovery codes</strong>
+                    <span class="description">Sign in with one if you lose your phone or passkey.</span>
+                </div>
+                <div class="row-aside">
+                    <span class="state @(Model.Mfa.RecoveryCodes?.Remaining > 0 ? "on" : null)">@(Model.Mfa.RecoveryCodes?.Remaining ?? 0) of @(Model.Mfa.RecoveryCodes?.Total ?? 0) left</span>
+                    <a class="button small" href="/account/security/recovery-codes">Recovery codes</a>
+                </div>
+            </li>
+        }
         @foreach (var factor in otherFactors)
         {
             <li class="row">

@@ -10,7 +10,8 @@ namespace Authora.Core.Application.Users.Get;
 ///     The Service to get a User.
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to get an User.</param>
-public sealed class GetUserService(IUserRepository userRepository)
+/// <param name="deviceRepository">An Instance of a IKnownDeviceRepository to get lockouts in known browsers.</param>
+public sealed class GetUserService(IUserRepository userRepository, IKnownDeviceRepository deviceRepository)
 {
     /// <summary>
     ///     Gets a User based on the Id, including its directly assigned Roles.
@@ -34,6 +35,10 @@ public sealed class GetUserService(IUserRepository userRepository)
             .Select(role => new UserRoleResponse(role.Id, role.Name, role.DisplayName))
             .ToList();
 
+        // Also a lockout in one of the User's own browsers only, so an administrator sees it and can end it.
+        var deviceLockoutEndAt = await deviceRepository.GetLockoutEnd(user.Id, cancellationToken);
+        var lockoutEndAt = deviceLockoutEndAt > user.LockoutEndAt || user.LockoutEndAt is null ? deviceLockoutEndAt : user.LockoutEndAt;
+
         return new GetUserResponse(
             user.Id,
             user.Email,
@@ -44,7 +49,7 @@ public sealed class GetUserService(IUserRepository userRepository)
             user.LastName,
             user.State,
             user.FailedLoginCount,
-            user.LockoutEndAt,
+            lockoutEndAt,
             user.LastLoginAt,
             user.CreatedAt,
             user.ModifiedAt,

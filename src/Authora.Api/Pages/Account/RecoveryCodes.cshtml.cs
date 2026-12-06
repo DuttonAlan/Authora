@@ -61,8 +61,8 @@ public sealed class RecoveryCodesModel(
     /// <summary>
     ///     Whether the Session lacks the authenticator app, so the User must confirm with it before generating codes.
     /// </summary>
-    public bool NeedsStepUp => !User.FindAll(SessionClaimTypes.AuthenticationMethod)
-        .Any(claim => claim.Value == AuthenticationMethods.OneTimeCode);
+    public bool NeedsStepUp => !AuthenticationMethods.IsMultiFactor(
+        User.FindAll(SessionClaimTypes.AuthenticationMethod).Select(claim => claim.Value));
 
     /// <summary>
     ///     The step-up that adds the authenticator app to the Session and returns here.

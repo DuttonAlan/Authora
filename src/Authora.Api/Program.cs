@@ -9,6 +9,7 @@ using Authora.Api.Appearance;
 using Authora.Api.Auditing;
 using Authora.Api.Authentication;
 using Authora.Api.Authorization;
+using Authora.Api.Commands;
 using Authora.Api.ExceptionHandling;
 using Authora.Api.HealthChecks;
 using Authora.Api.OAuth;
@@ -189,6 +190,7 @@ builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<R
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IAuditActorAccessor, HttpContextAuditActorAccessor>();
+builder.Services.AddSingleton<ISignInDeviceAccessor, SignInDeviceCookie>();
 
 // The Session cookie is only used by the sign-in and authorization pages. The admin API only accepts Access Tokens,
 // see AuthorizationPolicies.
@@ -213,7 +215,24 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddAuthoraTelemetry(builder.Configuration);
 
+var isRecovery = args is [RecoverAdministratorCommand.Name, ..];
+
+if (isRecovery)
+{
+    // The SQL statements would bury the link the command prints.
+    builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+}
+
 var app = builder.Build();
+
+// Run on the server with the configuration of Authora, next to a running instance: does its work and exits.
+if (isRecovery)
+{
+    Environment.ExitCode = await RecoverAdministratorCommand.RunAsync(app.Services, args, Console.Out, Console.Error);
+    await app.DisposeAsync();
+
+    return;
+}
 
 // Creates the instruments of the Meter "Authora" now, so the gauges exist before the first request.
 app.Services.GetRequiredService<AuthoraMetrics>();

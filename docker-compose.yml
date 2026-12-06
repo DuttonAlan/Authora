@@ -78,6 +78,8 @@ services:
       Authora__Bootstrap__Administrator__Email: ${AUTHORA_ADMIN_EMAIL:-admin@example.com}
       # Only needed until the first administrator exists. Remove it from .env afterwards.
       Authora__Bootstrap__Administrator__Password: ${AUTHORA_ADMIN_PASSWORD:-}
+      # Only for local evaluation: administrators sign in without a second factor. Never turn this off in production.
+      Authora__Mfa__RequireForAdministrators: "false"
       # Emails go to Mailpit, whose self-signed certificate is trusted explicitly.
       Authora__Email__Host: mailpit
       Authora__Email__Port: "1025"

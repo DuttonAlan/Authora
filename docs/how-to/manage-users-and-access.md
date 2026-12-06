@@ -6,7 +6,7 @@ This guide covers the everyday tasks in the admin interface: adding users, givin
 
 ## Add a User
 
-**Users** → **New User** (`users.create`). Enter the Email, first and last name, and an initial password of 12 to 128 characters. Give the password to the person through a secure channel.
+**Users** → **New User** (`users.create`). Enter the Email, first and last name, and an initial password of 12 to 128 characters that is not a common one. Give the password to the person through a secure channel.
 
 ## Verify a User's Email
 
@@ -94,7 +94,7 @@ The application then gets the claim `groups` with the Names of the User's releas
 | Cut off one application | **Revoke** in the **Consents** panel (`users.manage-access`) | Revokes the User's Consent for the Client and its tokens for the User. The User is asked again on the next sign-in to it. |
 | Stop sign-in through a provider | **Remove** in the **Linked accounts** panel (`users.manage-access`) | The User can no longer sign in through that account; Sessions stay. Not for the last linked account at an enabled provider of a User without a password. |
 | Remove for good | **Delete** (`users.delete`) | Deletes the User and all their Sessions, tokens and Consents. Their Email can be used again. |
-| Undo a lockout | **Unlock** (`users.manage-access`) | After 5 failed sign-ins in a row, a User is locked out for 15 minutes; this ends it early. A password reset by email ends it too. |
+| Undo a lockout | **Unlock** (`users.manage-access`) | After 5 failed sign-ins in a row, a User is locked out for 15 minutes, in the browser they normally use only if the failures happened there; this ends it early. A password reset by email ends it too. |
 
 ## Find out what happened
 

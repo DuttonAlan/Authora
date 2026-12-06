@@ -31,10 +31,17 @@ public sealed class GetPendingSignInService(PendingSignInReader reader)
             return null;
         }
 
+        var factors = new List<SecondFactorResponse>();
+
+        foreach (var factor in pending.Factors)
+        {
+            factors.Add(new SecondFactorResponse(factor.Method, await factor.GetDisplayNameAsync(pending.User.Id, cancellationToken)));
+        }
+
         return new PendingSignInResponse(
             pending.User.Email,
             pending.Session is not null,
-            [.. pending.Factors.Select(factor => new SecondFactorResponse(factor.Method, factor.DisplayName))],
+            factors,
             pending.Challenge.ExpiresAt);
     }
 }

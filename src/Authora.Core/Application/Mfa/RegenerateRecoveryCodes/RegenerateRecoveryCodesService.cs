@@ -26,6 +26,7 @@ namespace Authora.Core.Application.Mfa.RegenerateRecoveryCodes;
 /// <param name="sessionRepository">An Instance of a ISessionRepository to check how the Session was authenticated.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to check that the Session is still valid.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to replace the codes.</param>
+/// <param name="passkeyRepository">An Instance of a IPasskeyRepository to check whether the User has a passkey.</param>
 /// <param name="secretHasher">The hasher of the codes.</param>
 /// <param name="timeProvider">The TimeProvider for the creation time and the Session checks.</param>
 /// <param name="options">The sign-in settings with the idle timeout.</param>
@@ -35,6 +36,7 @@ public sealed class RegenerateRecoveryCodesService(
     ISessionRepository sessionRepository,
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
+    IPasskeyRepository passkeyRepository,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
     IOptions<SignInOptions> options,
@@ -69,16 +71,17 @@ public sealed class RegenerateRecoveryCodesService(
             return RegenerateRecoveryCodesResult.SessionEnded;
         }
 
-        // Held until the commit, so a removal or a reset cannot delete the authenticator between the check and saving
+        // Held until the commit, so a removal or a reset cannot delete the last second factor between the check and saving
         // codes that would then stand in for nothing.
         await using var transaction = await mfaRepository.BeginMfaChangeAsync(user.Id, cancellationToken);
 
-        if (!await mfaRepository.HasConfirmedTotpAuthenticator(user.Id, cancellationToken))
+        if (!await mfaRepository.HasConfirmedTotpAuthenticator(user.Id, cancellationToken)
+            && !await passkeyRepository.HasPasskeys(user.Id, cancellationToken))
         {
             return RegenerateRecoveryCodesResult.NotEnrolled;
         }
 
-        if (!session.AuthenticationMethods.Contains(AuthenticationMethods.OneTimeCode, StringComparer.Ordinal))
+        if (!AuthenticationMethods.IsMultiFactor(session.AuthenticationMethods))
         {
             logger.RecoveryCodesNeedStepUp(user.Id, session.Id);
 

@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
@@ -45,7 +46,8 @@ namespace Authora.Core.Application.Account.ChangeEmail;
 /// <param name="emailQueue">Sends the notice to the old address in the background.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
-/// <param name="options">The sign-in settings with the lockout and the idle timeout.</param>
+/// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
+/// <param name="options">The sign-in settings with the idle timeout.</param>
 /// <param name="verificationOptions">The email verification settings with the limit of links per hour.</param>
 /// <param name="auditLog">The audit log to record the change and failed attempts.</param>
 /// <param name="logger">The Logger to record the change.</param>
@@ -58,6 +60,7 @@ public sealed class ChangeEmailService(
     IEmailQueue emailQueue,
     IEmailSender emailSender,
     TimeProvider timeProvider,
+    SignInLockout lockout,
     IOptions<SignInOptions> options,
     IOptions<EmailVerificationOptions> verificationOptions,
     IAuditLog auditLog,
@@ -98,7 +101,7 @@ public sealed class ChangeEmailService(
             return ChangeEmailResult.SessionEnded;
         }
 
-        if (user.IsLockedOut(now))
+        if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {
             logger.EmailChangeFailed(user.Id, "the User is locked out");
             await RecordFailureAsync(user.Id, session.Id, "The User is locked out", cancellationToken);
@@ -206,12 +209,7 @@ public sealed class ChangeEmailService(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        var lockoutEndAt = await userRepository.RecordFailedSignIn(
-            userId,
-            now,
-            options.Value.MaxFailedAttempts,
-            options.Value.LockoutDuration,
-            cancellationToken);
+        var lockoutEndAt = await lockout.RecordFailureAsync(userId, now, cancellationToken);
 
         logger.EmailChangeFailed(userId, "wrong current password");
         await RecordFailureAsync(userId, sessionId, "Wrong current password", cancellationToken);

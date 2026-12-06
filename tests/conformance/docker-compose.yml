@@ -67,6 +67,8 @@ services:
       # The suite signs in once or more per test, all from one IP address.
       Authora__RateLimiting__SignInPermitsPerMinute: "1000"
       Authora__RateLimiting__TokenPermitsPerMinute: "10000"
+      # setup.py signs in as the administrator with the password only.
+      Authora__Mfa__RequireForAdministrators: "false"
       # Logout Tokens go to backchannel-proxy, whose certificate is the only one Authora trusts here (OpenSSL reads
       # this instead of the system's CA bundle). Sent every second, so the suite does not wait long.
       SSL_CERT_FILE: /run/authora/backchannel-proxy.crt

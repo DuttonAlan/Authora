@@ -6,14 +6,14 @@ Authora writes structured logs through the standard .NET logging. Every message 
 
 | Range | Area |
 |---|---|
-| 1001 – 1014 | Users (1009: an administrator sent a password reset link; 1010 – 1013: email verification, see below; 1014: an administrator reset multi-factor authentication, see below) |
+| 1001 – 1015 | Users (1009: an administrator sent a password reset link; 1010 – 1013: email verification, see below; 1014: an administrator reset multi-factor authentication, 1015: an administrator was recovered on the server, see below) |
 | 2001 – 2005 | Roles |
 | 3001 – 3003 | Scopes |
 | 4001 – 4025 | Clients |
 | 5001 – 5031 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8011 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention |
+| 8001 – 8012 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in |
 | 9001 – 9005 | Signing keys from key files |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
@@ -133,7 +133,8 @@ Codes, recovery codes and secrets are never logged.
 | 16007 | Information | User … removed their authenticator app in Session … | All other Sessions and all tokens of the User were revoked. |
 | 16008 | Warning | Removing the authenticator app of User … failed: … | Wrong code, or the User is locked out. |
 | 16009 | Error | The authenticator secret of User … cannot be decrypted | The Data Protection key ring was lost or replaced, see [Persist Data Protection keys](../how-to/persist-data-protection-keys.md). The User can only sign in with a recovery code or after a reset. |
-| 16010 | Information | User … must complete the authenticator app in Session … before generating new recovery codes | The Session was signed in with the password alone, e.g. before the app was set up; the User is sent to the step-up. |
+| 16010 | Information | User … must complete a second factor in Session … before generating new recovery codes | The Session was signed in with the password alone, e.g. before the app was set up; the User is sent to the step-up. |
+| 1015 | Warning | Administrator … was recovered with the command recover-admin | Printed by the command itself, not by the running server. The audit event is `system.administrator-recovered`; if nobody of you ran the command, treat the server as compromised. |
 | 1014 | Information | The multi-factor authentication of User … was reset by an administrator | `DELETE /api/users/{id}/mfa`. All Sessions and tokens of the User were revoked. |
 
 ## Passkeys

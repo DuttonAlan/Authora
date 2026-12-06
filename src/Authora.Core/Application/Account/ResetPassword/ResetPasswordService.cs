@@ -25,6 +25,7 @@ namespace Authora.Core.Application.Account.ResetPassword;
 /// </remarks>
 /// <param name="emailTokenRedeemer">Checks and uses up the token.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to save the User.</param>
+/// <param name="deviceRepository">An Instance of a IKnownDeviceRepository for the lockouts in known browsers.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher for the new password.</param>
 /// <param name="emailQueue">Sends the notification about the change in the background.</param>
@@ -34,6 +35,7 @@ namespace Authora.Core.Application.Account.ResetPassword;
 public sealed class ResetPasswordService(
     EmailTokenRedeemer emailTokenRedeemer,
     IUserRepository userRepository,
+    IKnownDeviceRepository deviceRepository,
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
     IEmailQueue emailQueue,
@@ -97,6 +99,7 @@ public sealed class ResetPasswordService(
         user.Unlock();
 
         await using var transaction = await sessionRevoker.BeginAsync(cancellationToken);
+        await deviceRepository.Unlock(user.Id, cancellationToken);
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, exceptSessionId: null, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Account.PasswordReset, user.Id));

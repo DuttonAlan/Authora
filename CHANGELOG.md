@@ -13,8 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Apply the new migration `Webhooks`. The new Permissions `audit.export`, `webhooks.read` and `webhooks.manage` are created at startup and given to the `admin` Role. Only administrators can grant `webhooks.manage`.
 - Introspection has its own rate limit, `Authora:RateLimiting:IntrospectionPermitsPerMinute` (6000). If you raised `TokenPermitsPerMinute` for an API that introspects tokens, set the new setting instead.
 
+- Apply the new migration `KnownDevices`.
+- **Administrators now need a second factor** (`Authora:Mfa:RequireForAdministrators` is on by default). Administrators without one set it up at their next sign-in. Scripts that call the admin API need a token from a sign-in with two factors; until then they get `403`. Set it to `false` to keep the old behaviour. Users who hold any Permission count as administrators here.
+
 ### Added
 
+- The command `recover-admin <email>`, run on the server, lets an administrator back in who lost their second factor or password when no other administrator can help: it removes their second factors, ends their lockout, sessions and tokens, and prints a link to set a new password. See [Recover the only administrator](docs/how-to/require-multi-factor-authentication.md#recover-the-only-administrator). New audit event `system.administrator-recovered` and log event 1015.
+- Recovery codes for Users who have only passkeys. They get them with a new passkey, or generate them under **Security** → **Recovery codes**.
 - Audit log export: `GET /api/audit-events/export` writes the events of a range (at most 31 days) as NDJSON, each line with its chain fields, and ends with a trailer that has the counts and the chain head. Events not sealed yet are left out and counted. The Permission `audit.export` and the rate limit `Authora:RateLimiting:AuditExportPermitsPerMinute` apply; each export is recorded as `audit.exported`. The admin interface has an **Export** button on the audit log. See [Audit events](docs/reference/audit-events.md#export).
 - Offline verification of an export with the tool `tools/audit-export-verify`, which checks every hash, the links and the trailer, and can continue from the chain head of an earlier export (`--previous-hash`). See [Check the integrity of the audit log](docs/how-to/verify-the-audit-log.md#export-and-verify-offline).
 - Webhooks: HTTPS endpoints that receive the audit events you select by type and outcome, signed with Standard Webhooks headers, retried with growing delays, disabled after `410 Gone` or too many deliveries given up in a row. Secrets rotate with a 24-hour overlap. The admin API has `/api/webhooks` (Permissions `webhooks.read` and `webhooks.manage`, the latter administrators only to grant), the admin interface has **Settings** → **Webhooks**, and `authora.webhook.deliveries` counts the deliveries. Settings are under `Authora:Webhooks`. Events are queued in an outbox written with each audit event. See [Stream audit events](docs/how-to/stream-audit-events.md).
@@ -37,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- Strangers can no longer lock Users out of the browsers they normally use: a browser in which the User signed in before counts its failed attempts on its own (new cookie `__Host-authora_device`, log event 8012).
+- New passwords must not be among the 10,000 most common ones. Existing passwords keep working.
 - The rate limits count an IPv6 /64 network as one client. Before, changing the address within the network avoided every limit.
 - Only administrators can give out `clients.manage-first-party`, which is equivalent to `admin`. Before, anyone who held it and could grant Permissions or assign Roles could pass it on.
 

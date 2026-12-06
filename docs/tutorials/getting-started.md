@@ -104,7 +104,7 @@ Your browser warns that the connection is not private, because it does not know 
 
 Authora shows its sign-in page. Sign in with the Email and password from your `.env` file.
 
-You are now in the admin interface. Notice that you were not asked whether the admin interface may access your account: it is a *first-party* application of Authora itself, so Authora skips that question. You will see the question in the next tutorial, for an application of your own.
+You are now in the admin interface. Outside of this local setup, Authora would first ask you to set up a second factor, because administrators need one; the Docker Compose file turns that off. Notice that you were not asked whether the admin interface may access your account: it is a *first-party* application of Authora itself, so Authora skips that question. You will see the question in the next tutorial, for an application of your own.
 
 ## 6. Look around
 

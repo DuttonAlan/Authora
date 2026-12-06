@@ -538,6 +538,9 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         builder.UseSetting("Authora:Oidc:AdditionalKeyPaths:0", PreviousKeyPath);
 
+        // Most tests use administrators without a second factor; the tests of the requirement turn it on again.
+        builder.UseSetting("Authora:Mfa:RequireForAdministrators", "false");
+
         // Clients created by a test must be allowed for CORS right away.
         builder.UseSetting("Authora:OAuth:CorsOriginsCacheDuration", "00:00:00");
 

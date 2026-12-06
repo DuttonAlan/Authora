@@ -81,7 +81,7 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 |---|---|---|---|
 | `Authora:SignIn:SessionIdleTimeout` | `02:00:00` | at most 24 hours | A Session ends after this time without use. Keep it longer than the Access Token lifetime of the admin interface's Client, or active administrators are asked for their password again. |
 | `Authora:SignIn:SessionLifetime` | `12:00:00` | at most 7 days, not shorter than the idle timeout | A Session ends after this time regardless of use. |
-| `Authora:SignIn:MaxFailedAttempts` | `5` | 1 to 100 | Failed sign-ins in a row that lock a User out. |
+| `Authora:SignIn:MaxFailedAttempts` | `5` | 1 to 100 | Failed sign-ins in a row that lock a User out. Counted separately for each browser in which the User signed in before, and together for all others, see [Sign-in](oauth-endpoints.md#sign-in). |
 | `Authora:SignIn:LockoutDuration` | `00:15:00` | at most 1 hour | How long a User stays locked out. Kept short, because anyone who knows an Email can trigger a lockout. |
 | `Authora:SignIn:PendingSignInLifetime` | `00:05:00` | greater than 0, at most 15 minutes | How long a User with a second factor has after the password to complete it, before signing in starts over. |
 | `Authora:SignIn:RecentAuthenticationWindow` | `00:10:00` | greater than 0, at most 1 hour | How long after authenticating a User may make sensitive changes to their account, such as setting up or removing the authenticator app or generating recovery codes, before being asked to sign in again. |
@@ -91,7 +91,7 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:Mfa:IssuerName` | `Authora` | 1 to 64 characters, no colon or control characters | The name authenticator apps show next to the User's Email, and the relying party name of passkeys, e.g. the name of your company. Changing it does not change the entries Users already added. |
-| `Authora:Mfa:RequireForAdministrators` | `false` | – | Require multi-factor authentication for every User who holds a Permission of the admin API. Such a User without a second factor sets up an authenticator app right after the password; an authorization request with `authora.admin` steps up a Session without one; and the admin API rejects their Access Tokens unless they come from a sign-in with two factors, also tokens of other Clients (`403`, `insufficient_user_authentication`). Off by default so upgrades keep working; recommended in production. |
+| `Authora:Mfa:RequireForAdministrators` | `true` | – | Require multi-factor authentication for every User who holds a Permission of the admin API. Such a User without a second factor sets up an authenticator app right after the password; an authorization request with `authora.admin` steps up a Session without one; and the admin API rejects their Access Tokens unless they come from a sign-in with two factors, also tokens of other Clients (`403`, `insufficient_user_authentication`). Only `appsettings.Development.json` and the Docker Compose file for local evaluation turn it off. |
 
 The algorithm is fixed to what every authenticator app supports: TOTP with HMAC-SHA-1, 6 digits, 30-second steps, one step of clock drift either way; 10 recovery codes per set. The secrets are encrypted with the Data Protection keys below. See [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md).
 
@@ -175,7 +175,7 @@ Used when Authora starts. Nothing is created a second time.
 | Setting | Default | Description |
 |---|---|---|
 | `Authora:Bootstrap:Administrator:Email` | not set | Email of the first administrator. If no administrator who can sign in exists and this is set, Authora creates one with the `admin` Role. |
-| `Authora:Bootstrap:Administrator:Password` | not set | Initial password, 12 to 128 characters. Required while the administrator still has to be created. Remove it afterwards; Authora logs event 7007 while it is set. |
+| `Authora:Bootstrap:Administrator:Password` | not set | Initial password, 12 to 128 characters and not a common one. Required while the administrator still has to be created. Remove it afterwards; Authora logs event 7007 while it is set. |
 | `Authora:Bootstrap:Administrator:FirstName` | `Authora` | |
 | `Authora:Bootstrap:Administrator:LastName` | `Administrator` | |
 | `Authora:Bootstrap:Client:Name` | `Authora Admin` | Name of an optional Public Client for the admin API. |

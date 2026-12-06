@@ -8,7 +8,7 @@
 @if (Model.Removed)
 {
     <h1>Authenticator app removed</h1>
-    <p class="success" role="status">Your password alone signs you in again. Your recovery codes no longer work.</p>
+    <p class="success" role="status">Signing in no longer asks for a code of the app. Your recovery codes only keep working if you have a passkey.</p>
     <p>You stay signed in here. Everywhere else you were signed out, and applications will ask you to sign in again.</p>
     <p class="muted">Also delete the entry from the app.</p>
     <p><a href="/account/security">Back</a></p>
@@ -22,7 +22,7 @@ else if (Model.NotEnrolled)
 else
 {
     <h1>Remove authenticator app</h1>
-    <p>Without it, your password alone signs you in. Confirm with a code of the app, or with a recovery code if you no longer have it.</p>
+    <p>Without it or a passkey, your password alone signs you in. Confirm with a code of the app, or with a recovery code if you no longer have it.</p>
 
     @if (Model.ErrorMessage is not null)
     {

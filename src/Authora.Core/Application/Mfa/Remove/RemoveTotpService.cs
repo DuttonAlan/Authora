@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
@@ -26,19 +27,23 @@ namespace Authora.Core.Application.Mfa.Remove;
 /// <param name="userRepository">An Instance of a IUserRepository to change the User.</param>
 /// <param name="sessionRepository">An Instance of a ISessionRepository to keep the current Session valid.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to remove the authenticator and the codes.</param>
+/// <param name="passkeyRepository">An Instance of a IPasskeyRepository to check whether the recovery codes are still needed.</param>
 /// <param name="sessionRevoker">Revokes the other Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="verifier">Checks the code.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
-/// <param name="options">The sign-in settings with the lockout and the idle timeout.</param>
+/// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
+/// <param name="options">The sign-in settings with the idle timeout.</param>
 /// <param name="auditLog">The audit log to record the removal and failed attempts.</param>
 /// <param name="logger">The Logger to record the removal.</param>
 public sealed class RemoveTotpService(
     IUserRepository userRepository,
     ISessionRepository sessionRepository,
     IMfaRepository mfaRepository,
+    IPasskeyRepository passkeyRepository,
     SessionRevoker sessionRevoker,
     MfaVerifier verifier,
     TimeProvider timeProvider,
+    SignInLockout lockout,
     IOptions<SignInOptions> options,
     IAuditLog auditLog,
     ILogger<RemoveTotpService> logger)
@@ -78,7 +83,7 @@ public sealed class RemoveTotpService(
             return RemoveTotpResult.NotEnrolled;
         }
 
-        if (user.IsLockedOut(now))
+        if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {
             logger.TotpRemovalFailed(user.Id, "the User is locked out");
             await RecordFailureAsync(user.Id, session.Id, "The User is locked out", cancellationToken);
@@ -105,7 +110,12 @@ public sealed class RemoveTotpService(
         }
 
         mfaRepository.RemoveTotpAuthenticator(authenticator);
-        mfaRepository.RemoveRecoveryCodes(await mfaRepository.GetRecoveryCodes(user.Id, cancellationToken));
+
+        // The codes stand in for a lost passkey as well.
+        if (!await passkeyRepository.HasPasskeys(user.Id, cancellationToken))
+        {
+            mfaRepository.RemoveRecoveryCodes(await mfaRepository.GetRecoveryCodes(user.Id, cancellationToken));
+        }
 
         user.RotateSecurityStamp();
         session.RenewSecurityStamp(user);
@@ -129,12 +139,7 @@ public sealed class RemoveTotpService(
         // Read again: the verification happened in between.
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        var lockoutEndAt = await userRepository.RecordFailedSignIn(
-            userId,
-            now,
-            options.Value.MaxFailedAttempts,
-            options.Value.LockoutDuration,
-            cancellationToken);
+        var lockoutEndAt = await lockout.RecordFailureAsync(userId, now, cancellationToken);
 
         logger.TotpRemovalFailed(userId, "wrong code");
         await RecordFailureAsync(userId, sessionId, "Wrong code", cancellationToken);

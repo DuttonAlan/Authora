@@ -27,7 +27,7 @@ public sealed class MfaOptions
 
     /// <summary>
     ///     Whether every User who holds a Permission of the admin API must sign in with multi-factor authentication.
-    ///     Defaults to <see langword="false"/>, so upgrades keep working; recommended in production.
+    ///     Defaults to <see langword="true"/>; <c>appsettings.Development.json</c> turns it off for development.
     /// </summary>
     /// <remarks>
     ///     Such a User without a second factor sets up an authenticator app right after the password, and an
@@ -35,5 +35,5 @@ public sealed class MfaOptions
     ///     rejects their Access Tokens unless the sign-in they were issued for had two factors, also tokens of other
     ///     Clients.
     /// </remarks>
-    public bool RequireForAdministrators { get; set; }
+    public bool RequireForAdministrators { get; set; } = true;
 }

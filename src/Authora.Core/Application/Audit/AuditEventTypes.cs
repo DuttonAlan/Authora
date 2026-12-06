@@ -615,6 +615,12 @@ public static class AuditEventTypes
         /// <summary>The first administrator was created from the configuration.</summary>
         public const string AdministratorBootstrapped = "system.administrator-bootstrapped";
 
+        /// <summary>
+        ///     The command <c>recover-admin</c> was run on the server: the second factors of an administrator were
+        ///     removed, and a link to set a new password was issued. The Target is the User.
+        /// </summary>
+        public const string AdministratorRecovered = "system.administrator-recovered";
+
         /// <summary>A Client was created from the configuration, for the admin API or the admin interface.</summary>
         public const string ClientBootstrapped = "system.client-bootstrapped";
 

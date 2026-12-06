@@ -157,6 +157,11 @@ public sealed class PasskeysModel(
     public string? ErrorMessage { get; private set; }
 
     /// <summary>
+    ///     Recovery codes the User got with a new passkey, shown once. Empty if they still have some.
+    /// </summary>
+    public IReadOnlyList<string> NewRecoveryCodes { get; private set; } = [];
+
+    /// <summary>
     ///     Shows the passkeys and the form for a new one.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -215,13 +220,15 @@ public sealed class PasskeysModel(
             return await FailedAsync(ConflictMessage, cancellationToken);
         }
 
-        return result switch
+        NewRecoveryCodes = result.RecoveryCodes;
+
+        return result.Status switch
         {
-            RegisterPasskeyResult.Registered => await SucceededAsync($"Passkey \"{Name?.Trim()}\" added. You can use it after your password from now on.", cancellationToken),
-            RegisterPasskeyResult.AlreadyRegistered => await FailedAsync(AlreadyRegisteredMessage, cancellationToken),
-            RegisterPasskeyResult.LimitReached => await FailedAsync(LimitReachedMessage, cancellationToken),
-            RegisterPasskeyResult.StepUpRequired => LocalRedirect(StepUpUrl),
-            RegisterPasskeyResult.SessionEnded => SessionEnded(),
+            RegisterPasskeyStatus.Registered => await SucceededAsync($"Passkey \"{Name?.Trim()}\" added. You can use it after your password from now on.", cancellationToken),
+            RegisterPasskeyStatus.AlreadyRegistered => await FailedAsync(AlreadyRegisteredMessage, cancellationToken),
+            RegisterPasskeyStatus.LimitReached => await FailedAsync(LimitReachedMessage, cancellationToken),
+            RegisterPasskeyStatus.StepUpRequired => LocalRedirect(StepUpUrl),
+            RegisterPasskeyStatus.SessionEnded => SessionEnded(),
             _ => await FailedAsync(RejectedMessage, cancellationToken)
         };
     }

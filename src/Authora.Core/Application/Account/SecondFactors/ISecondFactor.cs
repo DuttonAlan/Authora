@@ -40,6 +40,14 @@ public interface ISecondFactor
     public string DisplayName { get; }
 
     /// <summary>
+    ///     The name to show a User who completes the factor, <see cref="DisplayName"/> unless it depends on the User.
+    /// </summary>
+    /// <param name="userId">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The name.</returns>
+    public Task<string> GetDisplayNameAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(DisplayName);
+
+    /// <summary>
     ///     Checks whether the User enrolled in the factor.
     /// </summary>
     /// <param name="userId">Id of the User.</param>

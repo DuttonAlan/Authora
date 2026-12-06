@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.PendingSignIn;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
@@ -38,6 +39,7 @@ namespace Authora.Core.Application.Account.CompleteSignIn;
 /// <param name="secretGenerator">The generator for the Session token.</param>
 /// <param name="secretHasher">The hasher for the stored Session token.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session lifetime.</param>
+/// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
 /// <param name="options">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record sign-ins, step-ups and failures.</param>
 /// <param name="metrics">Counts sign-ins and lockouts.</param>
@@ -50,6 +52,7 @@ public sealed class CompleteSignInService(
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
+    SignInLockout lockout,
     IOptions<SignInOptions> options,
     IAuditLog auditLog,
     AuthoraMetrics metrics,
@@ -108,7 +111,7 @@ public sealed class CompleteSignInService(
                 ? AuthoraMetrics.SignInMethods.External
                 : AuthoraMetrics.SignInMethods.Password;
 
-        if (user.IsLockedOut(now))
+        if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {
             CountSignIn(signInMethod, AuthoraMetrics.SignInResults.LockedOut);
             logger.SignInFailed(user.Id, "the User is locked out");
@@ -203,6 +206,8 @@ public sealed class CompleteSignInService(
 
         await sessionRepository.CreateSession(session, cancellationToken);
 
+        await lockout.RememberDeviceAsync(user.Id, now, cancellationToken);
+
         logger.SignedIn(user.Id, session.Id);
 
         return new CompleteSignInResult(CompleteSignInStatus.SignedIn, sessionToken);
@@ -229,6 +234,8 @@ public sealed class CompleteSignInService(
         // ConflictException if the User was changed since it was loaded.
         await userRepository.SaveChangesAsync(cancellationToken);
 
+        await lockout.RememberDeviceAsync(user.Id, now, cancellationToken);
+
         logger.SteppedUp(user.Id, session.Id, method);
 
         return new CompleteSignInResult(CompleteSignInStatus.SteppedUp, sessionToken);
@@ -242,12 +249,7 @@ public sealed class CompleteSignInService(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        var lockoutEndAt = await userRepository.RecordFailedSignIn(
-            userId,
-            now,
-            options.Value.MaxFailedAttempts,
-            options.Value.LockoutDuration,
-            cancellationToken);
+        var lockoutEndAt = await lockout.RecordFailureAsync(userId, now, cancellationToken);
 
         logger.SecondFactorFailed(userId, challenge.Id, method);
         await RecordFailureAsync(eventType, userId, $"Wrong second factor ({method}), pending sign-in {challenge.Id}", cancellationToken);

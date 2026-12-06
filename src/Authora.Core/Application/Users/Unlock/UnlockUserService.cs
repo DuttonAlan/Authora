@@ -15,11 +15,13 @@ namespace Authora.Core.Application.Users.Unlock;
 ///     The Service to unlock a User that is locked out after too many failed login attempts.
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to unlock a User.</param>
+/// <param name="deviceRepository">An Instance of a IKnownDeviceRepository for the lockouts in known browsers.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the unlock.</param>
 public sealed class UnlockUserService(
     IUserRepository userRepository,
+    IKnownDeviceRepository deviceRepository,
     PrivilegeGuard privilegeGuard,
     IAuditLog auditLog,
     ILogger<UnlockUserService> logger)
@@ -48,7 +50,9 @@ public sealed class UnlockUserService(
 
         await privilegeGuard.EnsureCanActOnUserAsync(user.Id, entry, cancellationToken);
 
-        if (user.FailedLoginCount == 0 && user.LockoutEndAt is null)
+        var unlockedDevices = await deviceRepository.Unlock(user.Id, cancellationToken);
+
+        if (user.FailedLoginCount == 0 && user.LockoutEndAt is null && unlockedDevices == 0)
         {
             return;
         }

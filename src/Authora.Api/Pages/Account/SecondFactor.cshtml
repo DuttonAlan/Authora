@@ -67,7 +67,14 @@ else
             @if (Model.CodeFactors.Count == 1)
             {
                 <input type="hidden" asp-for="Method" />
-                <p>@(Model.OffersPasskey ? "Or enter" : "Enter") the code of your <strong>@Model.CodeFactors[0].DisplayName</strong>.</p>
+                @if (Model.OnlyRecoveryCodes)
+                {
+                    <p>Lost your passkey? Enter one of your <strong>recovery codes</strong> instead.</p>
+                }
+                else
+                {
+                    <p>@(Model.OffersPasskey ? "Or enter" : "Enter") the code of your <strong>@Model.CodeFactors[0].DisplayName</strong>.</p>
+                }
             }
             else
             {

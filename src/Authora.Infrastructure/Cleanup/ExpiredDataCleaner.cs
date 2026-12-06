@@ -170,6 +170,14 @@ public sealed class ExpiredDataCleaner(
 
         logger.PendingSignInsDeleted(pendingSignIns, now);
 
+        // Without the retention as well: a forgotten browser is treated like an unknown one.
+        var knownDevices = await DeleteInBatchesAsync(
+            context.KnownDevices.Where(device => device.ExpiresAt < now).Select(device => device.Id),
+            ids => context.KnownDevices.Where(device => ids.Contains(device.Id)),
+            cancellationToken);
+
+        logger.KnownDevicesDeleted(knownDevices, now);
+
         // Without the retention as well: a challenge of a passkey ceremony is short-lived and used at most once.
         var passkeyChallenges = await DeleteInBatchesAsync(
             context.PasskeyChallenges.Where(challenge => challenge.ExpiresAt < now).Select(challenge => challenge.Id),
