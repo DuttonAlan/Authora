@@ -3,8 +3,8 @@ import type { Theme } from 'vitepress'
 import Mermaid from './Mermaid.vue'
 import HomeAudiences from './home/HomeAudiences.vue'
 import HomeDocs from './home/HomeDocs.vue'
+import HomeFaq from './home/HomeFaq.vue'
 import HomeHero from './home/HomeHero.vue'
-import HomeScope from './home/HomeScope.vue'
 import HomeStandards from './home/HomeStandards.vue'
 import './custom.css'
 import './home/home.css'
@@ -17,7 +17,7 @@ export default {
     app.component('HomeHero', HomeHero)
     app.component('HomeAudiences', HomeAudiences)
     app.component('HomeStandards', HomeStandards)
-    app.component('HomeScope', HomeScope)
+    app.component('HomeFaq', HomeFaq)
     app.component('HomeDocs', HomeDocs)
   },
 } satisfies Theme

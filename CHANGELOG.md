@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A stopping instance sends the emails still queued in memory and handles the queued password reset requests before it exits, within the host's shutdown timeout (30 seconds by default), instead of dropping them. Give the container more time to stop than that, e.g. `stop_grace_period: 40s` in Docker Compose. New log events 14027 – 14030.
 - The cleanup of expired data runs on one instance at a time: an instance that finds a run in progress skips its own (log event 8009).
+- Redesigned website homepage: a plainer, greyscale layout with frequently asked questions, and the search box only on the documentation pages (⌘K / Ctrl+K still opens it on the homepage).
 
 ### Fixed
 

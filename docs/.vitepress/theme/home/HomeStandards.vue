@@ -40,7 +40,6 @@ const specifications = [
 
         <ul class="plans" role="list">
           <li v-for="plan in plans" :key="plan.name" class="plan">
-            <svg class="check" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.5 2.5L16 9.5" /></svg>
             <div>
               <p class="plan-name">{{ plan.name }} test plan</p>
               <p class="plan-result">{{ plan.modules }} test modules, none failing</p>
@@ -68,7 +67,7 @@ const specifications = [
 <style scoped>
 .standards-grid {
   display: grid;
-  gap: 48px;
+  gap: var(--home-block);
 }
 
 .conformance,
@@ -80,29 +79,16 @@ const specifications = [
   display: flex;
   flex-direction: column;
   gap: 16px;
-  margin: 32px 0 0;
+  margin: var(--home-block) 0 0;
   padding: 0;
   list-style: none;
-}
-
-.plan {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.check {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  color: var(--authora-c-safe);
 }
 
 .plan-name {
   margin: 0;
   color: var(--vp-c-text-1);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 24px;
 }
 
@@ -126,7 +112,7 @@ const specifications = [
   margin: 0 0 16px;
   color: var(--vp-c-text-2);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.04em;
   line-height: 20px;
   text-transform: uppercase;
@@ -151,7 +137,6 @@ dt {
   color: var(--vp-c-text-1);
   font-family: var(--vp-font-family-mono);
   font-size: 14px;
-  font-weight: 500;
   line-height: 22px;
 }
 
@@ -165,7 +150,7 @@ dd {
 @media (min-width: 960px) {
   .standards-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 64px;
+    column-gap: var(--home-column);
     align-items: start;
   }
 }

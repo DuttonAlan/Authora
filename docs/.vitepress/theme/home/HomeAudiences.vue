@@ -70,8 +70,8 @@ const audiences = [
 <style scoped>
 .audiences {
   display: grid;
-  gap: 40px;
-  margin-top: 40px;
+  gap: var(--home-block);
+  margin-top: var(--home-block);
 }
 
 .audience {
@@ -79,15 +79,13 @@ const audiences = [
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding-top: 24px;
-  border-top: 1px solid var(--vp-c-divider);
 }
 
 h3 {
   margin: 0;
   color: var(--vp-c-text-1);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 28px;
 }
@@ -121,10 +119,10 @@ li::before {
   position: absolute;
   top: 9px;
   left: 2px;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background-color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-text-3);
 }
 
 .home-link {
@@ -134,7 +132,7 @@ li::before {
 @media (min-width: 768px) {
   .audiences {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 32px;
+    column-gap: 40px;
   }
 }
 </style>

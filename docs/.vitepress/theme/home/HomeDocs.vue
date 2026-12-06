@@ -45,8 +45,8 @@ const sections = [
 <style scoped>
 .doors {
   display: grid;
-  gap: 16px;
-  margin: 32px 0 0;
+  gap: var(--home-block);
+  margin: var(--home-block) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -61,32 +61,28 @@ li {
   flex: 1;
   flex-direction: column;
   gap: 6px;
-  padding: 20px;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 12px;
-  background-color: var(--vp-c-bg-soft);
-  transition: border-color 0.2s;
-}
-
-.door:hover {
-  border-color: var(--vp-c-brand-1);
 }
 
 .door:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
+  outline: 2px solid var(--vp-c-text-1);
+  outline-offset: 4px;
 }
 
 .door-title {
   color: var(--vp-c-text-1);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 24px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .door-title::after {
   content: ' →';
-  color: var(--vp-c-brand-1);
+}
+
+.door:hover .door-title {
+  color: var(--vp-c-text-2);
 }
 
 .door-text {

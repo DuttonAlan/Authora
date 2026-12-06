@@ -45,6 +45,6 @@ For production, use the published images `ghcr.io/duttonalan/authora` and `ghcr.
 
 <HomeStandards />
 
-<HomeScope />
+<HomeFaq />
 
 <HomeDocs />
