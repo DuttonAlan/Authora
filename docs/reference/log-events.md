@@ -260,7 +260,7 @@ With `Authora:Oidc:KeyManagement` set to `Automatic`, see [Rotate signing keys](
 | 25013 | Error | The signing keys could not be loaded from the database | E.g. the database is unavailable; the previous keys stay in use, health check `signing-keys` is `Degraded`. |
 | 25014 | Error | The maintenance of the signing keys failed | Retried with the next run; health check `signing-keys` is `Degraded`. |
 | 25015 | Debug | The maintenance of the signing keys was skipped, because another instance holds the lock | Expected with several instances. |
-| 25016 | Error | The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded | The previously loaded files stay published. |
+| 25016 | Error | The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded | The previously loaded files stay published; health check `signing-keys` is `Degraded` until a load of the files succeeds. |
 
 ## Events worth alerting on
 

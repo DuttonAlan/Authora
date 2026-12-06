@@ -66,6 +66,9 @@ public sealed class DatabaseSigningKeyProvider(
     private IReadOnlyList<SigningKey> _fileKeys = [];
     private string? _fileFingerprint;
 
+    // The reason the last load of the key files failed, or null; reported as the LoadFailure of the snapshot.
+    private string? _fileLoadFailure;
+
     private volatile SigningKeySnapshot _current = SigningKeySnapshot.Empty;
 
     /// <inheritdoc/>
@@ -92,24 +95,51 @@ public sealed class DatabaseSigningKeyProvider(
     public string? MaintenanceFailure { get; internal set; }
 
     /// <inheritdoc/>
+    /// <remarks>
+    ///     The active key is chosen for the current time, read once the load holds the reload lock: a time read
+    ///     earlier could predate a revocation the load already sees, and then neither the revoked key nor its
+    ///     replacement, which activates at the time of the revocation, would sign.
+    /// </remarks>
     public Task ReloadAsync(CancellationToken cancellationToken = default)
     {
-        return ReloadAsync(timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
+        return ReloadCoreAsync(null, cancellationToken);
     }
 
     /// <summary>
     ///     Loads the keys from the database and the key files, and uses the key the schedule makes active at
-    ///     <paramref name="now"/>.
+    ///     <paramref name="now"/>. For tests that simulate a point in time; a live load uses
+    ///     <see cref="ReloadAsync(CancellationToken)"/>.
     /// </summary>
     /// <param name="now">The point in time (UTC) the active key is chosen for.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the load.</param>
     /// <returns>A Task that completes once the keys are in use.</returns>
-    public async Task ReloadAsync(DateTime now, CancellationToken cancellationToken = default)
+    public Task ReloadAsync(DateTime now, CancellationToken cancellationToken = default)
+    {
+        return ReloadCoreAsync(now, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Disposes all keys, including discarded ones.
+    /// </summary>
+    public void Dispose()
+    {
+        foreach (var key in _loaded.Values.Concat(_discarded).Concat(_fileKeys))
+        {
+            key.Dispose();
+        }
+
+        _loaded.Clear();
+        _discarded.Clear();
+        _reloadLock.Dispose();
+    }
+
+    private async Task ReloadCoreAsync(DateTime? at, CancellationToken cancellationToken)
     {
         await _reloadLock.WaitAsync(cancellationToken);
 
         try
         {
+            var now = at ?? timeProvider.GetUtcNow().UtcDateTime;
             List<ManagedSigningKey> keys;
 
             try
@@ -150,7 +180,7 @@ public sealed class DatabaseSigningKeyProvider(
                 active is not null && signingKey is null,
                 active is null ? null : active.ActivatesAt,
                 SigningKeySchedule.GetNext(keys, now) is not null,
-                null,
+                _fileLoadFailure,
                 now);
 
             DiscardUnpublished(keys);
@@ -164,21 +194,6 @@ public sealed class DatabaseSigningKeyProvider(
         {
             _reloadLock.Release();
         }
-    }
-
-    /// <summary>
-    ///     Disposes all keys, including discarded ones.
-    /// </summary>
-    public void Dispose()
-    {
-        foreach (var key in _loaded.Values.Concat(_discarded).Concat(_fileKeys))
-        {
-            key.Dispose();
-        }
-
-        _loaded.Clear();
-        _discarded.Clear();
-        _reloadLock.Dispose();
     }
 
     // Returns the cached key, or loads it into the cache, which owns it from then on.
@@ -260,7 +275,8 @@ public sealed class DatabaseSigningKeyProvider(
         }
     }
 
-    // Reads the key files again, and parses them only if a file or a path changed. A failure keeps the previous keys.
+    // Reads the key files again, and parses them only if a file or a path changed. A failure keeps the previous keys
+    // and is reported by the health check until a load of the files succeeds.
     private IReadOnlyList<SigningKey> LoadFileKeys()
     {
         try
@@ -270,13 +286,17 @@ public sealed class DatabaseSigningKeyProvider(
 
             if (fingerprint != _fileFingerprint)
             {
+                var fileKeys = SigningKeySet.ParsePublishedOnly(files);
                 _discarded.AddRange(_fileKeys);
-                _fileKeys = SigningKeySet.ParsePublishedOnly(files);
+                _fileKeys = fileKeys;
                 _fileFingerprint = fingerprint;
             }
+
+            _fileLoadFailure = null;
         }
         catch (InvalidOperationException exception)
         {
+            _fileLoadFailure = $"The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded: {exception.Message}";
             logger.AdditionalKeyFilesLoadFailed(exception);
         }
 

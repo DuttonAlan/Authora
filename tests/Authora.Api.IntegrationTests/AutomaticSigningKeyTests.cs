@@ -346,6 +346,39 @@ public sealed class AutomaticSigningKeyTests(AutomaticKeysInstances instances) :
         Assert.Equal(HealthStatus.Healthy, await CheckHealthAsync());
     }
 
+    [Fact]
+    public async Task HealthCheck_IsDegradedWhileAKeyFileCannotBeLoaded_AndThePreviousFileKeyStaysPublished()
+    {
+        await ResetAsync();
+        var path = instances.First.PreviousKeyPath;
+        var content = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
+        var fileKeyId = GetProvider(instances.First).PublishedKeys[^1].KeyId;
+
+        Assert.Equal(HealthStatus.Healthy, await CheckHealthAsync());
+
+        try
+        {
+            await File.WriteAllTextAsync(path, "not a key", TestContext.Current.CancellationToken);
+            await GetProvider(instances.First).ReloadAsync(TestContext.Current.CancellationToken);
+
+            Assert.Equal(HealthStatus.Degraded, await CheckHealthAsync());
+            Assert.Contains(fileKeyId, await GetJwksKeyIdsAsync());
+
+            // Still reported by the next load, although nothing changed.
+            await GetProvider(instances.First).ReloadAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(HealthStatus.Degraded, await CheckHealthAsync());
+        }
+        finally
+        {
+            await File.WriteAllTextAsync(path, content, TestContext.Current.CancellationToken);
+        }
+
+        await GetProvider(instances.First).ReloadAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HealthStatus.Healthy, await CheckHealthAsync());
+        Assert.Contains(fileKeyId, await GetJwksKeyIdsAsync());
+    }
+
     // PostgreSQL stores microseconds, so points in time are compared at whole seconds.
     private static DateTime Now()
     {

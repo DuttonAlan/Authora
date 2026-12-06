@@ -37,21 +37,40 @@ public sealed class AutomaticSigningKeyService(
     /// <inheritdoc/>
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        await MaintainAsync(timeProvider.GetUtcNow().UtcDateTime, waitForLock: true, cancellationToken);
 
-        await MaintainAsync(now, waitForLock: true, cancellationToken);
-        await provider.ReloadAsync(now, cancellationToken);
+        // The current time again, read by the load: a revocation may have happened meanwhile.
+        await provider.ReloadAsync(cancellationToken);
 
         await base.StartAsync(cancellationToken);
     }
 
     /// <summary>
-    ///     Maintains the keys and loads them again, like a scheduled run.
+    ///     Maintains the keys and loads them again, like a scheduled run, both for the point in time
+    ///     <paramref name="now"/>. For tests that simulate a point in time.
     /// </summary>
     /// <param name="now">The point in time (UTC) of the run.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the run.</param>
     /// <returns>A Task that completes once the run is done. Failures are logged and reported by the health check.</returns>
-    public async Task RunOnceAsync(DateTime now, CancellationToken cancellationToken = default)
+    public Task RunOnceAsync(DateTime now, CancellationToken cancellationToken = default)
+    {
+        return RunAsync(now, now, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(options.Value.KeyReloadInterval, timeProvider);
+
+        while (await timer.WaitForNextTickAsync(stoppingToken))
+        {
+            // The load reads the current time itself, after the maintenance: a time read before it could predate a
+            // revocation the load already sees, and then no key would sign.
+            await RunAsync(timeProvider.GetUtcNow().UtcDateTime, null, stoppingToken);
+        }
+    }
+
+    private async Task RunAsync(DateTime now, DateTime? reloadAt, CancellationToken cancellationToken)
     {
         try
         {
@@ -70,22 +89,13 @@ public sealed class AutomaticSigningKeyService(
 
         try
         {
-            await provider.ReloadAsync(now, cancellationToken);
+            await (reloadAt is { } at
+                ? provider.ReloadAsync(at, cancellationToken)
+                : provider.ReloadAsync(cancellationToken));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             logger.SigningKeysLoadFailed(exception);
-        }
-    }
-
-    /// <inheritdoc/>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(options.Value.KeyReloadInterval, timeProvider);
-
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(timeProvider.GetUtcNow().UtcDateTime, stoppingToken);
         }
     }
 
