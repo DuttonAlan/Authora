@@ -20,14 +20,12 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that administrators can give an application a logo and links, which the sign-in and consent pages show,
 ///     and that only safe links and images are accepted.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ClientPresentationTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     // A PNG of one transparent pixel.
     private static readonly byte[] Png = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -57,7 +55,6 @@ public sealed class ClientPresentationTests(AuthoraApiFactory factory) : IClassF
         using var served = await _client.GetAsync(logoUrl, TestContext.Current.CancellationToken);
         Assert.Equal("image/png", served.Content.Headers.ContentType?.MediaType);
 
-        // The sign-in page names the application with its logo and links.
         var parameters = AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid");
         var returnUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/oauth/authorize", parameters);
         var signIn = await _client.GetStringAsync($"/account/login?returnUrl={Uri.EscapeDataString(returnUrl)}", TestContext.Current.CancellationToken);
@@ -65,7 +62,6 @@ public sealed class ClientPresentationTests(AuthoraApiFactory factory) : IClassF
         Assert.Contains("<a href=\"https://notes.example.com\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>Test Client</strong></a>", signIn, StringComparison.Ordinal);
         Assert.Contains("href=\"https://notes.example.com/terms\"", signIn, StringComparison.Ordinal);
 
-        // So does the consent screen.
         var userId = await factory.CreateUserAsync();
         var sessionToken = await factory.CreateSessionAsync(userId);
         using var consent = await AuthorizationCodeFlow.GetAsync(_client, parameters, sessionToken);

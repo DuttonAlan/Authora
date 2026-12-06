@@ -37,7 +37,6 @@ public sealed class WebhookConfiguration : IEntityTypeConfiguration<Webhook>
             .IsRequired()
             .HasMaxLength(Webhook.UrlMaxLength);
 
-        // A text[] column; the filters are never searched by value.
         builder.Property(x => x.EventTypes)
             .IsRequired();
 

@@ -33,14 +33,12 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks OpenID Connect Back-Channel Logout 1.0: the <c>sid</c> claim, the Client settings, that every path that
 ///     ends Sessions revokes their Grants and queues a notification per Client, and the delivery of the Logout Tokens.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct horse battery staple";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -74,7 +72,6 @@ public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFi
             Assert.Equal(HttpStatusCode.OK, logout.StatusCode);
         }
 
-        // The Access Token of the Session no longer works.
         using (var userInfo = new HttpRequestMessage(HttpMethod.Get, "/oauth/userinfo"))
         {
             userInfo.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.GetProperty("access_token").GetString());
@@ -107,7 +104,6 @@ public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFi
         Assert.Equal(JsonValueKind.Object, events.GetProperty(LogoutTokenIssuer.BackchannelLogoutEvent).ValueKind);
         Assert.Single(events.EnumerateObject());
 
-        // Delivered, so it is not sent again.
         Assert.Empty(await GetNotificationsAsync(clientId));
     }
 
@@ -280,7 +276,6 @@ public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFi
         Assert.Equal(uri, client.BackchannelLogoutUri);
         Assert.True(client.BackchannelLogoutSessionRequired);
 
-        // Other changes leave it as it is.
         using (var response = await SendAsync(HttpMethod.Put, $"/api/clients/{clientId}", token, new { Name = "Renamed" }))
         {
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -327,18 +322,15 @@ public sealed class BackchannelLogoutTests(AuthoraApiFactory factory) : IClassFi
         Assert.Equal("HTTP 500", notification.LastError);
         Assert.Equal(now + BackchannelLogoutOptions.InitialRetryDelay, notification.NextAttemptAt, TimeSpan.FromMilliseconds(1));
 
-        // Not due yet.
         await factory.DeliverBackchannelLogoutsAsync(now + TimeSpan.FromSeconds(5));
         Assert.Single(factory.BackchannelLogoutHandler.ReceivedFor(setup.LogoutUri));
 
-        // The delay doubles.
         var second = now + BackchannelLogoutOptions.InitialRetryDelay;
         await factory.DeliverBackchannelLogoutsAsync(second);
         notification = Assert.Single(await GetNotificationsAsync(setup.ClientWithUri));
         Assert.Equal(2, notification.Attempts);
         Assert.Equal(second + (2 * BackchannelLogoutOptions.InitialRetryDelay), notification.NextAttemptAt, TimeSpan.FromMilliseconds(1));
 
-        // Delivered once the Client accepts it.
         factory.BackchannelLogoutHandler.Respond(setup.LogoutUri, HttpStatusCode.OK);
         await factory.DeliverBackchannelLogoutsAsync(notification.NextAttemptAt);
 

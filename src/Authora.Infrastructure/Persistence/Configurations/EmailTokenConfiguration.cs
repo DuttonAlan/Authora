@@ -50,7 +50,6 @@ public sealed class EmailTokenConfiguration : IEntityTypeConfiguration<EmailToke
         // Used when a new token replaces the unused ones of the User, see IEmailTokenRepository.RevokeEmailTokens.
         builder.HasIndex(x => new { x.UserId, x.Purpose });
 
-        // Used by the cleanup of expired rows, see ExpiredDataCleaner.
         builder.HasIndex(x => x.ExpiresAt);
 
         builder.Property(x => x.Purpose)

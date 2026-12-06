@@ -70,7 +70,6 @@ public sealed class UpdateGroupService(
             group.Id,
             $"Name '{group.Name}', IsReleased {(group.IsReleased ? "true" : "false")}"));
 
-        // Only changed values are written; ModifiedAt is set when saving.
         await groupRepository.SaveChangesAsync(cancellationToken);
 
         logger.GroupUpdated(group.Id, group.Name);

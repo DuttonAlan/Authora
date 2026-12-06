@@ -242,7 +242,6 @@ public sealed class CompleteSignInService(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        // Counted like a wrong password, atomically in the database.
         var lockoutEndAt = await userRepository.RecordFailedSignIn(
             userId,
             now,

@@ -513,7 +513,6 @@ export function confirmDialog({ title, message, confirmLabel, destructive = true
 
         cancel.addEventListener('click', () => close(false));
         confirm.addEventListener('click', () => close(true));
-        // Escape cancels.
         dialog.addEventListener('cancel', event => {
             event.preventDefault();
             close(false);

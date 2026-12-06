@@ -68,7 +68,6 @@ public sealed class ExternalLinkCompleteModel(CompletePendingLinkService complet
     {
         var pending = linkCookie.Read(Request);
 
-        // Both claims are always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         var userId = Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
         var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
 

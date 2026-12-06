@@ -225,7 +225,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         while (claimed > 0);
     }
 
-    /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
         if (_database is null)
@@ -250,7 +249,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         await context.Database.MigrateAsync();
     }
 
-    /// <inheritdoc/>
     public override async ValueTask DisposeAsync()
     {
         // Tests that stop the host themselves dispose it again in their cleanup.
@@ -507,7 +505,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         return (client.Id, redirectUri);
     }
 
-    /// <inheritdoc/>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

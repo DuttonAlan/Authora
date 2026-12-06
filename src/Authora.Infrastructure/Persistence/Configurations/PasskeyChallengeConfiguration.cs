@@ -33,7 +33,6 @@ public sealed class PasskeyChallengeConfiguration : IEntityTypeConfiguration<Pas
         builder.HasIndex(x => x.ChallengeHash)
             .IsUnique();
 
-        // Used by the cleanup of expired rows, see ExpiredDataCleaner.
         builder.HasIndex(x => x.ExpiresAt);
 
         builder.Property(x => x.Ceremony)

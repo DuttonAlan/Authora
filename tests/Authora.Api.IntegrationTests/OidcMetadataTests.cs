@@ -17,7 +17,6 @@ namespace Authora.Api.IntegrationTests;
 /// <summary>
 ///     Checks the discovery document, the JWKS and the seeded OpenID Connect Scopes.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class OidcMetadataTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private static readonly string[] PublicJwkMembers = ["kty", "use", "alg", "kid", "n", "e"];

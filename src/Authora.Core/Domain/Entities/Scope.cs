@@ -38,9 +38,6 @@ public sealed class Scope
     /// </summary>
     public const string NamePattern = @"^[\x21\x23-\x5B\x5D-\x7E]+$";
 
-    /// <summary>
-    ///     Used by EF Core to materialize a Scope from the database.
-    /// </summary>
     private Scope()
     {
     }

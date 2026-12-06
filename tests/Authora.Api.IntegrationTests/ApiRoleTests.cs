@@ -29,7 +29,6 @@ namespace Authora.Api.IntegrationTests;
 ///     with the Scope and only for released Groups (ID Token, UserInfo, introspection, JWTs), and that Authora's own
 ///     Roles never appear in a token.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "api-role-test-secret-0123456789abcdef";
@@ -181,7 +180,6 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
             [AuditOutcome.Failed],
             await GetAuditOutcomesAsync(AuditEventTypes.Users.ApiRoleAssigned, callerId.ToString()));
 
-        // An administrator may.
         var administratorId = await factory.CreateAdministratorAsync();
         var administratorToken = await factory.IssueAccessTokenAsync(administratorId, [AdminApiScope.Name]);
 
@@ -234,7 +232,6 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
             [AuditOutcome.Failed],
             await GetAuditOutcomesAsync(AuditEventTypes.Groups.ApiRoleAssigned, defaultGroupId.ToString()));
 
-        // An administrator may.
         await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Put, $"/api/groups/{defaultGroupId}/api-roles/{apiRoleId}", adminToken);
     }
 
@@ -304,7 +301,6 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
         var group = await GetJsonAsync($"/api/groups/{groupId}", adminToken);
         Assert.Equal(2, group.GetProperty("apiRoles").GetArrayLength());
 
-        // Removing the direct assignment keeps the API Role of the Group.
         await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Delete, $"/api/users/{userId}/api-roles/{manager}", adminToken);
         await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Delete, $"/api/users/{userId}/api-roles/{manager}", adminToken);
         effective = await GetJsonAsync($"/api/users/{userId}/api-roles", adminToken);
@@ -348,7 +344,6 @@ public sealed class ApiRoleTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(["manager", "viewer"], Roles(await IntrospectAsync(ordersId, token)));
         Assert.Equal(["accountant"], Roles(await IntrospectAsync(billingId, token)));
 
-        // Changes take effect at the next introspection.
         await AssertStatusAsync(HttpStatusCode.NoContent, HttpMethod.Delete, $"/api/users/{userId}/api-roles/{manager}", adminToken);
         Assert.Equal(["viewer"], Roles(await IntrospectAsync(ordersId, token)));
 

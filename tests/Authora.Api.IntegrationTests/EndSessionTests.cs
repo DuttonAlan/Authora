@@ -33,7 +33,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the end-session endpoint (OpenID Connect RP-Initiated Logout 1.0) and the Post-logout Redirect URIs of
 ///     Clients.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string State = "logout-state";
@@ -43,7 +42,6 @@ public sealed class EndSessionTests(AuthoraApiFactory factory) : IClassFixture<A
         Converters = { new JsonStringEnumConverter() }
     };
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 

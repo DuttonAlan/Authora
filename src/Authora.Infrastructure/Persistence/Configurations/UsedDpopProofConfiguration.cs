@@ -50,7 +50,6 @@ public sealed class UsedDpopProofConfiguration : IEntityTypeConfiguration<UsedDp
         builder.HasIndex(x => x.ProofHash)
             .IsUnique();
 
-        // Used by the cleanup of expired rows, see ExpiredDataCleaner.
         builder.HasIndex(x => x.ExpiresAt);
     }
 }

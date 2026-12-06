@@ -71,7 +71,6 @@ public sealed class DeactivateUserService(
 
         user.Deactivate();
 
-        // Joins the transaction of the guard.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, exceptSessionId: null, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(entry);

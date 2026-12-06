@@ -28,9 +28,6 @@ public sealed class WebhookDelivery
     /// </summary>
     public const int LastErrorMaxLength = 500;
 
-    /// <summary>
-    ///     Used by EF Core to materialize a delivery from the database.
-    /// </summary>
     private WebhookDelivery()
     {
     }

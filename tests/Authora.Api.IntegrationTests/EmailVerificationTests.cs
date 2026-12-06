@@ -28,12 +28,10 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the email verification: the link sent when a User is created or their Email changes, the page it opens,
 ///     the reset on a change of the address, what administrators can do, and the <c>email_verified</c> claim.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the Session of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -286,7 +284,6 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
         Assert.Equal(AuditOutcome.Succeeded, sent.Outcome);
         Assert.Equal(administratorId, sent.ActorUserId);
 
-        // Once verified, there is nothing to send.
         using var again = await SendVerificationAsync(adminToken, userId);
 
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
@@ -354,7 +351,6 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
         Assert.NotNull(verifiedAt);
         Assert.Contains(VerifyEmailModel.InvalidLinkMessage, await GetPageAsync(token), StringComparison.Ordinal);
 
-        // A second call changes nothing and records nothing.
         using (var response = await MarkVerifiedAsync(adminToken, userId))
         {
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
@@ -544,7 +540,6 @@ public sealed partial class EmailVerificationTests(AuthoraApiFactory factory) : 
         return await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
     }
 
-    // Opens the link like a browser, then submits the form.
     private static async Task<(HttpStatusCode Status, string Html)> ConfirmAsync(HttpClient client, string token)
     {
         using var page = await client.GetAsync(PagePath(token), TestContext.Current.CancellationToken);

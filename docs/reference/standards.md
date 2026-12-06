@@ -82,8 +82,3 @@ Authora deliberately keeps a small feature set. Not supported today:
 
 - Authora's admin Roles and Permissions in tokens: they control access to Authora's own admin API only. Applications get [API Roles](admin-api.md#api-roles) (`roles`, only in tokens for their API) and released Groups (`groups`) instead. API Roles are flat: no hierarchy, no Permissions inside them, and no Roles of one API shared with another.
 - Consent per Scope: the User allows or denies a request as a whole and cannot approve only some of its Scopes. Consents do not expire; they last until the User or an administrator revokes them.
-
-**Operations**
-
-
-See the [roadmap in the README](../../README.md#roadmap) for what is planned.

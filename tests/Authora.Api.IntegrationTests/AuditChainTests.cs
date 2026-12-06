@@ -31,7 +31,6 @@ namespace Authora.Api.IntegrationTests;
 /// <remarks>
 ///     The tests share one database and run one after another, so every test that breaks the chain repairs it again.
 /// </remarks>
-/// <param name="factory">The Api under test.</param>
 public sealed class AuditChainTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient(

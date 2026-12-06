@@ -23,9 +23,6 @@ public sealed class EmailToken
     /// </summary>
     public static readonly TimeSpan MaxLifetime = TimeSpan.FromDays(1);
 
-    /// <summary>
-    ///     Used by EF Core to materialize an email token from the database.
-    /// </summary>
     private EmailToken()
     {
     }

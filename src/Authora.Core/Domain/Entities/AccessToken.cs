@@ -19,9 +19,6 @@ namespace Authora.Core.Domain.Entities;
 /// </remarks>
 public sealed class AccessToken
 {
-    /// <summary>
-    ///     Used by EF Core to materialize an Access Token from the database.
-    /// </summary>
     private AccessToken()
     {
     }

@@ -27,12 +27,10 @@ namespace Authora.Api.IntegrationTests;
 ///     rate limits, the <c>IssueToken</c> span without personal data, the handling of incoming trace context, and that
 ///     the OpenTelemetry SDK is only registered when it is turned on.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -69,7 +67,6 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
             using var wrong = await SignInAsync(_client, email, "wrong-password");
         }
 
-        // Locked out: not even the correct password signs in.
         using (await SignInAsync(_client, email, Password))
         {
         }

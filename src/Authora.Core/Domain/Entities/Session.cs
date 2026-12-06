@@ -19,9 +19,6 @@ namespace Authora.Core.Domain.Entities;
 /// </remarks>
 public sealed class Session
 {
-    /// <summary>
-    ///     Used by EF Core to materialize a Session from the database.
-    /// </summary>
     private Session()
     {
     }

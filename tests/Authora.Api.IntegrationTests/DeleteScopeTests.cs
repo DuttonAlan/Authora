@@ -19,7 +19,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that a Scope a Client serves is not deleted without force, so the resource server does not silently
 ///     lose it.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class DeleteScopeTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();

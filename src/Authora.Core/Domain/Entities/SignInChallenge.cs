@@ -28,9 +28,6 @@ public sealed class SignInChallenge
     /// </summary>
     public static readonly TimeSpan MaxLifetime = TimeSpan.FromMinutes(15);
 
-    /// <summary>
-    ///     Used by EF Core to materialize a pending sign-in from the database.
-    /// </summary>
     private SignInChallenge()
     {
     }

@@ -99,7 +99,6 @@ public sealed class SendPasswordResetService(
             throw;
         }
 
-        // Recorded once the mail server accepted the email.
         await auditLog.RecordNowAsync(entry, cancellationToken);
 
         logger.PasswordResetSent(user.Id);

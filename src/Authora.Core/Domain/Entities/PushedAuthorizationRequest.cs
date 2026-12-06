@@ -53,9 +53,6 @@ public sealed class PushedAuthorizationRequest
     /// </summary>
     private Dictionary<string, List<string>>? _values;
 
-    /// <summary>
-    ///     Used by EF Core to materialize a pushed authorization request from the database.
-    /// </summary>
     private PushedAuthorizationRequest()
     {
     }

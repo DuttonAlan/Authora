@@ -83,7 +83,6 @@ public sealed class SessionConfiguration : IEntityTypeConfiguration<Session>
 
         builder.Ignore(x => x.AuthenticationMethods);
 
-        // Used by the cleanup of expired rows, see ExpiredDataCleaner.
         builder.HasIndex(x => x.ExpiresAt);
 
         builder.HasIndex(x => x.UserId);

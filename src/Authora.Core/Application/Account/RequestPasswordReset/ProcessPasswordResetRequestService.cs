@@ -108,7 +108,6 @@ public sealed class ProcessPasswordResetRequestService(
             return;
         }
 
-        // Recorded once the mail server accepted the email.
         var sent = AuditEntry.ForUser(
             AuditEventTypes.Account.PasswordResetRequested,
             user.Id,

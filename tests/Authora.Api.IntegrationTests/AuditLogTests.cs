@@ -30,7 +30,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that sign-ins and administrative changes are recorded with their actor, without secrets, and that only
 ///     authorized Users can search the audit log.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
@@ -40,7 +39,6 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
         Converters = { new JsonStringEnumConverter() }
     };
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -80,7 +78,6 @@ public sealed class AuditLogTests(AuthoraApiFactory factory) : IClassFixture<Aut
         var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
         var openIdScopeId = await GetScopeIdAsync("openid");
 
-        // A System Scope cannot be deleted.
         await AssertStatusAsync(HttpStatusCode.Conflict, HttpMethod.Delete, $"/api/scopes/{openIdScopeId}?force=true", adminToken);
 
         Assert.Empty(await SearchAsync(adminToken, $"type={AuditEventTypes.Scopes.Deleted}&targetId={openIdScopeId}"));

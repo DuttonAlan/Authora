@@ -29,12 +29,10 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks multi-factor authentication with an authenticator app (TOTP) and recovery codes: the setup on the
 ///     account pages, the second step of the sign-in, replay and lockout, removal, and the reset by administrators.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -230,7 +228,6 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
         var (_, recoveryCodes) = await factory.EnrollTotpAsync(userId);
 
-        // Case and dashes do not matter.
         var entered = recoveryCodes[0].Replace("-", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
 
         using var response = await SubmitCodeAsync(await StartSignInAsync(email), entered);
@@ -381,11 +378,9 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         var removed = Assert.Single(await GetEventsAsync(AuditEventTypes.Mfa.Removed, userId));
         Assert.Equal(AuditOutcome.Succeeded, removed.Outcome);
 
-        // This Session stays valid, all others end.
         Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(SecurityModel.PagePath, sessionToken));
         Assert.Equal(HttpStatusCode.Redirect, await GetStatusAsync(SecurityModel.PagePath, otherSessionToken));
 
-        // The password alone signs in again.
         using var signIn = await SignInAsync(email, Password);
         Assert.NotNull(ReadCookie(signIn, SessionCookie.Name));
     }
@@ -650,7 +645,6 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         return await _client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
-    // Signs in with the password and returns the token of the pending sign-in.
     private async Task<string> StartSignInAsync(string email)
     {
         using var response = await SignInAsync(email, Password);
@@ -745,7 +739,6 @@ public sealed partial class MultiFactorAuthenticationTests(AuthoraApiFactory fac
         return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
     }
 
-    // The value of a cookie the response sets, or null if it sets none or deletes it.
     private static string? ReadCookie(HttpResponseMessage response, string name)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))

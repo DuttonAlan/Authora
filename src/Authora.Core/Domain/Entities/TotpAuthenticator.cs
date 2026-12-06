@@ -30,9 +30,6 @@ public sealed class TotpAuthenticator
     /// </summary>
     public const int ProtectedSecretMaxLength = 1024;
 
-    /// <summary>
-    ///     Used by EF Core to materialize an authenticator from the database.
-    /// </summary>
     private TotpAuthenticator()
     {
     }

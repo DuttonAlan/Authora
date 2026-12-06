@@ -18,7 +18,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that the UserInfo endpoint only answers active Access Tokens with <c>openid</c>, and only returns the
 ///     claims of their Scopes.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class UserInfoTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();

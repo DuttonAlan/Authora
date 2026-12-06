@@ -76,7 +76,6 @@ public sealed class RemovePasskeyService(
         user.RotateSecurityStamp();
         session.RenewSecurityStamp(user);
 
-        // In the transaction of the lock above.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, session.Id, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Passkeys.Removed, user.Id, $"Passkey {passkey.Id}, Session {session.Id}"));

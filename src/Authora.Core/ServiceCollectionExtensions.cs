@@ -224,10 +224,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ValidateSessionService>();
         serviceCollection.AddTransient<VerifyEmailService>();
 
-        // The instruments of the Meter "Authora"; exported only if Authora:Telemetry is enabled.
         serviceCollection.AddSingleton<AuthoraMetrics>();
 
-        // The appearance of the sign-in and account pages, cached for every page.
         serviceCollection.AddSingleton<BrandingCache>();
         serviceCollection.AddTransient<GetBrandingService>();
         serviceCollection.AddTransient<UpdateBrandingService>();
@@ -240,7 +238,6 @@ public static class ServiceCollectionExtensions
         // Second factors register themselves as ISecondFactor; without any, signing in needs the password only.
         serviceCollection.AddScoped<SecondFactorRegistry>();
 
-        // The authenticator app (TOTP) with recovery codes.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MfaOptions>, MfaOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Scoped<ISecondFactor, TotpSecondFactor>());
         serviceCollection.AddTransient<MfaVerifier>();
@@ -262,7 +259,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<StartPasskeyAuthenticationService>();
         serviceCollection.AddTransient<StartPasskeyRegistrationService>();
 
-        // Sign-in through external OpenID Connect identity providers, and their administration.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ExternalSignInOptions>, ExternalSignInOptionsValidator>());
         serviceCollection.AddTransient<CompleteExternalSignInService>();
         serviceCollection.AddTransient<CompletePendingLinkService>();
@@ -288,7 +284,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<VerifyAuditChainService>();
         serviceCollection.AddTransient<AuditExportService>();
 
-        // Webhooks that receive audit events: the outbox is written with the events and delivered from Infrastructure.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<WebhookOptions>, WebhookOptionsValidator>());
         serviceCollection.AddTransient<CreateWebhookService>();
         serviceCollection.AddTransient<UpdateWebhookService>();
@@ -329,7 +324,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<GetUserInfoService>();
         serviceCollection.AddTransient<IdTokenIssuer>();
 
-        // Signing keys Authora manages itself (Authora:Oidc:KeyManagement Automatic), and their administration.
         serviceCollection.AddTransient<SigningKeyGenerator>();
         serviceCollection.AddTransient<MaintainSigningKeysService>();
         serviceCollection.AddTransient<GetSigningKeysService>();

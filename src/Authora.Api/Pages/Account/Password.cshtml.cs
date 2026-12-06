@@ -155,7 +155,6 @@ public sealed class PasswordModel(
             return Failed(firstError);
         }
 
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
 
         try
@@ -247,7 +246,6 @@ public sealed class PasswordModel(
 
     private Guid GetUserId()
     {
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 

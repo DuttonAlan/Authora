@@ -249,7 +249,6 @@ public sealed class SmtpEmailSenderTests(SmtpEmailSenderTests.MailpitFixture mai
             throw new InvalidOperationException($"Mailpit did not receive the email '{subject}'.");
         }
 
-        /// <inheritdoc/>
         public async ValueTask InitializeAsync()
         {
             using var key = RSA.Create(2048);
@@ -281,7 +280,6 @@ public sealed class SmtpEmailSenderTests(SmtpEmailSenderTests.MailpitFixture mai
             await _container.StartAsync();
         }
 
-        /// <inheritdoc/>
         public async ValueTask DisposeAsync()
         {
             if (_container is not null)

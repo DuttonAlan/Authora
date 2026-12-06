@@ -61,7 +61,6 @@ public sealed class ExternalLinkModel(StartExternalSignInService startService, E
             return Page();
         }
 
-        // Both claims are always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         var userId = Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
         var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
 

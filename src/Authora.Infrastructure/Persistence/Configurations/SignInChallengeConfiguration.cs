@@ -34,7 +34,6 @@ public sealed class SignInChallengeConfiguration : IEntityTypeConfiguration<Sign
         builder.HasIndex(x => x.TokenHash)
             .IsUnique();
 
-        // Used by the cleanup of expired rows, see ExpiredDataCleaner.
         builder.HasIndex(x => x.ExpiresAt);
 
         builder.Property(x => x.AuthenticationMethod)

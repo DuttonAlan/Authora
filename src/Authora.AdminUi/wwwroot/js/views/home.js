@@ -269,7 +269,6 @@ async function loadActivity(period) {
     };
 }
 
-// The audit page, filtered to the current period.
 function auditHref(period, filters) {
     const parameters = new URLSearchParams({ ...filters, from: localInput(period.days[0]) });
     return `#/audit?${parameters}`;

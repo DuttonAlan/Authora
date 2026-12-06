@@ -151,6 +151,5 @@ public sealed class RequestEmailVerificationModel(
         return Page();
     }
 
-    // The claim is always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
     private Guid GetUserId() => Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
 }

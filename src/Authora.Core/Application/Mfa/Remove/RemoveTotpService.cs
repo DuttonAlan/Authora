@@ -110,7 +110,6 @@ public sealed class RemoveTotpService(
         user.RotateSecurityStamp();
         session.RenewSecurityStamp(user);
 
-        // In the transaction of the lock above.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, session.Id, now, cancellationToken);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Mfa.Removed, user.Id, $"Session {session.Id}"));
@@ -130,7 +129,6 @@ public sealed class RemoveTotpService(
         // Read again: the verification happened in between.
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
-        // Counted like a failed sign-in, atomically in the database.
         var lockoutEndAt = await userRepository.RecordFailedSignIn(
             userId,
             now,

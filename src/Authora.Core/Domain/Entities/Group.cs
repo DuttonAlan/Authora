@@ -39,9 +39,6 @@ public sealed class Group
 
     private readonly List<ApiRole> _apiRoles = [];
 
-    /// <summary>
-    ///     Used by EF Core to materialize a Group from the database.
-    /// </summary>
     private Group()
     {
     }

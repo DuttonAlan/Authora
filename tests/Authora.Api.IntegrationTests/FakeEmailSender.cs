@@ -16,7 +16,6 @@ public sealed class FakeEmailSender : IEmailSender
 {
     private readonly ConcurrentQueue<EmailMessage> _sent = new();
 
-    /// <inheritdoc/>
     public bool IsEnabled { get; set; } = true;
 
     /// <summary>
@@ -98,7 +97,6 @@ public sealed class FakeEmailSender : IEmailSender
         hold?.TrySetResult();
     }
 
-    /// <inheritdoc/>
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);

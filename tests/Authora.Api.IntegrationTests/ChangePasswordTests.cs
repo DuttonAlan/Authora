@@ -24,14 +24,12 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the page where a signed-in User changes their own password: the current password is required, the
 ///     password policy applies, and afterwards only the Session of the change stays valid.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ChangePasswordTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
     private const string NewPassword = "a-brand-new-long-password";
 
-    // Cookies are sent explicitly, so each request uses exactly the Session of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -65,7 +63,6 @@ public sealed class ChangePasswordTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.True(await HasPasswordAsync(userId, NewPassword));
         Assert.False(await HasPasswordAsync(userId, Password));
 
-        // This browser stays signed in, every other Session and every token ends.
         Assert.Equal(HttpStatusCode.OK, await GetPageStatusAsync(currentSession));
         Assert.Equal(HttpStatusCode.Redirect, await GetPageStatusAsync(otherSession));
 

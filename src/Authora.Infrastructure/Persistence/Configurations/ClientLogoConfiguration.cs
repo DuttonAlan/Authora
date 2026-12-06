@@ -38,7 +38,6 @@ public sealed class ClientLogoConfiguration : IEntityTypeConfiguration<ClientLog
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 
-        // The logo goes with its Client.
         builder.HasOne<Client>()
             .WithOne()
             .HasForeignKey<ClientLogo>(x => x.ClientId)

@@ -135,7 +135,6 @@ public sealed class ChangeEmailService(
             return ChangeEmailResult.EmailTaken;
         }
 
-        // Validates the address and resets the verification if it is a different one.
         user.SetEmail(request.NewEmail);
 
         auditLog.Record(AuditEntry.ForUser(
@@ -207,7 +206,6 @@ public sealed class ChangeEmailService(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        // Counted like a failed sign-in, atomically in the database.
         var lockoutEndAt = await userRepository.RecordFailedSignIn(
             userId,
             now,

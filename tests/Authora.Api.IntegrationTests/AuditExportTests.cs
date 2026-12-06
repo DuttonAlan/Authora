@@ -27,7 +27,6 @@ namespace Authora.Api.IntegrationTests;
 ///     The tests share one database and run one after another. Background sealing runs every few seconds, so the tests
 ///     never assume whether an event is sealed yet, except after sealing it themselves.
 /// </remarks>
-/// <param name="factory">The Api under test.</param>
 public sealed class AuditExportTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Format = "yyyy-MM-ddTHH:mm:ss.ffffffZ";

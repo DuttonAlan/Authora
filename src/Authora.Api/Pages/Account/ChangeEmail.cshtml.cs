@@ -139,7 +139,6 @@ public sealed class ChangeEmailModel(
             return Failed(ModelState.Values.SelectMany(entry => entry.Errors).First().ErrorMessage);
         }
 
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
 
         ChangeEmailResult result;

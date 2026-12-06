@@ -70,7 +70,6 @@ public sealed class UpdateRoleService(
 
         auditLog.Record(AuditEntry.ForRole(AuditEventTypes.Roles.Updated, role.Id, $"Name '{role.Name}'"));
 
-        // Only changed values are written; ModifiedAt is set when saving.
         await roleRepository.SaveChangesAsync(cancellationToken);
 
         logger.RoleUpdated(role.Id, role.Name);

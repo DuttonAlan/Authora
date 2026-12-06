@@ -20,9 +20,6 @@ public sealed class ClientLogo
     /// </summary>
     public const int MaxBytes = 256 * 1024;
 
-    /// <summary>
-    ///     Used by EF Core to materialize the logo from the database.
-    /// </summary>
     private ClientLogo()
     {
     }

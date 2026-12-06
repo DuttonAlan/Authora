@@ -84,7 +84,6 @@ public sealed class CompleteExternalSignInService(
     AuthoraMetrics metrics,
     ILogger<CompleteExternalSignInService> logger)
 {
-    // Longest error code of a provider that is recorded; longer values are cut.
     private const int MaxErrorLength = 64;
 
     /// <summary>

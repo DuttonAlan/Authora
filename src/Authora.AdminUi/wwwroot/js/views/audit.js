@@ -114,7 +114,6 @@ export async function list(context) {
             labeled('From', inputs.from),
             labeled('To', inputs.to))));
 
-    // Changing the area or the outcome searches right away.
     inputs.type.addEventListener('change', () => formElement.requestSubmit());
     outcomeControl.addEventListener('change', () => formElement.requestSubmit());
 

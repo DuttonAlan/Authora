@@ -83,7 +83,6 @@ public sealed class UpdateUserService(
                     emailChanged = true;
                 }
 
-                // Resets the verification if the address is a different one.
                 user.SetEmail(request.Email);
             }
 
@@ -99,7 +98,6 @@ public sealed class UpdateUserService(
 
             auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged)));
 
-            // Only changed values are written; ModifiedAt is set when saving.
             await userRepository.SaveChangesAsync(cancellationToken);
 
             // Joins the transaction, so the link is only issued if the change is committed.

@@ -20,7 +20,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the one-time tokens of email links: stored only as hashes, used once, only for their purpose, only
 ///     before they expire and only while the User has the address they were sent to.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class EmailTokenTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);

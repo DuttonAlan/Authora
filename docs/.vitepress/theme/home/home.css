@@ -122,7 +122,6 @@
   border-radius: 8px;
 }
 
-/* The commands in one colour. */
 .home-quickstart .vp-doc .shiki span {
   color: var(--vp-c-text-1) !important;
 }

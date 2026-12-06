@@ -30,7 +30,6 @@ namespace Authora.Api.IntegrationTests;
 ///     otherwise and for Authora itself; their header, claims, signature and capped lifetime; revocation at
 ///     introspection; refresh; and the settings in the admin API.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class JwtAccessTokenTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "jwt-access-token-test-secret-0123456789";
@@ -144,7 +143,6 @@ public sealed class JwtAccessTokenTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.False(claims.TryGetProperty("email", out _));
         Assert.False(claims.TryGetProperty("sid", out _));
 
-        // Not meant for Authora.
         using (var userInfo = await GetUserInfoAsync(accessToken))
         {
             Assert.Equal(HttpStatusCode.Unauthorized, userInfo.StatusCode);
@@ -288,12 +286,10 @@ public sealed class JwtAccessTokenTests(AuthoraApiFactory factory) : IClassFixtu
         var clientId = await CreateServiceAsync();
         var identifier = $"https://{Guid.NewGuid():N}.example.com/api";
 
-        // Defaults of a Client.
         var initial = await GetClientAsync(clientId, adminToken);
         Assert.Equal("Opaque", initial.GetProperty("accessTokenFormat").GetString());
         Assert.Equal(Client.DefaultMaxAccessTokenLifetime, initial.GetProperty("maxAccessTokenLifetime").GetInt32());
 
-        // Not without a Resource Identifier.
         using (var withoutIdentifier = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{clientId}", adminToken, new { accessTokenFormat = "Jwt" }))
         {
             Assert.Equal(HttpStatusCode.BadRequest, withoutIdentifier.StatusCode);
@@ -331,7 +327,6 @@ public sealed class JwtAccessTokenTests(AuthoraApiFactory factory) : IClassFixtu
             Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         }
 
-        // Removing the Resource Identifier resets both.
         using (var cleared = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{clientId}", adminToken, new { resourceIdentifier = string.Empty }))
         {
             Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);

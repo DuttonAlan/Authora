@@ -17,7 +17,6 @@ namespace Authora.Api.IntegrationTests;
 /// <summary>
 ///     Checks the validation of the email settings, and that Authora refuses unencrypted SMTP outside development.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class EmailOptionsTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     [Fact]

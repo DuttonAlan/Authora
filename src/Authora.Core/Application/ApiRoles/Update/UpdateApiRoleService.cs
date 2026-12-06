@@ -60,7 +60,6 @@ public sealed class UpdateApiRoleService(
             apiRole.Id,
             $"Name '{apiRole.Name}', API '{apiRole.Client?.Name}' ({apiRole.ClientId})"));
 
-        // Only changed values are written; ModifiedAt is set when saving.
         await apiRoleRepository.SaveChangesAsync(cancellationToken);
 
         logger.ApiRoleUpdated(apiRole.Id, apiRole.Name, apiRole.ClientId);

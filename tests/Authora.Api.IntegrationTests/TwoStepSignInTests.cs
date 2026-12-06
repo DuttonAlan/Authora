@@ -34,14 +34,12 @@ namespace Authora.Api.IntegrationTests;
 ///     short-lived, single-use and bound to their Security Stamp; Sessions record how the User authenticated; step-up
 ///     and recent authentication.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
     private const string Code = "123456";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -163,7 +161,6 @@ public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : ICla
         Assert.Equal(AuditOutcome.Succeeded, signIn.Outcome);
         Assert.StartsWith($"Session {session.Id} (pwd sc)", signIn.Details, StringComparison.Ordinal);
 
-        // The Session works and the overview shows how the User signed in.
         var html = await GetPageAsync(SecurityModel.PagePath, sessionToken);
         Assert.Contains("Password and Test authenticator", html, StringComparison.Ordinal);
         Assert.Matches("(?s)<strong>Test authenticator</strong>\\s*</div>\\s*<div class=\"row-aside\">\\s*<span class=\"state on\">On</span>", html);
@@ -217,7 +214,6 @@ public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : ICla
         Assert.Contains(SecondFactorModel.LockedOutMessage, html, StringComparison.Ordinal);
         Assert.True((await GetUserAsync(userId)).LockoutEndAt > DateTime.UtcNow);
 
-        // Locked out: not even the correct code signs in.
         using var correct = await SubmitCodeAsync(pendingToken, Code);
 
         Assert.Equal(HttpStatusCode.OK, correct.StatusCode);
@@ -601,7 +597,6 @@ public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : ICla
 
         Assert.Empty(await GetSessionsAsync(userId));
 
-        // The new password still needs the second factor.
         using var signIn = await SignInAsync(email, NewPassword, returnUrl: null);
 
         Assert.Null(ReadCookie(signIn, SessionCookie.Name));
@@ -697,7 +692,6 @@ public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : ICla
         return (userId, email);
     }
 
-    // Signs in with the password and returns the token of the pending sign-in.
     private async Task<string> StartSignInAsync(string email)
     {
         using var response = await SignInAsync(email, Password, returnUrl: null);
@@ -805,7 +799,6 @@ public sealed partial class TwoStepSignInTests(AuthoraApiFactory factory) : ICla
         return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
     }
 
-    // The value of a cookie the response sets, or null if it sets none or deletes it.
     private static string? ReadCookie(HttpResponseMessage response, string name)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))

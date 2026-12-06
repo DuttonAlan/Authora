@@ -20,7 +20,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that a Grant has an absolute lifetime: rotating Refresh Tokens cannot keep it alive, and no token of it
 ///     expires later than the Grant itself.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class GrantLifetimeTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private static readonly WebApplicationFactoryClientOptions ClientOptions =

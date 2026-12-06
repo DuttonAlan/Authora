@@ -29,12 +29,10 @@ namespace Authora.Api.IntegrationTests;
 ///     page, the second step of the sign-in, replayed and cloned responses, renaming and removal, and what
 ///     administrators see and remove.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -104,7 +102,6 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(AuditOutcome.Succeeded, registered.Outcome);
         Assert.Equal($"Passkey {passkey.Id} (hwk), AAGUID {SoftwareAuthenticator.AaGuid}", registered.Details);
 
-        // The overview lists the passkey.
         Assert.Contains("<span class=\"state on\">1 registered</span>", await GetPageAsync(SecurityModel.PagePath, sessionToken), StringComparison.Ordinal);
         Assert.Contains("<strong>Security key</strong>", html, StringComparison.Ordinal);
     }
@@ -243,7 +240,6 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(HttpStatusCode.Conflict, options.StatusCode);
         Assert.Empty(await GetChallengesAsync(userId));
 
-        // With the code of the app in the Session, it works.
         var mfaSession = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.OneTimeCode]);
         using var authenticator = new SoftwareAuthenticator();
         await RegisterPasskeyAsync(mfaSession, authenticator, "Phone");
@@ -517,11 +513,9 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Empty(await GetPasskeysAsync(userId));
         Assert.Equal($"Passkey {passkey.Id}", Assert.Single(await GetEventsAsync(AuditEventTypes.Passkeys.Removed, userId)).Details?.Split(',')[0]);
 
-        // This Session stays, the other ends.
         Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(SecurityModel.PagePath, sessionToken));
         Assert.Equal(HttpStatusCode.Redirect, await GetStatusAsync(SecurityModel.PagePath, otherSession));
 
-        // The password alone signs in again.
         using var signIn = await SignInAsync(email, Password);
         Assert.NotNull(ReadCookie(signIn, SessionCookie.Name));
     }
@@ -765,7 +759,6 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         return string.Join("; ", cookies);
     }
 
-    // The value of a cookie the response sets, or null if it sets none or deletes it.
     private static string? ReadCookie(HttpResponseMessage response, string name)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))

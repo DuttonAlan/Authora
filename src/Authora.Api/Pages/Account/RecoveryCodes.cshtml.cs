@@ -86,7 +86,6 @@ public sealed class RecoveryCodesModel(
     /// <returns>The page with the new codes or an error, the step-up, or the sign-in page if the Session ended.</returns>
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        // Both claims are always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         var userId = GetUserId();
         var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
 
@@ -122,7 +121,6 @@ public sealed class RecoveryCodesModel(
 
     private Guid GetUserId()
     {
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 }

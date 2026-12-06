@@ -63,7 +63,6 @@ public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<Webh
         // The history of a webhook, and the cleanup of finished deliveries.
         builder.HasIndex(x => new { x.WebhookId, x.CreatedAt });
 
-        // A deleted webhook takes its deliveries with it.
         builder.HasOne<Webhook>()
             .WithMany()
             .HasForeignKey(x => x.WebhookId)

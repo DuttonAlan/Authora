@@ -17,9 +17,6 @@ namespace Authora.Core.Domain.Entities;
 /// </remarks>
 public sealed class UsedDpopProof
 {
-    /// <summary>
-    ///     Used by EF Core to materialize a record from the database.
-    /// </summary>
     private UsedDpopProof()
     {
     }

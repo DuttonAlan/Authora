@@ -30,7 +30,6 @@ namespace Authora.Api.IntegrationTests;
 ///     The tests share one database and run one after another. Every test uses its own webhook URL and event types, so
 ///     the messages of one test never count for another.
 /// </remarks>
-/// <param name="factory">The Api under test.</param>
 public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient(

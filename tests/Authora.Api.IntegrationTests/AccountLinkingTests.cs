@@ -30,14 +30,12 @@ namespace Authora.Api.IntegrationTests;
 ///     linking an account whose Email belongs to a User only after a full sign-in to that User, Users without a
 ///     password, the guard for their last way to sign in, and the administration of linked accounts.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class AccountLinkingTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
     private const string Code = "135790";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -223,7 +221,6 @@ public sealed class AccountLinkingTests(AuthoraApiFactory factory) : IClassFixtu
         using var unknownGroup = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", token, new { defaultGroupIds = new[] { Guid.NewGuid() } });
         Assert.Equal(HttpStatusCode.BadRequest, unknownGroup.StatusCode);
 
-        // Deleting the Group removes it from the default Groups.
         using var deleteGroup = await SendAdminAsync(HttpMethod.Delete, $"/api/groups/{groupId}", token);
         Assert.Equal(HttpStatusCode.NoContent, deleteGroup.StatusCode);
         using var afterDelete = await SendAdminAsync(HttpMethod.Get, $"/api/identity-providers/{providerId}", token);
@@ -257,7 +254,6 @@ public sealed class AccountLinkingTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.Empty(await GetIdentitiesAsync(userId));
         Assert.Null(await FindUserByEmailAsync(email.ToUpperInvariant(), exceptId: userId));
 
-        // The password alone does not link.
         using var signIn = await SignInAsync(email, Password, ExternalLinkCompleteModel.PagePath);
         var pendingToken = ReadCookie(signIn, PendingSignInCookie.Name);
         Assert.NotNull(pendingToken);
@@ -754,7 +750,6 @@ public sealed class AccountLinkingTests(AuthoraApiFactory factory) : IClassFixtu
 
     private static Task<string> ReadAsync(HttpResponseMessage response) => response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
-    // The value of a cookie the response sets, or null if it sets none or deletes it.
     private static string? ReadCookie(HttpResponseMessage response, string name)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))

@@ -66,7 +66,6 @@ public sealed class IdentityProviderConfiguration : IEntityTypeConfiguration<Ide
         builder.Property(x => x.AllowSignUp)
             .IsRequired();
 
-        // A PostgreSQL text[]; replaced as a whole by ConfigureSignUp.
         builder.PrimitiveCollection(x => x.AllowedEmailDomains)
             .HasField("_allowedEmailDomains")
             .UsePropertyAccessMode(PropertyAccessMode.Field)

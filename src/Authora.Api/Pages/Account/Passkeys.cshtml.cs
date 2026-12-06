@@ -325,7 +325,6 @@ public sealed class PasskeysModel(
 
     private Guid GetUserId()
     {
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
         return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 

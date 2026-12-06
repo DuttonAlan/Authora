@@ -42,9 +42,6 @@ public sealed class User
 
     private readonly List<ApiRole> _apiRoles = [];
 
-    /// <summary>
-    ///     Used by EF Core to materialize a User from the database.
-    /// </summary>
     private User()
     {
     }

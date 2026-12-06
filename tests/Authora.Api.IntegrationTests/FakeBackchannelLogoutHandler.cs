@@ -41,7 +41,6 @@ public sealed class FakeBackchannelLogoutHandler : HttpMessageHandler
     /// <param name="statusCode">The status code of the responses.</param>
     public void Respond(string uri, HttpStatusCode statusCode) => _statusCodes[uri] = statusCode;
 
-    /// <inheritdoc/>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

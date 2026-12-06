@@ -42,7 +42,6 @@ public sealed class WebhookOutboxConfiguration : IEntityTypeConfiguration<Webhoo
             .IsRequired()
             .HasMaxLength(AuditEvent.TypeMaxLength);
 
-        // The entries are fanned out oldest first.
         builder.HasIndex(x => x.OccurredAt);
     }
 }

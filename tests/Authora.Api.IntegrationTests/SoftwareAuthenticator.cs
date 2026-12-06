@@ -137,7 +137,6 @@ public sealed class SoftwareAuthenticator : IDisposable
         });
     }
 
-    /// <inheritdoc/>
     public void Dispose()
     {
         _key.Dispose();

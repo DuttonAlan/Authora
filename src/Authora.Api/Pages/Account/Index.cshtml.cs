@@ -145,6 +145,5 @@ public sealed class AccountModel(
         CanRequestEmailVerification = await requestEmailVerificationService.CanRequestAsync(userId, cancellationToken);
     }
 
-    // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
     private Guid GetUserId() => Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
 }

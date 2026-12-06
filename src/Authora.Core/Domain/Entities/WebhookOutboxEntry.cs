@@ -13,9 +13,6 @@ namespace Authora.Core.Domain.Entities;
 /// </summary>
 public sealed class WebhookOutboxEntry
 {
-    /// <summary>
-    ///     Used by EF Core to materialize an entry from the database.
-    /// </summary>
     private WebhookOutboxEntry()
     {
     }

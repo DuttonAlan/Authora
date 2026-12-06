@@ -21,7 +21,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the security settings for production operation: headers, cookies, rate limits and the startup checks
 ///     of insecure configurations.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient(

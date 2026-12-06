@@ -139,7 +139,6 @@ public sealed class ChangePasswordService(
         DateTime now,
         CancellationToken cancellationToken)
     {
-        // Counted like a failed sign-in, atomically in the database.
         var lockoutEndAt = await userRepository.RecordFailedSignIn(
             userId,
             now,

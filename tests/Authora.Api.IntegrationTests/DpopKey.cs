@@ -128,7 +128,6 @@ internal sealed class DpopKey : IDisposable
         return jwk;
     }
 
-    /// <inheritdoc/>
     public void Dispose()
     {
         _ecdsa?.Dispose();

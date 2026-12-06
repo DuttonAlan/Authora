@@ -15,10 +15,8 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks authorization requests sent with POST (OpenID Connect Core 1.0, Section 3.1.2.1), and that the consent
 ///     form still needs its antiforgery token although the page accepts POST requests without one.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class AuthorizationPostTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 

@@ -15,10 +15,8 @@ namespace Authora.Api.IntegrationTests;
 /// <summary>
 ///     Checks that an Authorization Code is bound to the Session in which it was issued.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class AuthorizationCodeSessionTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 

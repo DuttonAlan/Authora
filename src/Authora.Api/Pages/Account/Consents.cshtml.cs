@@ -79,10 +79,6 @@ public sealed class ConsentsModel(
         return Page();
     }
 
-    /// <summary>
-    ///     The Id of the signed-in User. Always set by SessionAuthenticationHandler, the only scheme that signs Users
-    ///     in here.
-    /// </summary>
     private Guid GetUserId()
     {
         return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);

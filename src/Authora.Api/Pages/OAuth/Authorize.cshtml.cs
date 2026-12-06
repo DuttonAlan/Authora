@@ -77,7 +77,6 @@ public sealed class AuthorizeModel(
     IAntiforgery antiforgery,
     AuthoraMetrics metrics) : PageModel
 {
-    // The span of the current request, for the result.
     private Activity? _activity;
 
     /// <summary>
@@ -384,9 +383,6 @@ public sealed class AuthorizeModel(
         return User.FindAll(SessionClaimTypes.AuthenticationMethod).Select(claim => claim.Value).ToList();
     }
 
-    /// <summary>
-    ///     The Id of the signed-in User, from the Session.
-    /// </summary>
     private Guid GetUserId()
     {
         return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
@@ -460,10 +456,6 @@ public sealed class AuthorizeModel(
     }
 
     /// <summary>
-    ///     Shows that the reference of a pushed request was used for another response, e.g. in a second tab, or expired
-    ///     while the User was signing in. Nothing is sent to the Client.
-    /// </summary>
-    /// <summary>
     ///     Counts an error response, sent to the Client or shown to the User, and records it on the span.
     /// </summary>
     private void CountError(string? error)
@@ -478,6 +470,10 @@ public sealed class AuthorizeModel(
         _activity.SetOAuthError(error);
     }
 
+    /// <summary>
+    ///     Shows that the reference of a pushed request was used for another response, e.g. in a second tab, or expired
+    ///     while the User was signing in. Nothing is sent to the Client.
+    /// </summary>
     private PageResult PushedRequestUsed()
     {
         _activity.SetResult("request_used");

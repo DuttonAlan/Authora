@@ -114,7 +114,6 @@ public sealed class IdentityProviderRepository(AuthoraContext context) : IIdenti
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
-            // An identity was linked after the check of the service.
             throw new ConflictException("An account was linked through the identity provider in the meantime.", exception);
         }
     }

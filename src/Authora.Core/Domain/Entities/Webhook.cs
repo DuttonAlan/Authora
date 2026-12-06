@@ -52,9 +52,6 @@ public sealed class Webhook
 
     private static readonly Regex EventTypePattern = new(@"^[a-z0-9-]+(\.[a-z0-9-]+)*(\.\*)?$", RegexOptions.CultureInvariant);
 
-    /// <summary>
-    ///     Used by EF Core to materialize a webhook from the database.
-    /// </summary>
     private Webhook()
     {
     }

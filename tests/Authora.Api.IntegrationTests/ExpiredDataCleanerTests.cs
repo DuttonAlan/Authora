@@ -16,7 +16,6 @@ namespace Authora.Api.IntegrationTests;
 /// <summary>
 ///     Checks that expired rows are deleted after the retention, and only then.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ExpiredDataCleanerTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     [Fact]

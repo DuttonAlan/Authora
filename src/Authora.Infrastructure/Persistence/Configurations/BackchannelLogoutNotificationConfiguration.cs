@@ -76,10 +76,8 @@ public sealed class BackchannelLogoutNotificationConfiguration : IEntityTypeConf
 
         builder.Ignore(x => x.Subject);
 
-        // Used to find the due notifications.
         builder.HasIndex(x => x.NextAttemptAt);
 
-        // A deleted Client is not notified any more.
         builder.HasOne<Client>()
             .WithMany()
             .HasForeignKey(x => x.ClientId)

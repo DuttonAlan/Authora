@@ -93,7 +93,6 @@ public sealed class DeleteUserService(
 
         user.MarkDeleted();
 
-        // Joins the transaction of the guard.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, exceptSessionId: null, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(entry);

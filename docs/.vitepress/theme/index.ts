@@ -13,7 +13,6 @@ export default {
   extends: DefaultTheme,
   enhanceApp({ app }) {
     app.component('Mermaid', Mermaid)
-    // The homepage (index.md) is built from these sections.
     app.component('HomeHero', HomeHero)
     app.component('HomeAudiences', HomeAudiences)
     app.component('HomeStandards', HomeStandards)

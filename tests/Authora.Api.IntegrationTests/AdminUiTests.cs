@@ -28,14 +28,12 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that the admin interface is served securely, signs in through its backend for frontend with the seeded
 ///     first-party Public Client, and calls the admin API with a cookie that no script can read.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class AdminUiTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string RedirectUri = $"{AuthoraApiFactory.Issuer}/admin/callback";
 
     private const string AdminHeader = "X-Authora-Admin";
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 

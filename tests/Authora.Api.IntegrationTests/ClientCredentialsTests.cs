@@ -25,7 +25,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the Client Credentials Grant: Confidential Clients that are allowed it obtain Access Tokens for
 ///     themselves, without a User, a Refresh Token or an ID Token, and only with Scopes they are allowed.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ClientCredentialsTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "client-credentials-test-secret-0123456789";

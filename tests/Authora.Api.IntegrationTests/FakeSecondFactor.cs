@@ -22,10 +22,8 @@ public sealed class FakeSecondFactor : ISecondFactor
 
     private readonly ConcurrentDictionary<Guid, Func<Task>> _whileVerifying = new();
 
-    /// <inheritdoc/>
     public string Method => MethodName;
 
-    /// <inheritdoc/>
     public string DisplayName => "Test authenticator";
 
     /// <summary>
@@ -48,13 +46,11 @@ public sealed class FakeSecondFactor : ISecondFactor
         _whileVerifying[userId] = action;
     }
 
-    /// <inheritdoc/>
     public Task<bool> IsEnrolledAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_codes.ContainsKey(userId));
     }
 
-    /// <inheritdoc/>
     public async Task<string?> VerifyAsync(Guid userId, string response, CancellationToken cancellationToken = default)
     {
         if (_whileVerifying.TryGetValue(userId, out var action))
