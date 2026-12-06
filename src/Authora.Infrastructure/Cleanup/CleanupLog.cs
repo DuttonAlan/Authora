@@ -40,7 +40,10 @@ internal static partial class CleanupLog
     [LoggerMessage(EventId = 8004, Level = LogLevel.Information, Message = "The hash chain of the audit log starts at Sequence {FirstSequence} after deleting the events before {Cutoff:O}.")]
     public static partial void AuditChainTruncated(this ILogger logger, long firstSequence, DateTime cutoff);
 
-    [LoggerMessage(EventId = 8009, Level = LogLevel.Information, Message = "The cleanup of expired data was skipped, because another instance is running it.")]
+    [LoggerMessage(EventId = 8010, Level = LogLevel.Information, Message = "Deleted {SigningKeys} signing keys that were removed from the JWKS before {Cutoff:O}.")]
+    public static partial void SigningKeysDeleted(this ILogger logger, int signingKeys, DateTime cutoff);
+
+    [LoggerMessage(EventId = 8009,Level = LogLevel.Information, Message = "The cleanup of expired data was skipped, because another instance is running it.")]
     public static partial void CleanupSkipped(this ILogger logger);
 
     [LoggerMessage(EventId = 8002,Level = LogLevel.Error, Message = "The cleanup of expired data failed. It is retried with the next run.")]

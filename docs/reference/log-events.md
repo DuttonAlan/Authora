@@ -13,8 +13,8 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 5001 – 5031 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8009 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below |
-| 9001 – 9005 | Signing keys |
+| 8001 – 8010 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention` |
+| 9001 – 9005 | Signing keys from key files |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
 | 12001 – 12002 | Admin interface sign-in and refresh |
@@ -30,6 +30,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
 | 23001 – 23005 | Branding: changed appearance, logo and background image, see below |
 | 24001 | Running several instances: Data Protection keys that are not shared, see below |
+| 25001 – 25006, 25011 – 25016 | Signing keys Authora manages itself, see below |
 
 ## Email
 
@@ -242,6 +243,25 @@ See [Run several instances](../how-to/run-several-instances.md).
 | 24001 | Warning | 'Authora:DataProtection:KeysPath' is not set … | Logged at startup outside `Development`. The Data Protection keys are kept in the home directory of this instance, so other instances cannot read its antiforgery tokens, cookies and DPoP nonces. A single instance works if the directory survives restarts. |
 | 8009 | Information | The cleanup of expired data was skipped, because another instance is running it | Expected with several instances: one cleans up at a time. |
 
+## Automatic signing keys
+
+With `Authora:Oidc:KeyManagement` set to `Automatic`, see [Rotate signing keys](../how-to/rotate-signing-keys.md#let-authora-rotate-keys). The changes (25001 – 25006) are logged by the instance that made them, the others (25011 – 25016) by every instance.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 25001 | Information | Generated signing key …, which signs from … (…) | A next key, the first key, or a key that replaces a revoked or unreadable one. The reason is `Scheduled`, `Manual`, `Revoked` or `Recovery`. |
+| 25002 | Information | Signing key … signs from now on (…) | A promotion was recorded, or a key replaced a revoked or unreadable one. |
+| 25003 | Information | Signing key … was retired; it stays published until … | |
+| 25004 | Information | Signing key … was removed from the JWKS and its private key deleted | After `RetainFor`. |
+| 25005 | Warning | Signing key … was revoked and removed from the JWKS | `POST /api/signing-keys/{id}/revoke`. |
+| 25006 | Error | The active signing key … cannot be decrypted …, so a new key signs from now on | The Data Protection keys were lost, or the instances use different ones. Clients must fetch the JWKS again. |
+| 25011 | Information | Tokens are signed with key … | Logged when an instance starts using a key, or the number of published keys changes. |
+| 25012 | Error | The private key of signing key … cannot be decrypted with the Data Protection keys of this instance | The instance cannot sign tokens; health check `signing-keys` is `Unhealthy`. Logged once per key. |
+| 25013 | Error | The signing keys could not be loaded from the database | E.g. the database is unavailable; the previous keys stay in use, health check `signing-keys` is `Degraded`. |
+| 25014 | Error | The maintenance of the signing keys failed | Retried with the next run; health check `signing-keys` is `Degraded`. |
+| 25015 | Debug | The maintenance of the signing keys was skipped, because another instance holds the lock | Expected with several instances. |
+| 25016 | Error | The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded | The previously loaded files stay published. |
+
 ## Events worth alerting on
 
 | Event Id | Level | Message (shortened) | Meaning |
@@ -268,6 +288,9 @@ See [Run several instances](../how-to/run-several-instances.md).
 | 20021 | Warning | The discovery document or the key set of Issuer … could not be fetched | Users cannot sign in through the provider. |
 | 9003 | Error | The changed key files could not be loaded | The previous keys stay in use; health check `signing-keys` is `Degraded`. |
 | 9004 | Warning | The signing key file … can be read or written by other users | Restrict the file to the user that runs Authora. |
+| 25006, 25012 | Error | … signing key … cannot be decrypted … | The Data Protection key ring is missing or differs between instances. |
+| 25005 | Warning | Signing key … was revoked | Expected only after a key was compromised. |
+| 25013, 25014 | Error | The signing keys could not be loaded / The maintenance of the signing keys failed | Retried with the next run; a rotation may be stuck. |
 | 14004 | Error | Email … could not be sent through … | The email did not reach the User. Check the SMTP settings and the server. |
 | 14021 | Error | The email queue is full | Notifications are dropped until the mail server catches up. |
 | 14024 | Error | The queue of password reset requests is full | Requests at `/account/forgot-password` are dropped until the background handling catches up. |
@@ -285,6 +308,7 @@ See [Run several instances](../how-to/run-several-instances.md).
 | 11001 | Information | Sealed … audit events. Checkpoint: the audit chain ends at Sequence … with hash … | Checkpoints to verify the audit log against. Keep them outside Authora's database. |
 | 8004 | Information | The hash chain of the audit log starts at Sequence … | Written only by the cleanup; compare with `system.audit-chain-truncated` events. |
 | 9001, 9002 | Information, Warning | ID Tokens are signed with key … | Which key signs, after startup and after each change. |
+| 25001 – 25005, 25011 | Information, Warning | Generated / signs from now on / retired / removed / revoked, Tokens are signed with key … | The lifecycle of automatic signing keys. The audit log records it too. |
 | 7004, 7005, 7008 | Warning, Information | Created the first administrator / a Client | Changes made by the seeding at startup. |
 
 ## Log level

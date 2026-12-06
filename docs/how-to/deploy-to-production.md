@@ -11,7 +11,7 @@ This guide shows how to run Authora for real users: with its own database users,
 - [ ] `AllowedHosts` lists the public host names, e.g. `auth.example.com`.
 - [ ] TLS is terminated by Kestrel, or by a reverse proxy that Authora trusts ([Configure a reverse proxy](configure-a-reverse-proxy.md)).
 - [ ] The connection string comes from a secret store, and its database user has only the permissions below.
-- [ ] The signing key is a mounted secret, readable only by Authora, and backed up separately from the database.
+- [ ] The signing key is a mounted secret, readable only by Authora, and backed up separately from the database; or `Authora:Oidc:KeyManagement` is `Automatic` and the Data Protection keys are backed up separately from the database, see [Rotate signing keys](rotate-signing-keys.md#let-authora-rotate-keys).
 - [ ] Migrations ran before the server started.
 - [ ] After the first sign-in of the bootstrap administrator: a new password is set and `Authora__Bootstrap__Administrator__Password` is removed.
 - [ ] Health checks are wired to the orchestrator, and the logs are shipped to a separate log system.

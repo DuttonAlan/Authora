@@ -72,6 +72,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         _owner = owner;
         _keyDirectory = owner._keyDirectory;
+        AutomaticKeys = owner.AutomaticKeys;
         ClientOptions.BaseAddress = BaseAddress;
     }
 
@@ -84,6 +85,14 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     The shutdown timeout of the host, or null for the default of 30 seconds. Set before the host starts.
     /// </summary>
     public TimeSpan? ShutdownTimeout { get; set; }
+
+    /// <summary>
+    ///     Whether the Api manages its signing keys itself (<c>Authora:Oidc:KeyManagement</c> Automatic) instead of
+    ///     using the key file at <see cref="SigningKeyPath"/>. The key file at <see cref="PreviousKeyPath"/> stays
+    ///     published, like after switching from key files. The scheduled maintenance does not run during a test; tests
+    ///     run it with the points in time they need. Set before the host starts.
+    /// </summary>
+    public bool AutomaticKeys { get; init; }
 
     private string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
 
@@ -477,7 +486,20 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
         // The production checks apply to Testing too, and appsettings.json allows every host.
         builder.UseSetting("AllowedHosts", BaseAddress.Host);
-        builder.UseSetting("Authora:Oidc:SigningKeyPath", SigningKeyPath);
+        if (AutomaticKeys)
+        {
+            builder.UseSetting("Authora:Oidc:KeyManagement", "Automatic");
+            builder.UseSetting("Authora:Oidc:SigningKeyPath", string.Empty);
+
+            // Only the run at startup; the tests run the maintenance themselves. Small keys are generated faster.
+            builder.UseSetting("Authora:Oidc:KeyReloadInterval", "01:00:00");
+            builder.UseSetting("Authora:Oidc:AutomaticKeys:KeySize", "2048");
+        }
+        else
+        {
+            builder.UseSetting("Authora:Oidc:SigningKeyPath", SigningKeyPath);
+        }
+
         builder.UseSetting("Authora:Oidc:AdditionalKeyPaths:0", PreviousKeyPath);
 
         // Clients created by a test must be allowed for CORS right away.

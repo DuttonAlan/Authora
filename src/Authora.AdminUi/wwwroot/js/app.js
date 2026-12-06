@@ -17,6 +17,7 @@ import * as home from './views/home.js';
 import * as identityProviders from './views/identity-providers.js';
 import * as roles from './views/roles.js';
 import * as scopes from './views/scopes.js';
+import * as signingKeys from './views/signing-keys.js';
 import * as users from './views/users.js';
 
 const id = '([0-9a-fA-F-]{36})';
@@ -37,7 +38,8 @@ const routes = [
     { pattern: new RegExp(`^/identity-providers/${id}$`), view: identityProviders.detail, permission: 'identity-providers.read' },
     // Users who may only verify the chain see the page without the events.
     { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify'] },
-    { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' }
+    { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' },
+    { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' }
 ];
 
 // Two levels at most: a group heading and its pages.
@@ -64,7 +66,8 @@ const navigation = [
     },
     {
         label: 'Settings', items: [
-            { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' }
+            { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' },
+            { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' }
         ]
     }
 ];

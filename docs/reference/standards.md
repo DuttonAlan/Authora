@@ -85,6 +85,5 @@ Authora deliberately keeps a small feature set. Not supported today:
 
 **Operations**
 
-- Automatic key generation and scheduled rotation: keys are files the operator creates and replaces.
 
 See the [roadmap in the README](../../README.md#roadmap) for what is planned.

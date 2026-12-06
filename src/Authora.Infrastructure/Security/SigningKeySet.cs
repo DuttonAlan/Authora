@@ -54,6 +54,32 @@ internal sealed class SigningKeySet : IDisposable
     }
 
     /// <summary>
+    ///     Reads only the files of <see cref="OidcOptions.AdditionalKeyPaths"/>, whose keys are published but never
+    ///     sign, e.g. with automatic key management.
+    /// </summary>
+    /// <param name="settings">The settings with the paths.</param>
+    /// <param name="contentRootPath">The directory relative paths are resolved against.</param>
+    /// <returns>The full paths and contents.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when a file cannot be read.</exception>
+    public static IReadOnlyList<KeyFile> ReadAdditionalFiles(OidcOptions settings, string contentRootPath)
+    {
+        return [.. settings.AdditionalKeyPaths.Select(path => Read(Path.Combine(contentRootPath, path)))];
+    }
+
+    /// <summary>
+    ///     Parses key files whose keys are only published.
+    /// </summary>
+    /// <param name="files">The files.</param>
+    /// <returns>The keys. The caller owns them and must dispose them.</returns>
+    /// <exception cref="InvalidOperationException">
+    ///     Thrown when a file has no valid RSA key, or a key is configured twice.
+    /// </exception>
+    public static IReadOnlyList<SigningKey> ParsePublishedOnly(IReadOnlyList<KeyFile> files)
+    {
+        return ParseKeys(files, firstMustSign: false);
+    }
+
+    /// <summary>
     ///     Computes the fingerprint of key files, see <see cref="Fingerprint"/>.
     /// </summary>
     /// <param name="files">The files, the signing key first.</param>
@@ -80,13 +106,20 @@ internal sealed class SigningKeySet : IDisposable
     /// </exception>
     public static SigningKeySet Parse(IReadOnlyList<KeyFile> files)
     {
+        var keys = ParseKeys(files, firstMustSign: true);
+
+        return new SigningKeySet(keys[0], keys, ComputeFingerprint(files));
+    }
+
+    private static List<SigningKey> ParseKeys(IReadOnlyList<KeyFile> files, bool firstMustSign)
+    {
         var keys = new List<SigningKey>();
 
         try
         {
             for (var index = 0; index < files.Count; index++)
             {
-                var key = Parse(files[index], mustSign: index == 0);
+                var key = Parse(files[index], mustSign: firstMustSign && index == 0);
 
                 if (keys.Any(existing => existing.KeyId == key.KeyId))
                 {
@@ -104,7 +137,7 @@ internal sealed class SigningKeySet : IDisposable
             throw;
         }
 
-        return new SigningKeySet(keys[0], keys, ComputeFingerprint(files));
+        return keys;
     }
 
     /// <summary>

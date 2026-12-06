@@ -18,7 +18,7 @@ namespace Authora.Infrastructure.Cleanup;
 /// <summary>
 ///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions and email tokens that expired or were revoked more
 ///     than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins, passkey challenges and the records of used DPoP proofs as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
-///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain.
+///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain, as well as signing keys removed from the JWKS more than that ago.
 /// </summary>
 /// <remarks>
 ///     Grants approved in a Session that is not revoked are kept until it is, even without tokens, so the Clients that
@@ -188,6 +188,14 @@ public sealed class ExpiredDataCleaner(
         var auditEvents = await DeleteAuditEventsAsync(auditCutoff, cancellationToken);
 
         logger.AuditEventsDeleted(auditEvents, auditCutoff);
+
+        // Removed signing keys are kept (public part only) as long as the audit events that name them.
+        var signingKeys = await DeleteInBatchesAsync(
+            context.SigningKeys.Where(key => key.RemovedAt < auditCutoff).Select(key => key.Id),
+            ids => context.SigningKeys.Where(key => ids.Contains(key.Id)),
+            cancellationToken);
+
+        logger.SigningKeysDeleted(signingKeys, auditCutoff);
     }
 
     /// <summary>

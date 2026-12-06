@@ -35,8 +35,9 @@ internal static class AdvisoryLockKeys
     public const long Cleanup = 0x434C_4541_4E55_50; // "CLEANUP"
 
     /// <summary>
-    ///     Serializes recording a change of the signing keys, so instances that load the same keys record the change
-    ///     only once.
+    ///     Serializes recording a change of the key files, so instances that load the same keys record the change
+    ///     only once, and every change of the keys Authora manages itself (maintenance, rotation, revocation), so only
+    ///     one instance changes the key set at a time.
     /// </summary>
     public const long SigningKeys = 0x5349_474E_4B45_5953; // "SIGNKEYS"
 
