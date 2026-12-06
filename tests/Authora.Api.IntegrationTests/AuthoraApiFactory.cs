@@ -38,6 +38,8 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
 
     private readonly string _keyDirectory;
 
+    private bool _disposed;
+
     /// <summary>
     ///     The Issuer the Api is configured with.
     /// </summary>
@@ -77,6 +79,11 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     ///     Directory of the Data Protection keys, shared by the instances of a deployment.
     /// </summary>
     public string DataProtectionKeysPath => Path.Combine(_keyDirectory, "data-protection");
+
+    /// <summary>
+    ///     The shutdown timeout of the host, or null for the default of 30 seconds. Set before the host starts.
+    /// </summary>
+    public TimeSpan? ShutdownTimeout { get; set; }
 
     private string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
 
@@ -201,6 +208,14 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// <inheritdoc/>
     public override async ValueTask DisposeAsync()
     {
+        // Tests that stop the host themselves dispose it again in their cleanup.
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+
         await base.DisposeAsync();
 
         if (_database is not null)
@@ -477,6 +492,11 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         {
             // No SMTP server: the emails are kept by the fake.
             services.Replace(ServiceDescriptor.Singleton<IEmailSender>(EmailSender));
+
+            if (ShutdownTimeout is { } shutdownTimeout)
+            {
+                services.Configure<HostOptions>(options => options.ShutdownTimeout = shutdownTimeout);
+            }
 
             // Only Users enrolled in the fake or in an authenticator app need a second factor; all others sign in with
             // the password only.

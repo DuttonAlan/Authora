@@ -18,8 +18,7 @@ namespace Authora.Infrastructure.Email;
 ///     When the server stops, the queue is closed and the emails already in it are still sent, until the shutdown
 ///     timeout of the host (<c>HostOptions.ShutdownTimeout</c>) passes; the rest is lost, because the queue is kept only
 ///     in memory. The host stops the web server before this service, so requests in progress can still queue their
-///     emails. <see cref="BackgroundPasswordResetService"/> is registered after this one, so the host stops it first, and
-///     the emails of the reset requests it still handles are queued before this queue closes.
+///     emails. Disposing the service without a completed <see cref="StopAsync"/> abandons the queue at once.
 /// </remarks>
 /// <param name="queue">The queue to read.</param>
 /// <param name="emailSender">Sends the emails.</param>
@@ -31,6 +30,8 @@ public sealed class BackgroundEmailDeliveryService(
 {
     // Cancelled when the shutdown timeout passes, not when stopping starts, so the queue is sent meanwhile.
     private readonly CancellationTokenSource _abort = new();
+
+    private int _disposed;
 
     /// <inheritdoc/>
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -57,6 +58,14 @@ public sealed class BackgroundEmailDeliveryService(
     /// <inheritdoc/>
     public override void Dispose()
     {
+        // The loop ignores the stopping token, so a worker disposed without a completed StopAsync must be ended here,
+        // before it uses services that are disposed along with it.
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
+        _abort.Cancel();
         _abort.Dispose();
         base.Dispose();
     }

@@ -54,7 +54,7 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 14025 | Error | A queued password reset request failed and is not retried | E.g. the database was unavailable. The exception has the details. |
 | 14026 | Warning | … queued password reset requests were not handled, because the shutdown timeout passed before the queue was empty | Queued requests are kept only in memory. A stopping server handles them first (14028). |
 | 14027 | Information | The server is stopping. Sending the … queued emails first | Logged when the server stops with emails in the queue; it accepts no new ones. |
-| 14028 | Information | The server is stopping. Handling the … queued password reset requests first | Their links are sent before the email queue closes. |
+| 14028 | Information | The server is stopping. Handling the … queued password reset requests first | Logged when the server stops with requests in the queue; it accepts no new ones. Their links are sent within the shutdown timeout. |
 | 14029 | Error | The email "…" is not sent, because the server is stopping and the email queue is closed | Queued after the server began to stop. Not expected, because the server completes its requests before it closes the queue. |
 | 14030 | Error | A password reset request is dropped, because the server is stopping and its queue is closed | As 14029, for a request at `/account/forgot-password`. |
 
