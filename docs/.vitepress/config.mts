@@ -83,6 +83,7 @@ export default defineConfig({
           { text: 'Configure a reverse proxy', link: '/how-to/configure-a-reverse-proxy' },
           { text: 'Run several instances', link: '/how-to/run-several-instances' },
           { text: 'Monitor Authora', link: '/how-to/monitor-authora' },
+          { text: 'Stream audit events', link: '/how-to/stream-audit-events' },
           { text: 'Apply database migrations and upgrade', link: '/how-to/upgrade-authora' },
           { text: 'Persist Data Protection keys', link: '/how-to/persist-data-protection-keys' },
           { text: 'Rotate signing keys', link: '/how-to/rotate-signing-keys' },

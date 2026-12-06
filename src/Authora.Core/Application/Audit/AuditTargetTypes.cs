@@ -41,4 +41,6 @@ public static class AuditTargetTypes
 
     /// <summary>A link of the hash chain of the audit log, by its Sequence.</summary>
     public const string AuditChainLink = "audit-chain-link";
+    /// <summary>A webhook that receives audit events.</summary>
+    public const string Webhook = "webhook";
 }

@@ -108,6 +108,16 @@ public sealed record AuditEntry(
         => new(type, AuditTargetTypes.IdentityProvider, providerId.ToString(), details);
 
     /// <summary>
+    ///     Creates an entry about a webhook.
+    /// </summary>
+    /// <param name="type">What happened.</param>
+    /// <param name="webhookId">The Id of the webhook.</param>
+    /// <param name="details">A short description, or null. Never the URL or the secret of the webhook.</param>
+    /// <returns>The entry.</returns>
+    public static AuditEntry ForWebhook(string type, Guid webhookId, string? details = null)
+        => new(type, AuditTargetTypes.Webhook, webhookId.ToString(), details);
+
+    /// <summary>
     ///     Creates an entry about the Branding.
     /// </summary>
     /// <param name="type">What happened.</param>

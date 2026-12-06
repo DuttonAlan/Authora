@@ -79,6 +79,8 @@ public sealed class AuthoraMetrics
 
     private readonly Counter<long> _backchannelLogoutDeliveries;
 
+    private readonly Counter<long> _webhookDeliveries;
+
     private readonly Counter<long> _emailsSent;
 
     /// <summary>
@@ -134,6 +136,10 @@ public sealed class AuthoraMetrics
             Instruments.BackchannelLogoutDeliveries,
             "{notification}",
             "Back-channel logout notifications processed by result.");
+        _webhookDeliveries = meter.CreateCounter<long>(
+            Instruments.WebhookDeliveries,
+            "{delivery}",
+            "Audit events delivered to webhooks by result.");
         _emailsSent = meter.CreateCounter<long>(
             Instruments.EmailsSent,
             "{email}",
@@ -252,6 +258,15 @@ public sealed class AuthoraMetrics
     }
 
     /// <summary>
+    ///     Counts a delivery of an audit event to a webhook.
+    /// </summary>
+    /// <param name="result">One of <see cref="WebhookDeliveryResults"/>.</param>
+    public void WebhookDelivery(string result)
+    {
+        _webhookDeliveries.Add(1, new KeyValuePair<string, object?>(Tags.Result, result));
+    }
+
+    /// <summary>
     ///     Counts an email Authora tried to send.
     /// </summary>
     /// <param name="purpose">One of <see cref="EmailPurposes"/>.</param>
@@ -289,6 +304,9 @@ public sealed class AuthoraMetrics
 
         /// <summary>Counter of processed back-channel logout notifications.</summary>
         public const string BackchannelLogoutDeliveries = "authora.backchannel_logout.deliveries";
+
+        /// <summary>Counter of audit events delivered to webhooks.</summary>
+        public const string WebhookDeliveries = "authora.webhook.deliveries";
 
         /// <summary>Counter of emails.</summary>
         public const string EmailsSent = "authora.email.sent";
@@ -476,6 +494,21 @@ public sealed class AuthoraMetrics
 
         /// <summary>Dropped without sending, because the Client no longer has a Back-Channel Logout URI.</summary>
         public const string Dropped = "dropped";
+    }
+
+    /// <summary>
+    ///     Values of <c>result</c> of <c>authora.webhook.deliveries</c>; a delivery counts once per attempt, and once more when it ends.
+    /// </summary>
+    public static class WebhookDeliveryResults
+    {
+        /// <summary>The receiver accepted the event with a 2xx status code.</summary>
+        public const string Delivered = "delivered";
+
+        /// <summary>The attempt failed and will be retried.</summary>
+        public const string Failed = "failed";
+
+        /// <summary>Given up: too many attempts, too old, the webhook is disabled, or the receiver answered 410 Gone.</summary>
+        public const string GivenUp = "given_up";
     }
 
     /// <summary>

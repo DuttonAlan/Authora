@@ -25,6 +25,13 @@ public interface IAuditChainRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    ///     Gets the newest link of the chain, the head, or null if nothing is sealed.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The newest link, or null.</returns>
+    public Task<AuditChainLink?> GetLastLink(CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Gets the link with a Sequence, or null if there is none.
     /// </summary>
     /// <param name="sequence">The Sequence.</param>

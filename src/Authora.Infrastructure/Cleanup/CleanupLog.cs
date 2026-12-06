@@ -34,6 +34,9 @@ internal static partial class CleanupLog
     [LoggerMessage(EventId = 8008, Level = LogLevel.Information, Message = "Deleted {DpopProofs} records of used DPoP proofs that expired before {Now:O}.")]
     public static partial void DpopProofsDeleted(this ILogger logger, int dpopProofs, DateTime now);
 
+    [LoggerMessage(EventId = 8011, Level = LogLevel.Information, Message = "Deleted {WebhookDeliveries} delivered or given up webhook deliveries that finished before {Cutoff:O}.")]
+    public static partial void WebhookDeliveriesDeleted(this ILogger logger, int webhookDeliveries, DateTime cutoff);
+
     [LoggerMessage(EventId = 8003, Level = LogLevel.Information, Message = "Deleted {AuditEvents} audit events that occurred before {Cutoff:O}.")]
     public static partial void AuditEventsDeleted(this ILogger logger, int auditEvents, DateTime cutoff);
 

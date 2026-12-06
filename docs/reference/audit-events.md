@@ -21,6 +21,8 @@ Authora records security-relevant events in the table `audit.events`. Events are
 | Scopes | `scope.created`, `scope.updated`, `scope.deleted` |
 | Clients | `client.registered`, `client.updated` (the Details name the Client, whether pushed authorization requests and DPoP are required, for an API whether the resource parameter is required, the Access Token format, the maximum JWT Access Token lifetime and its Resource Identifier, and its Back-Channel Logout URI; URIs longer than 300 characters are shortened visibly), `client.deleted`, `client.enabled`, `client.disabled`, `client.redirect-uri-added`, `client.redirect-uri-removed`, `client.post-logout-redirect-uri-added`, `client.post-logout-redirect-uri-removed`, `client.scope-allowed`, `client.scope-disallowed`, `client.scope-served`, `client.scope-no-longer-served`, `client.secret-created`, `client.secret-revoked`, `client.marked-first-party`, `client.marked-third-party`, `client.token-issued` (an Access Token for the Client itself, `client_credentials`; the Details name the Grant, the expiry, whether the token is `Bearer` or `DPoP-bound to key …` with the thumbprint of the key, the audience as Client Ids, with Authora as the nil UUID `00000000-0000-0000-0000-000000000000`, or only their number beyond 10, and the Scopes), `client.pkce-made-optional`, `client.pkce-required`, `client.mfa-required`, `client.mfa-no-longer-required`, `client.backchannel-logout-failed` (Authora gave up sending a Logout Token to the Client's Back-Channel Logout URI after the last attempt, or without sending once older than `Authora:BackchannelLogout:MaxAge` or for an HTTP URI while HTTP is not allowed; outcome `Failed`, without an actor; the Details name the User, the number of attempts and the last error. The Client may still consider the User signed in) `client.updated` is also recorded when the links or the logo shown on the sign-in and consent pages change, with the Details `Homepage …, privacy policy …, terms of service …`, `Logo set: <type>, <size> bytes` or `Logo removed`. |
 | Signing keys | With `Authora:Oidc:KeyManagement` set to `Automatic`: `signing-key.created` (the Details name when the key starts to sign), `signing-key.activated`, `signing-key.retired` (the Details name until when it stays published), `signing-key.removed`, `signing-key.revoked` (the Details name its state before). The target is `signing-key` with the `kid`; the Details start with the reason: `Scheduled`, `Manual` (an administrator started a rotation), `Revoked` or `Recovery` (the active key could not be decrypted). Scheduled changes have no actor. |
+| Webhooks | `webhook.created`, `webhook.updated`, `webhook.enabled`, `webhook.disabled` (the Details give the reason: `Manual`, `Gone` when the endpoint answered `410 Gone`, or `TooManyFailures` after too many deliveries given up in a row; disabled automatically, without an actor), `webhook.secret-rotated`, `webhook.deleted`. All have the webhook as their target. Deliveries are not recorded, see [Rules](#rules). |
+| Audit log | `audit.exported` (the Details name the range, the Area filter and the number of events written; outcome `Failed` if the export was cut off before its trailer). See [Export](#export). |
 | Authora | `system.administrator-bootstrapped`, `system.client-bootstrapped`, `system.signing-keys-changed` (key files only: the signing key or the published keys changed), `system.audit-chain-truncated` |
 
 ## Fields
@@ -32,7 +34,7 @@ Authora records security-relevant events in the table `audit.events`. Events are
 | `outcome` | `Succeeded` or `Failed`. |
 | `actorUserId`, `actorClientId` | The User and Client of the Access Token or Session that caused the event. At the token endpoint, the Client that called it. Empty for events of Authora itself. |
 | `ipAddress` | The client's IP address. Behind a reverse proxy, only correct with `Authora:ForwardedHeaders`. |
-| `targetType`, `targetId` | The object: `user`, `group`, `role`, `scope`, `client`, `identity-provider`, `branding` or `signing-key`, and its Id (`kid` for keys). |
+| `targetType`, `targetId` | The object: `user`, `group`, `role`, `scope`, `client`, `identity-provider`, `branding`, `signing-key` or `webhook`, and its Id (`kid` for keys). |
 | `details` | A short description, e.g. the name of an assigned Role. |
 
 The Email of the acting User and the name of the acting Client are looked up when reading, so they are current and not copied into the log.
@@ -44,6 +46,7 @@ The Email of the acting User and the name of the acting Client are looked up whe
 - Back-channel logout notifications are not recorded when they are queued or delivered, only when Authora gives up (`client.backchannel-logout-failed`); the event that ended the Session, e.g. `account.signed-out` or `user.sessions-revoked`, stands for the notification. Deliveries are in the [log](log-events.md#back-channel-logout).
 - Failed sign-ins, failed password changes, password reset requests, reset and verification links that send or change nothing, `user.password-reset-sent` and `user.email-verification-sent` (after the email is sent or queued), token reuse and admin API changes denied because they exceed the caller's rights (see [Nobody grants more than they hold](admin-api.md#nobody-grants-more-than-they-hold)) are recorded immediately, independent of other changes, with outcome `Failed`. A denied change has the type of the attempted change, e.g. `user.role-assigned`, and the reason in the Details.
 - Sign-in events have the User as their *target*, because nobody is signed in yet when they occur. Search by `targetId` to see a User's sign-ins. `account.password-changed` also has the User as its target, and as its actor. So do `account.password-reset-requested`, `account.password-reset` and `account.email-verified`, without an actor, and `account.email-verification-requested`, `account.profile-updated` and `account.email-changed`, with the signed-in User as their actor.
+- Webhook deliveries and their retries are not recorded: they are in the deliveries of the webhook and in the [log](log-events.md#webhooks). Changes to a webhook are. A test event is not recorded either.
 - **Never recorded:** passwords, Session tokens, codes, reset and verification links and their tokens, Access and Refresh Tokens, Client Secrets, private keys. The Email of a failed sign-in or reset request for an unknown account is not recorded either, because it may be a password typed into the wrong field, or the address of someone without an account.
 
 ## Search
@@ -101,3 +104,30 @@ The hours are counted from `from`, so a client that sends its local midnight get
 | `checkpointMatches` | Whether the chain matches the given checkpoint; `null` without one. |
 
 See [Check the integrity of the audit log](../how-to/verify-the-audit-log.md).
+
+## Export
+
+`GET /api/audit-events/export?from=…&to=…&type=…` writes the events of a range as NDJSON (`application/x-ndjson`): one JSON object per line, in the order of the chain. It needs the Permission `audit.export`. `from` must be before `to`, and the range may be at most 31 days long. `type` filters by Area as on the search page. The endpoint is limited to `Authora:RateLimiting:AuditExportPermitsPerMinute` requests per minute and client IP address.
+
+Each event line has the fields `id`, `occurredAt`, `type`, `outcome`, `actorUserId`, `actorClientId`, `ipAddress`, `targetType`, `targetId` and `details`, which are the fields of the table above, and the chain fields `sequence`, `previousHash` and `hash`. The hash covers exactly the fields of the line, so each line can be checked on its own with the tool in `tools/audit-export-verify`, see [Check the integrity of the audit log](../how-to/verify-the-audit-log.md#export-and-verify-offline). The export does not contain the Email of the actor or the name of the actor's Client, so it can be stored without the personal data of the search page.
+
+Events that are not sealed into the chain yet are left out. They are counted as `unsealedEvents` in the trailer, the last line:
+
+```json
+{"export":{"from":"2026-12-01T00:00:00.0000000Z","to":"2026-12-06T00:00:00.0000000Z","type":null,"count":412,"unsealedEvents":2,"firstSequence":1027,"lastSequence":1438,"chainHead":{"sequence":1438,"hash":"0d8d9a35…"}}}
+```
+
+`chainHead` is the last link of the chain when the export was written, or `null` if the chain is empty. The trailer is the last line of a complete export; an export without it was cut off. Every export is recorded as `audit.exported`, also when it was cut off.
+
+## Webhook payload
+
+Each delivery is a `POST` with a JSON body of the event. The headers `webhook-id`, `webhook-timestamp` and `webhook-signature` are described in [Stream audit events](../how-to/stream-audit-events.md#3-check-the-signature).
+
+```json
+{"id":"01a24acd-24ff-70a4-9708-31af53d4bf23","type":"user.role-assigned","timestamp":"2026-12-06T10:01:27.8855690Z","data":{"id":"01a24acd-24ff-70a4-9708-31af53d4bf23","occurredAt":"2026-12-06T10:01:27.8855690Z","type":"user.role-assigned","outcome":"Succeeded","actorUserId":"01a24ab0-0000-7000-8000-000000000001","actorEmail":"admin@example.com","actorClientId":null,"actorClientName":null,"ipAddress":"203.0.113.7","targetType":"user","targetId":"01a24ab0-0000-7000-8000-000000000002","details":"Role editor"}}
+```
+
+- `id` is the same Id as the `webhook-id` header. It is the same for every retry of the delivery, so use it to skip duplicates.
+- `type` is the type of the audit event; `timestamp` is when the message was created.
+- `data` is the audit event, with the actor's Email and the name of its Client (`actorEmail`, `actorClientName`) looked up when the message is sent. Unlike the export, it contains personal data.
+- A test event has the type `webhook.test`, and its `data` describes the test instead of an audit event.

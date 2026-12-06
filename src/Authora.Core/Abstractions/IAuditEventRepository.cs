@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Application.Audit.Activity;
+using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Paging;
 
@@ -24,6 +25,24 @@ public interface IAuditEventRepository
         AuditEventFilter filter,
         PageRequest page,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Gets events by Id, with the Email and Name of their actors, as the search shows them. Ids that do not exist are left out.
+    /// </summary>
+    /// <param name="ids">Ids of the events.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The events that exist.</returns>
+    public Task<IReadOnlyList<AuditEventResponse>> GetByIds(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Reads the events of the filter's range, oldest in the chain first, as they are stored, with their links of
+    ///     the hash chain. Events that are not sealed yet come last, with no Sequence. The range and the Type are read
+    ///     in one statement, so the export is a consistent snapshot.
+    /// </summary>
+    /// <param name="filter">The range (From and To) and Type of the events.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the read.</param>
+    /// <returns>The events, streamed.</returns>
+    public IAsyncEnumerable<AuditExportRecord> Export(AuditEventFilter filter, CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Gets the newest event of a Type, or null if there is none.
