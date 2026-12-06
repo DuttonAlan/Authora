@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Apply the new migration `AutomaticSigningKeys` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Key files stay the default and keep working unchanged.
 - The new Permissions `signing-keys.read` and `signing-keys.rotate` are created at startup and given to the `admin` Role.
-- Apply the new migration `WebhooksAndAuditExport`. The new Permissions `audit.export`, `webhooks.read` and `webhooks.manage` are created at startup and given to the `admin` Role. Only administrators can grant `webhooks.manage`.
+- Apply the new migrations `WebhooksAndAuditExport` and `WebhookEventsFromAndConcurrency`. The new Permissions `audit.export`, `webhooks.read` and `webhooks.manage` are created at startup and given to the `admin` Role. Only administrators can grant `webhooks.manage`.
 
 ### Added
 

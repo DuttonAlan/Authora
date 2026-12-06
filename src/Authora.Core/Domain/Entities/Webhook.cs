@@ -115,9 +115,15 @@ public sealed class Webhook
     public int ConsecutiveGivenUp { get; private set; }
 
     /// <summary>
-    ///     When the webhook was created (UTC). Only events that occurred after it are delivered.
+    ///     When the webhook was created (UTC).
     /// </summary>
     public DateTime CreatedAt { get; private set; }
+
+    /// <summary>
+    ///     Only events that occurred at or after this point (UTC) are delivered: when the webhook was created, or last
+    ///     enabled. Events of a disabled period, including ones still queued then, are not delivered after enabling.
+    /// </summary>
+    public DateTime EventsFrom { get; private set; }
 
     /// <summary>
     ///     When the webhook was last changed (UTC).
@@ -150,7 +156,8 @@ public sealed class Webhook
         {
             ProtectedSecret = protectedSecret,
             IsEnabled = true,
-            CreatedAt = now
+            CreatedAt = now,
+            EventsFrom = now
         };
 
         webhook.Update(name, url, eventTypes, outcome, now);
@@ -187,7 +194,7 @@ public sealed class Webhook
     }
 
     /// <summary>
-    ///     Enables the webhook. Its failure count starts again.
+    ///     Enables the webhook. Its failure count starts again, and only events that occur from now on are delivered.
     /// </summary>
     /// <param name="now">The current point in time (UTC).</param>
     public void Enable(DateTime now)
@@ -197,6 +204,7 @@ public sealed class Webhook
         IsEnabled = true;
         DisabledReason = null;
         ConsecutiveGivenUp = 0;
+        EventsFrom = now;
         UpdatedAt = now;
     }
 

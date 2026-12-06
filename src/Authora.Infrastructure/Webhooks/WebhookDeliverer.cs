@@ -29,10 +29,15 @@ namespace Authora.Infrastructure.Webhooks;
 ///     </para>
 ///     <para>
 ///         A failed attempt is retried with a delay that doubles each time. After <see cref="WebhookOptions.MaxAttempts"/>
-///         attempts, or once the delivery is older than <see cref="WebhookOptions.MaxAge"/>, it is given up. A receiver that
+///         attempts, or once the event is older than <see cref="WebhookOptions.MaxAge"/>, it is given up. A receiver that
 ///         answers <c>410 Gone</c> disables its webhook. After <see cref="WebhookOptions.MaxConsecutiveFailures"/> deliveries
 ///         given up in a row, the webhook is disabled too, with an audit event. Deliveries of a disabled or deleted webhook are
-///         given up without being sent.
+///         given up without being sent, and so are events that occurred before the webhook was last enabled.
+///     </para>
+///     <para>
+///         The failure count is saved with a concurrency token on the webhook. When another instance changed it in the
+///         meantime, the whole batch is not saved: its deliveries stay claimed until the claim ends, and are sent again.
+///         That is allowed, as delivery is at least once.
 ///     </para>
 ///     <para>
 ///         Deliveries are not audited one by one, which would produce more audit events for every event delivered; the
@@ -103,15 +108,6 @@ public sealed class WebhookDeliverer(
                 continue;
             }
 
-            if (now - delivery.CreatedAt >= settings.MaxAge)
-            {
-                GiveUp(delivery, webhook, delivery.LastError is null
-                    ? $"Older than {settings.MaxAge}"
-                    : $"Older than {settings.MaxAge}, last error: {delivery.LastError}", now, countsAsFailure: true);
-
-                continue;
-            }
-
             // Checked again, not only when the URL was saved: a plain HTTP URL must not receive events once it is not allowed.
             if (!IsAllowedScheme(webhook.Url, settings))
             {
@@ -123,6 +119,24 @@ public sealed class WebhookDeliverer(
             if (!events.TryGetValue(delivery.AuditEventId, out var auditEvent))
             {
                 GiveUp(delivery, webhook, "The audit event no longer exists", now, countsAsFailure: false);
+
+                continue;
+            }
+
+            // Queued before the webhook was disabled, and still pending after it was enabled again: not delivered.
+            if (auditEvent.OccurredAt < webhook.EventsFrom)
+            {
+                GiveUp(delivery, webhook, "The event occurred while the webhook was disabled", now, countsAsFailure: false);
+
+                continue;
+            }
+
+            // Measured from when the event occurred, so an event that waited in the outbox during an outage is not given a fresh age.
+            if (now - auditEvent.OccurredAt >= settings.MaxAge)
+            {
+                GiveUp(delivery, webhook, delivery.LastError is null
+                    ? $"Older than {settings.MaxAge}"
+                    : $"Older than {settings.MaxAge}, last error: {delivery.LastError}", now, countsAsFailure: true);
 
                 continue;
             }

@@ -23,7 +23,7 @@ namespace Authora.Infrastructure.Webhooks;
 ///         event twice, and the deliveries and the removal of the entries are committed together.
 ///     </para>
 ///     <para>
-///         A webhook receives an event only if it was created before the event occurred, see <see cref="WebhookFilter"/>.
+///         A webhook receives an event only if it occurred since the webhook was created or last enabled, see <see cref="WebhookFilter"/>.
 ///     </para>
 /// </remarks>
 /// <param name="context">The DbContext of the outbox and the deliveries.</param>

@@ -196,19 +196,19 @@ public sealed class ExpiredDataCleaner(
 
         logger.DpopProofsDeleted(dpopProofs, now);
 
-        // Delivered and given up webhook deliveries are kept for the delivery history, for the retention. Pending ones are
+        // Delivered and given up webhook deliveries are kept for the delivery history, for the audit retention. Pending ones are
         // never deleted here.
+        var auditCutoff = now - options.Value.AuditRetention;
         var webhookDeliveries = await DeleteInBatchesAsync(
             context.WebhookDeliveries
-                .Where(delivery => (delivery.DeliveredAt != null && delivery.DeliveredAt < cutoff)
-                    || (delivery.GivenUpAt != null && delivery.GivenUpAt < cutoff))
+                .Where(delivery => (delivery.DeliveredAt != null && delivery.DeliveredAt < auditCutoff)
+                    || (delivery.GivenUpAt != null && delivery.GivenUpAt < auditCutoff))
                 .Select(delivery => delivery.Id),
             ids => context.WebhookDeliveries.Where(delivery => ids.Contains(delivery.Id)),
             cancellationToken);
 
-        logger.WebhookDeliveriesDeleted(webhookDeliveries, cutoff);
+        logger.WebhookDeliveriesDeleted(webhookDeliveries, auditCutoff);
 
-        var auditCutoff = now - options.Value.AuditRetention;
         var auditEvents = await DeleteAuditEventsAsync(auditCutoff, cancellationToken);
 
         logger.AuditEventsDeleted(auditEvents, auditCutoff);

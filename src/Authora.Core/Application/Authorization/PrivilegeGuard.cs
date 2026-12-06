@@ -348,6 +348,16 @@ public sealed class PrivilegeGuard(
             throw await DenyAsync(caller.Id, attempt, "Only an administrator can assign the administrator Role.", cancellationToken);
         }
 
+        // Same rule as EnsureCanGrantPermissionAsync: a Role with webhooks.manage hands out the right to send audit events to any URL.
+        if (roles.Any(role => role.Permissions.Any(permission => permission.Name == PermissionNames.Webhooks.Manage)))
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can assign a Role with the Permission 'webhooks.manage': a webhook sends audit events to any URL.",
+                cancellationToken);
+        }
+
         var missing = MissingPermissions(caller, roles);
 
         if (missing.Count > 0)

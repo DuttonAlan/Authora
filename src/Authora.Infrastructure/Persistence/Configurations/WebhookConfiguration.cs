@@ -46,5 +46,13 @@ public sealed class WebhookConfiguration : IEntityTypeConfiguration<Webhook>
             .IsRequired();
 
         builder.Property(x => x.PreviousProtectedSecret);
+
+        // Instances deliver in parallel and each saves the failure count of the webhooks it handled: a save based on an older
+        // count fails instead of overwriting the other one, see WebhookDeliverer. The PostgreSQL row version is the token.
+        builder.Property<uint>("xmin")
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate()
+            .IsConcurrencyToken();
     }
 }

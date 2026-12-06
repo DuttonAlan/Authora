@@ -180,7 +180,7 @@ Webhooks send audit events to an HTTPS endpoint, see [Stream audit events](../ho
 | `POST /api/webhooks` | `webhooks.manage` | Create one, with `name`, `url`, `eventTypes` (empty for every event) and `outcome` (`Succeeded`, `Failed` or null for both). Returns the Id and the signing secret. |
 | `GET /api/webhooks/{id}` | `webhooks.read` | One webhook, without the secret. |
 | `PUT /api/webhooks/{id}` | `webhooks.manage` | Change the name, URL, event types and outcome. |
-| `POST /api/webhooks/{id}/enable` | `webhooks.manage` | Enable it and reset its count of failures in a row. |
+| `POST /api/webhooks/{id}/enable` | `webhooks.manage` | Enable it and reset its count of failures in a row. Only events that occur from now on are delivered. |
 | `POST /api/webhooks/{id}/disable` | `webhooks.manage` | Disable it; the reason is `Manual`. |
 | `POST /api/webhooks/{id}/rotate-secret` | `webhooks.manage` | Create a new secret and return it. The previous one signs for 24 hours. |
 | `POST /api/webhooks/{id}/test` | `webhooks.manage` | Send a `webhook.test` event now and return whether the endpoint accepted it, with its status code or error. Not stored. |

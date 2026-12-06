@@ -317,6 +317,61 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task GrantingARoleWithWebhooksManage_IsOnlyAllowedForAdministrators()
+    {
+        var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+        var roleId = await CreateRoleAsync();
+        var permissionId = await GetPermissionIdAsync(PermissionNames.Webhooks.Manage);
+
+        using (var added = await SendAsync(HttpMethod.Put, $"/api/roles/{roleId}/permissions/{permissionId}", adminToken))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
+        }
+
+        // Holds every Permission of the Role, but may not hand out the webhook right through it.
+        var callerToken = await factory.IssueAccessTokenAsync(
+            await factory.CreateUserAsync(PermissionNames.Users.AssignRoles, PermissionNames.Webhooks.Manage),
+            [AdminApiScope.Name]);
+        var targetId = await factory.CreateUserAsync();
+
+        using var response = await SendAsync(HttpMethod.Put, $"/api/users/{targetId}/roles/{roleId}", callerToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Enable_DoesNotDeliverEventsThatOccurredWhileDisabled()
+    {
+        var token = await CreateAdminTokenAsync();
+        var prefix = $"disabled-{Guid.NewGuid():N}";
+        var url = $"https://siem.test/{Guid.NewGuid():N}";
+        var webhook = await CreateWebhookAsync(token, url, eventTypes: [$"{prefix}.*"]);
+
+        using (var disabled = await SendAsync(HttpMethod.Post, $"/api/webhooks/{webhook.Id}/disable", token))
+        {
+            Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
+        }
+
+        await RecordAsync($"{prefix}.while-disabled");
+
+        using (var enabled = await SendAsync(HttpMethod.Post, $"/api/webhooks/{webhook.Id}/enable", token))
+        {
+            Assert.Equal(HttpStatusCode.OK, enabled.StatusCode);
+        }
+
+        await factory.DeliverWebhooksAsync();
+
+        Assert.Empty(factory.WebhookReceiver.ReceivedFor(url));
+
+        await RecordAsync($"{prefix}.after-enable");
+
+        await factory.DeliverWebhooksAsync();
+
+        var message = Assert.Single(factory.WebhookReceiver.ReceivedFor(url));
+        Assert.Equal($"{prefix}.after-enable", JsonDocument.Parse(message.Body).RootElement.GetProperty("type").GetString());
+    }
+
     private static void AssertSignature(ReceivedWebhook message, string secret)
     {
         var key = Convert.FromBase64String(secret["whsec_".Length..]);

@@ -13,7 +13,7 @@ namespace Authora.Core.Application.Webhooks;
 public static class WebhookFilter
 {
     /// <summary>
-    ///     Whether an enabled webhook receives an event: the event occurred after the webhook was created, its outcome
+    ///     Whether an enabled webhook receives an event: the event occurred since the webhook was created or last enabled, its outcome
     ///     is the one filtered for (if any), and its Type matches one of the event type filters (if any). An event type
     ///     filter is a Type (<c>user.created</c>) or an area (<c>user.*</c>, all events starting with <c>user.</c>).
     /// </summary>
@@ -26,7 +26,7 @@ public static class WebhookFilter
     {
         ArgumentNullException.ThrowIfNull(webhook);
 
-        if (!webhook.IsEnabled || occurredAt < webhook.CreatedAt)
+        if (!webhook.IsEnabled || occurredAt < webhook.EventsFrom)
         {
             return false;
         }

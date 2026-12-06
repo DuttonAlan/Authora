@@ -76,7 +76,7 @@ Authora retries each delivery after a failure, with growing delays:
 - An endpoint that answers `410 Gone` disables the webhook at once. Reason: *endpoint gone*.
 - After 50 deliveries in a row were given up, the webhook is disabled. Reason: *too many failures*. Deliveries that succeed reset the count.
 
-A disabled webhook sends nothing; its pending deliveries are given up as they come due. Fix the endpoint, then choose **Enable**. The webhook page lists the last deliveries with their status code or error, so you can see what the receiver answered. Every disabling is recorded in the audit log as `webhook.disabled`.
+A disabled webhook sends nothing; its pending deliveries are given up as they come due. Fix the endpoint, then choose **Enable**. Enabling it again sends only the events that occur from then on: events from the disabled period are not delivered, even if they were still waiting. The webhook page lists the last deliveries with their status code or error, so you can see what the receiver answered. Every disabling is recorded in the audit log as `webhook.disabled`.
 
 ## Limits and things to know
 
