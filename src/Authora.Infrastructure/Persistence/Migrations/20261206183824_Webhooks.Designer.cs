@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Authora.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AuthoraContext))]
-    [Migration("20261206095326_WebhooksAndAuditExport")]
-    partial class WebhooksAndAuditExport
+    [Migration("20261206183824_Webhooks")]
+    partial class Webhooks
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1385,6 +1385,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<DateTime>("EventsFrom")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("boolean");
 
@@ -1414,9 +1417,15 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
-                    b.ToTable("webhooks", "audit");
+                    b.ToTable("webhooks", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.WebhookDelivery", b =>
@@ -1464,7 +1473,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WebhookId", "CreatedAt");
 
-                    b.ToTable("webhook_deliveries", "audit");
+                    b.ToTable("webhook_deliveries", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.WebhookOutboxEntry", b =>
@@ -1487,7 +1496,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OccurredAt");
 
-                    b.ToTable("webhook_outbox", "audit");
+                    b.ToTable("webhook_outbox", "auth");
                 });
 
             modelBuilder.Entity("ClientScope", b =>

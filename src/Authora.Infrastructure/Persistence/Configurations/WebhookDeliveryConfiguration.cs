@@ -19,7 +19,7 @@ public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<Webh
     /// </summary>
     internal const string TableName = "webhook_deliveries";
 
-    private const string Table = Schemas.Audit + "." + TableName;
+    private const string Table = Schemas.Auth + "." + TableName;
 
     /// <summary>
     ///     Claims up to <c>{1}</c> deliveries that are due at <c>{0}</c> and still pending, by moving their next attempt to
@@ -40,7 +40,7 @@ public sealed class WebhookDeliveryConfiguration : IEntityTypeConfiguration<Webh
     /// <inheritdoc/>
     public void Configure(EntityTypeBuilder<WebhookDelivery> builder)
     {
-        builder.ToTable(TableName, Schemas.Audit);
+        builder.ToTable(TableName, Schemas.Auth);
 
         builder.HasKey(x => x.Id);
 

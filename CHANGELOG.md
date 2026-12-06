@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Apply the new migration `AutomaticSigningKeys` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Key files stay the default and keep working unchanged.
 - The new Permissions `signing-keys.read` and `signing-keys.rotate` are created at startup and given to the `admin` Role.
-- Apply the new migrations `WebhooksAndAuditExport` and `WebhookEventsFromAndConcurrency`. The new Permissions `audit.export`, `webhooks.read` and `webhooks.manage` are created at startup and given to the `admin` Role. Only administrators can grant `webhooks.manage`.
+- Apply the new migration `Webhooks`. The new Permissions `audit.export`, `webhooks.read` and `webhooks.manage` are created at startup and given to the `admin` Role. Only administrators can grant `webhooks.manage`.
+- Introspection has its own rate limit, `Authora:RateLimiting:IntrospectionPermitsPerMinute` (6000). If you raised `TokenPermitsPerMinute` for an API that introspects tokens, set the new setting instead.
 
 ### Added
 
@@ -28,12 +29,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `/oauth/introspect` no longer shares the rate limit of `/oauth/token`, so a busy API cannot block the sign-ins of an application on the same server.
+- The release workflow publishes images only after the build, the tests and the OpenID conformance suite passed. Tests run against PostgreSQL 18.
 - A stopping instance sends the emails still queued in memory and handles the queued password reset requests before it exits, within the host's shutdown timeout (30 seconds by default), instead of dropping them. Give the container more time to stop than that, e.g. `stop_grace_period: 40s` in Docker Compose. New log events 14027 – 14030.
 - The cleanup of expired data runs on one instance at a time: an instance that finds a run in progress skips its own (log event 8009).
 - Redesigned website homepage: a plainer, greyscale layout with frequently asked questions, and the search box only on the documentation pages (⌘K / Ctrl+K still opens it on the homepage).
 
+### Security
+
+- The rate limits count an IPv6 /64 network as one client. Before, changing the address within the network avoided every limit.
+- Only administrators can give out `clients.manage-first-party`, which is equivalent to `admin`. Before, anyone who held it and could grant Permissions or assign Roles could pass it on.
+
 ### Fixed
 
+- A token refresh that fails or is aborted before the new tokens are saved no longer uses up the Refresh Token. Before, repeating the request counted as reuse and revoked the Grant.
 - Instances that start or reload the same signing keys at the same moment no longer both record `system.signing-keys-changed`.
 - The local stack of `docker-compose.yml` starts again: the PostgreSQL 18 image refused the database volume at `/var/lib/postgresql/data`, which now moved to `/var/lib/postgresql`. A volume with data of the former PostgreSQL 17 image is not reused; remove it with `docker compose down -v`.
 - Links in the documentation to numbered steps of other pages jump to the step again.

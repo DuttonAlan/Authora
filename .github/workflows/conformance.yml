@@ -12,12 +12,15 @@ on:
     branches: [main]
     paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
+  # Called by release.yml before it publishes the images.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Not github.workflow: in a called workflow that is the caller, so build and conformance would cancel each other.
+  group: conformance-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -17,6 +17,14 @@ namespace Authora.Core.Abstractions;
 public interface ITokenRepository
 {
     /// <summary>
+    ///     Begins a transaction, so that consuming a Refresh Token and saving the tokens that replace it succeed or
+    ///     fail together.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction, to commit after the last change.</returns>
+    public Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Create a new Grant together with its first tokens.
     /// </summary>
     /// <param name="grant">The Grant to create.</param>

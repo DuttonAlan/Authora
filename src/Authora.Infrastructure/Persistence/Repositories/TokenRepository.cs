@@ -15,6 +15,12 @@ namespace Authora.Infrastructure.Persistence.Repositories;
 public sealed class TokenRepository(AuthoraContext context) : ITokenRepository
 {
     /// <inheritdoc/>
+    public async Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+    {
+        return new EfTransaction(await context.Database.BeginTransactionAsync(cancellationToken));
+    }
+
+    /// <inheritdoc/>
     public async Task CreateGrant(Grant grant, AccessToken accessToken, RefreshToken? refreshToken, CancellationToken cancellationToken = default)
     {
         context.Grants.Add(grant);

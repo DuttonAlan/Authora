@@ -22,7 +22,7 @@ public sealed class WebhookConfiguration : IEntityTypeConfiguration<Webhook>
     /// <inheritdoc/>
     public void Configure(EntityTypeBuilder<Webhook> builder)
     {
-        builder.ToTable(TableName, Schemas.Audit);
+        builder.ToTable(TableName, Schemas.Auth);
 
         builder.HasKey(x => x.Id);
 

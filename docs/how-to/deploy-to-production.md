@@ -38,7 +38,7 @@ docker build --target migrator -t authora-migrator .
 
 ## 2. Prepare the database
 
-Authora needs PostgreSQL (it is tested with 17). Use two database users: one that owns the schema and runs migrations, and one with fewer rights for the server. As a superuser:
+Authora needs PostgreSQL (it is tested with 18). Use two database users: one that owns the schema and runs migrations, and one with fewer rights for the server. As a superuser:
 
 ```sql
 CREATE ROLE authora_migrator LOGIN PASSWORD '…';

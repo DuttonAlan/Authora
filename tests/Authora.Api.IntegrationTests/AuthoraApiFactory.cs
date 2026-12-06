@@ -56,7 +56,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// </summary>
     public AuthoraApiFactory()
     {
-        _database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
         _keyDirectory = Directory.CreateTempSubdirectory("authora-tests-").FullName;
         ClientOptions.BaseAddress = BaseAddress;
     }
@@ -95,7 +95,10 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// </summary>
     public bool AutomaticKeys { get; init; }
 
-    private string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
+    /// <summary>
+    ///     The connection string of the database, as its owner.
+    /// </summary>
+    internal string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
 
     /// <summary>
     ///     Path of the PEM file with the private key that signs ID Tokens.

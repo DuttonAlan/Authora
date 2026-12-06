@@ -1422,7 +1422,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("webhooks", "audit");
+                    b.ToTable("webhooks", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.WebhookDelivery", b =>
@@ -1470,7 +1470,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("WebhookId", "CreatedAt");
 
-                    b.ToTable("webhook_deliveries", "audit");
+                    b.ToTable("webhook_deliveries", "auth");
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.WebhookOutboxEntry", b =>
@@ -1493,7 +1493,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OccurredAt");
 
-                    b.ToTable("webhook_outbox", "audit");
+                    b.ToTable("webhook_outbox", "auth");
                 });
 
             modelBuilder.Entity("ClientScope", b =>

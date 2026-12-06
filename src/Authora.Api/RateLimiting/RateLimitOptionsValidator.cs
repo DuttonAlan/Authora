@@ -29,6 +29,11 @@ public sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOption
             failures.Add($"'{section}:{nameof(RateLimitOptions.TokenPermitsPerMinute)}' must be between 1 and {RateLimitOptions.MaxPermitsPerMinute}.");
         }
 
+        if (options.IntrospectionPermitsPerMinute is < 1 or > RateLimitOptions.MaxPermitsPerMinute)
+        {
+            failures.Add($"'{section}:{nameof(RateLimitOptions.IntrospectionPermitsPerMinute)}' must be between 1 and {RateLimitOptions.MaxPermitsPerMinute}.");
+        }
+
         if (options.PasswordResetPermitsPerMinute is < 1 or > RateLimitOptions.MaxPermitsPerMinute)
         {
             failures.Add($"'{section}:{nameof(RateLimitOptions.PasswordResetPermitsPerMinute)}' must be between 1 and {RateLimitOptions.MaxPermitsPerMinute}.");

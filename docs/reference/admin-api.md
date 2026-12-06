@@ -218,11 +218,11 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Health | `health.read` |
 | Audit | `audit.read`, `audit.verify`, `audit.export` |
 
-**`clients.manage-first-party` is equivalent to the administrator Role.** Whoever holds it can make a Client of their own first-party, so it skips the consent screen, and collect the Authorization Codes of any signed-in User, including an administrator, without the User noticing. Give it only to administrators.
+**`clients.manage-first-party` is equivalent to the administrator Role.** Whoever holds it can make a Client of their own first-party, so it skips the consent screen, and collect the Authorization Codes of any signed-in User, including an administrator, without the User noticing. Only an administrator can grant it, or assign a Role that has it. Give it only to administrators.
 
 **`identity-providers.manage` decides who can sign up.** Whoever holds it can let anyone with an account at a provider sign up. Default Groups are checked like adding a member, and only an administrator can change the Issuer of a provider through which accounts are linked, so it gives no rights its holder does not have; still give it with care.
 
-**`webhooks.manage` sends audit events out.** A webhook sends the events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can grant it, and its holder can read every event that a webhook of theirs matches. Give it to administrators only.
+**`webhooks.manage` sends audit events out.** A webhook sends the events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can grant it, or assign a Role that has it, and its holder can read every event that a webhook of theirs matches. Give it to administrators only.
 
 ## Nobody grants more than they hold
 
@@ -230,8 +230,8 @@ A caller who is not an administrator (has no `admin` Role) can never give out mo
 
 | Action | Allowed for a caller who is not an administrator, if … |
 |---|---|
-| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin`, the caller holds every Permission of the Role, and the rule below holds for the User. |
-| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission. |
+| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has neither `clients.manage-first-party` nor `webhooks.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
+| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is neither `clients.manage-first-party` nor `webhooks.manage`. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |

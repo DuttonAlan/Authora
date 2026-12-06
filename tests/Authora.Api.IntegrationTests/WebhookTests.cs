@@ -301,36 +301,40 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
     }
 
-    [Fact]
-    public async Task GrantingWebhooksManage_IsOnlyAllowedForAdministrators()
+    [Theory]
+    [InlineData(PermissionNames.Webhooks.Manage)]
+    [InlineData(PermissionNames.Clients.ManageFirstParty)]
+    public async Task GrantingAnAdministratorOnlyPermission_IsOnlyAllowedForAdministrators(string permission)
     {
         var token = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Roles.GrantPermissions, PermissionNames.Webhooks.Manage),
+            await factory.CreateUserAsync(PermissionNames.Roles.GrantPermissions, permission),
             [AdminApiScope.Name]);
 
         var roleId = await CreateRoleAsync();
-        var permissionId = await GetPermissionIdAsync(PermissionNames.Webhooks.Manage);
+        var permissionId = await GetPermissionIdAsync(permission);
 
         using var response = await SendAsync(HttpMethod.Put, $"/api/roles/{roleId}/permissions/{permissionId}", token);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    [Fact]
-    public async Task GrantingARoleWithWebhooksManage_IsOnlyAllowedForAdministrators()
+    [Theory]
+    [InlineData(PermissionNames.Webhooks.Manage)]
+    [InlineData(PermissionNames.Clients.ManageFirstParty)]
+    public async Task AssigningARoleWithAnAdministratorOnlyPermission_IsOnlyAllowedForAdministrators(string permission)
     {
         var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
         var roleId = await CreateRoleAsync();
-        var permissionId = await GetPermissionIdAsync(PermissionNames.Webhooks.Manage);
+        var permissionId = await GetPermissionIdAsync(permission);
 
         using (var added = await SendAsync(HttpMethod.Put, $"/api/roles/{roleId}/permissions/{permissionId}", adminToken))
         {
             Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
         }
 
-        // Holds every Permission of the Role, but may not hand out the webhook right through it.
+        // Holds every Permission of the Role, but may not hand out this one through it.
         var callerToken = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Users.AssignRoles, PermissionNames.Webhooks.Manage),
+            await factory.CreateUserAsync(PermissionNames.Users.AssignRoles, permission),
             [AdminApiScope.Name]);
         var targetId = await factory.CreateUserAsync();
 

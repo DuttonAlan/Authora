@@ -12,7 +12,7 @@ Never run `git commit`, `git pull` or `git push`. Leave all changes uncommitted 
 
 ```sh
 dotnet build Authora.slnx                      # warnings are errors (TreatWarningsAsErrors + EnforceCodeStyleInBuild)
-dotnet test --solution Authora.slnx            # all tests; needs Docker (Testcontainers starts postgres:17-alpine)
+dotnet test --solution Authora.slnx            # all tests; needs Docker (Testcontainers starts postgres:18-alpine)
 
 # Single test class / method (xunit v3 on Microsoft.Testing.Platform, see global.json)
 dotnet test --project tests/Authora.Api.IntegrationTests --filter-class "*IdTokenTests"
@@ -53,7 +53,7 @@ Three projects with a strict dependency direction: `Authora.Api` → `Authora.Co
   - `Domain/` – rich entities (`User`, `Client`, `Role`, `Grant`, tokens, …) created through static `Create(...)` factories and changed through methods (`client.Enable()`, `user.AssignRole(...)`). Invalid input throws `DomainValidationException`. Timestamps are UTC (`UtcGuard`).
   - `Application/<Area>/<UseCase>/` – one service class per use case (`EnableClientService`, `IssueTokenService`, …) with a single `ExecuteAsync`, plus its `*Request`/`*Response` records. Each new service must be registered in `Core/ServiceCollectionExtensions.cs`.
   - `Abstractions/` – repository and security interfaces (`I*Repository`, `ISecretHasher`, `ISigningKeyProvider`, `ITransaction`) implemented in Infrastructure.
-- **Authora.Infrastructure** – `AuthoraContext` with `IEntityTypeConfiguration`s, repositories, migrations, hashing/key loading (`PemSigningKeyProvider`, reloaded by `SigningKeyReloadService`), `IdentitySeeder`, `AuditLog`, and the `ExpiredDataCleanupService` hosted service. Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens) and `audit` (audit events). Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` (`AdvisoryLockKeys`).
+- **Authora.Infrastructure** – `AuthoraContext` with `IEntityTypeConfiguration`s, repositories, migrations, hashing/key loading (`PemSigningKeyProvider`, reloaded by `SigningKeyReloadService`), `IdentitySeeder`, `AuditLog`, and the `ExpiredDataCleanupService` hosted service. Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens, webhooks) and `audit` (audit events; the production database user has no `UPDATE` there, so tables with changing rows go elsewhere, see `RestrictedDatabaseUserTests`). Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` (`AdvisoryLockKeys`).
 - **Authora.Api** – thin controllers that call Core services, Razor Pages for the browser flows (`/account/login`, `/account/logout`, `/oauth/authorize` consent), the backend for frontend of the admin interface, `SecurityHeadersMiddleware`, and `Program.cs` for wiring.
 - **Authora.AdminUi** – the admin interface as static files in `wwwroot` (plain JavaScript modules, no build step), packaged as static web assets with the base path `admin`. A publish copies them to `wwwroot/admin` of the API; from the build output (Development, tests) `UseStaticWebAssets()` in `Program.cs` serves them from the project.
 

@@ -18,7 +18,7 @@ Prerequisites:
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
 - Docker (the tests start PostgreSQL with Testcontainers)
-- PostgreSQL 17 to run Authora locally, e.g. in Docker
+- PostgreSQL 18 to run Authora locally, e.g. in Docker
 
 [Run Authora from source](docs/how-to/run-from-source.md) shows how to create the database, a signing key and start the server.
 

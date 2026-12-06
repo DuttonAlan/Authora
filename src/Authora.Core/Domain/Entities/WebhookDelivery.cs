@@ -12,7 +12,7 @@ namespace Authora.Core.Domain.Entities;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The rows form the outbox of webhooks in <c>audit.webhook_deliveries</c>. The background delivery sends the
+///         The rows form the outbox of webhooks in <c>auth.webhook_deliveries</c>. The background delivery sends the
 ///         pending rows that are due, retries failed ones with a growing delay and records the outcome in the row. Rows
 ///         that are delivered or given up are kept for the retention, for the delivery history, and then deleted by the cleanup.
 ///     </para>

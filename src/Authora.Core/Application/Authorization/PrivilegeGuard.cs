@@ -39,6 +39,13 @@ public sealed class PrivilegeGuard(
     IAuditLog auditLog,
     ILogger<PrivilegeGuard> logger)
 {
+    // Permissions that only an administrator can give out, with the reason: holding them is not enough to hand them on.
+    private static readonly Dictionary<string, string> AdministratorOnlyPermissions = new(StringComparer.Ordinal)
+    {
+        [PermissionNames.Clients.ManageFirstParty] = "a first-party Client gets the codes of any signed-in User without consent",
+        [PermissionNames.Webhooks.Manage] = "a webhook sends audit events to any URL"
+    };
+
     /// <summary>
     ///     Starts the transaction that holds the privilege lock, see <see cref="IUserRepository.BeginPrivilegeChangeAsync"/>.
     /// </summary>
@@ -254,7 +261,7 @@ public sealed class PrivilegeGuard(
 
     /// <summary>
     ///     Ensures that the caller may grant a Permission to a Role: the caller is an administrator or holds the
-    ///     Permission.
+    ///     Permission, unless it is one that only an administrator can give out.
     /// </summary>
     /// <param name="permission">The Permission.</param>
     /// <param name="attempt">The audit event of the change, recorded as failed if it is denied.</param>
@@ -270,13 +277,12 @@ public sealed class PrivilegeGuard(
 
         var caller = await GetCallerAsync(attempt, cancellationToken);
 
-        // A webhook sends audit events, with e-mail addresses and IP addresses, to any URL: holding the Permission is not enough to hand it out.
-        if (permission.Name == PermissionNames.Webhooks.Manage && !caller.IsAdministrator)
+        if (!caller.IsAdministrator && AdministratorOnlyPermissions.TryGetValue(permission.Name, out var reason))
         {
             throw await DenyAsync(
                 caller.Id,
                 attempt,
-                "Only an administrator can grant the Permission 'webhooks.manage': a webhook sends audit events to any URL.",
+                $"Only an administrator can grant the Permission '{permission.Name}': {reason}.",
                 cancellationToken);
         }
 
@@ -348,13 +354,17 @@ public sealed class PrivilegeGuard(
             throw await DenyAsync(caller.Id, attempt, "Only an administrator can assign the administrator Role.", cancellationToken);
         }
 
-        // Same rule as EnsureCanGrantPermissionAsync: a Role with webhooks.manage hands out the right to send audit events to any URL.
-        if (roles.Any(role => role.Permissions.Any(permission => permission.Name == PermissionNames.Webhooks.Manage)))
+        // Same rule as EnsureCanGrantPermissionAsync: the Role hands the Permission out.
+        var administratorOnly = roles
+            .SelectMany(role => role.Permissions)
+            .FirstOrDefault(permission => AdministratorOnlyPermissions.ContainsKey(permission.Name));
+
+        if (administratorOnly is not null)
         {
             throw await DenyAsync(
                 caller.Id,
                 attempt,
-                "Only an administrator can assign a Role with the Permission 'webhooks.manage': a webhook sends audit events to any URL.",
+                $"Only an administrator can assign a Role with the Permission '{administratorOnly.Name}': {AdministratorOnlyPermissions[administratorOnly.Name]}.",
                 cancellationToken);
         }
 

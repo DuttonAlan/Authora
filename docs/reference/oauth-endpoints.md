@@ -37,7 +37,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 - `/oauth/token`, `/oauth/par`, `/oauth/revoke` and `/oauth/introspect` take `application/x-www-form-urlencoded` bodies.
 - Errors are JSON: `{"error": "…", "error_description": "…"}`. A failed Client authentication returns `401` with `WWW-Authenticate: Basic`; all other errors return `400`.
 - Responses carry `Cache-Control: no-store`.
-- **Rate limit:** `/oauth/token`, `/oauth/par`, `/oauth/revoke` and `/oauth/introspect` (and the start of the admin interface's sign-in, `/admin/signin`) share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute); requests over it get `429 Too Many Requests`. A resource server that introspects tokens should cache the result for a short time.
+- **Rate limit:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` (and the sign-in of the admin interface) share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute). `/oauth/introspect` has its own (`Authora:RateLimiting:IntrospectionPermitsPerMinute`, 6000 per minute). Requests over a limit get `429 Too Many Requests`.
 - **CORS:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the headers `Content-Type` and `DPoP`, and no credentials; the page may read the response header `DPoP-Nonce`. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
 
 ## Client authentication

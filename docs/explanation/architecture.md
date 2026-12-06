@@ -50,10 +50,10 @@ PostgreSQL holds all state, in three schemas:
 | Schema | Content |
 |---|---|
 | `identity` | Users, Groups, Roles, Permissions, Scopes, Clients with their Redirect URIs and Secret hashes. |
-| `auth` | Sessions, Authorization Codes, Grants, Access and Refresh Tokens, as hashes only. |
+| `auth` | Sessions, Authorization Codes, Grants, Access and Refresh Tokens, as hashes only; also Consents, automatic signing keys, and the webhooks with their queue and deliveries. |
 | `audit` | Audit events and their hash chain. |
 
-The schemas separate data by how it is used and protected. `auth` changes constantly and can be wiped (e.g. after restoring a backup) without losing configuration. `audit` is append-only for the application user.
+The schemas separate data by how it is used and protected. `auth` changes constantly; its Sessions, codes, Grants and tokens can be wiped [after restoring a backup](../how-to/back-up-and-restore.md#restore) without losing configuration. `audit` is append-only for the application user, which is why the webhooks, whose rows change with every delivery, are not in it.
 
 Rules that must hold across concurrent requests, such as "never remove the last administrator" and "nobody grants more than they hold", run in a transaction with a PostgreSQL advisory lock, so two instances cannot both pass the check.
 

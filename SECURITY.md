@@ -45,7 +45,7 @@ In scope: everything in this repository, including the OAuth and OpenID Connect 
 Out of scope:
 
 - vulnerabilities that need an already compromised host, database or administrator account, unless Authora claims to protect against them (e.g. the [audit log's hash chain](docs/explanation/audit-log-integrity.md));
-- missing features listed in [Standards and limitations](docs/reference/standards.md#not-supported), e.g. no multi-factor authentication;
+- missing features listed in [Standards and limitations](docs/reference/standards.md#not-supported), e.g. no passwordless sign-in;
 - deployments that ignore the [production guide](docs/how-to/deploy-to-production.md), e.g. without TLS;
 - denial of service through sheer request volume;
 - reports from automated scanners without a demonstrated impact.
