@@ -151,7 +151,7 @@ New endpoints, settings, audit events and log events are listed in the [OAuth en
 ### Changed
 
 - Redesigned admin interface: grouped sidebar, a start page with recent failures and activity, the audit log drawn as its hash chain, confirmation dialogs for destructive actions, keyboard-reachable table rows, and light and dark appearance. It shows the reason of a `403` from the API.
-- Redesigned website homepage.
+- Redesigned website homepage: a plainer, greyscale layout with frequently asked questions, and the search box only on the documentation pages (⌘K / Ctrl+K still opens it on the homepage).
 - An `id_token_hint` must have the header `typ: JWT`, as all ID Tokens Authora issues do.
 
 ### Security
