@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Telemetry;
+
 namespace Authora.Core.Application.Email;
 
 /// <summary>
@@ -13,4 +15,14 @@ namespace Authora.Core.Application.Email;
 /// <param name="Subject">The subject line.</param>
 /// <param name="TextBody">The plain-text body.</param>
 /// <param name="HtmlBody">The HTML body. Every value in it must be HTML encoded.</param>
-public sealed record EmailMessage(string ToAddress, string? ToName, string Subject, string TextBody, string HtmlBody);
+/// <param name="Purpose">
+///     What the email is for, one of <see cref="AuthoraMetrics.EmailPurposes"/>, for the metric
+///     <c>authora.email.sent</c>. Never part of the email.
+/// </param>
+public sealed record EmailMessage(
+    string ToAddress,
+    string? ToName,
+    string Subject,
+    string TextBody,
+    string HtmlBody,
+    string Purpose = AuthoraMetrics.EmailPurposes.Other);

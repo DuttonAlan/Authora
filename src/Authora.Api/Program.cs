@@ -16,6 +16,7 @@ using Authora.Api.OpenApi;
 using Authora.Api.Pages;
 using Authora.Api.RateLimiting;
 using Authora.Api.Security;
+using Authora.Api.Telemetry;
 using Authora.Core;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
@@ -29,6 +30,7 @@ using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Telemetry;
 using Authora.Infrastructure;
 using Authora.Infrastructure.Cleanup;
 using Authora.Infrastructure.HealthChecks;
@@ -207,7 +209,13 @@ builder.Services.Replace(ServiceDescriptor.Singleton<ICorsPolicyProvider, OAuthC
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Metrics, traces and logs through OpenTelemetry (OTLP), off unless Authora:Telemetry:Enabled is set.
+builder.Services.AddAuthoraTelemetry(builder.Configuration);
+
 var app = builder.Build();
+
+// Creates the instruments of the Meter "Authora" now, so the gauges exist before the first request.
+app.Services.GetRequiredService<AuthoraMetrics>();
 
 // Not a startup failure, so a single instance that keeps its keys in the home directory still starts.
 if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(dataProtection.KeysPath))

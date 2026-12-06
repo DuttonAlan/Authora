@@ -7,6 +7,7 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Telemetry;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Persistence.Configurations;
 
@@ -41,6 +42,7 @@ namespace Authora.Infrastructure.BackchannelLogout;
 /// <param name="httpClientFactory">Creates the HTTP client <see cref="HttpClientName"/>.</param>
 /// <param name="auditLog">The audit log to record notifications that were given up.</param>
 /// <param name="options">The back-channel logout settings.</param>
+/// <param name="metrics">Counts the processed notifications.</param>
 /// <param name="logger">The Logger to record deliveries.</param>
 public sealed class BackchannelLogoutDeliverer(
     AuthoraContext context,
@@ -48,6 +50,7 @@ public sealed class BackchannelLogoutDeliverer(
     IHttpClientFactory httpClientFactory,
     IAuditLog auditLog,
     IOptions<BackchannelLogoutOptions> options,
+    AuthoraMetrics metrics,
     ILogger<BackchannelLogoutDeliverer> logger)
 {
     /// <summary>
@@ -117,6 +120,40 @@ public sealed class BackchannelLogoutDeliverer(
         BackchannelLogoutOptions settings,
         CancellationToken cancellationToken)
     {
+        // One span per notification, the parent of the HTTP request. Neither the User nor the URI is recorded.
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.BackchannelLogoutDelivery);
+        activity?.SetTag(AuthoraTelemetry.Attributes.ClientId, notification.ClientId.ToString());
+
+        var outcome = await TryDeliverAsync(notification, uri, now, settings, cancellationToken);
+
+        activity.SetResult(GetResult(notification, outcome, settings));
+
+        return outcome;
+    }
+
+    /// <summary>
+    ///     The result of a notification in this run for the metrics: a failed last attempt is given up.
+    /// </summary>
+    private static string GetResult(BackchannelLogoutNotification notification, Outcome outcome, BackchannelLogoutOptions settings)
+    {
+        return outcome.Kind switch
+        {
+            OutcomeKind.Delivered => AuthoraMetrics.BackchannelLogoutResults.Delivered,
+            OutcomeKind.Dropped => AuthoraMetrics.BackchannelLogoutResults.Dropped,
+            OutcomeKind.GivenUp => AuthoraMetrics.BackchannelLogoutResults.GivenUp,
+            _ => notification.Attempts + 1 >= settings.MaxAttempts
+                ? AuthoraMetrics.BackchannelLogoutResults.GivenUp
+                : AuthoraMetrics.BackchannelLogoutResults.Failed
+        };
+    }
+
+    private async Task<Outcome> TryDeliverAsync(
+        BackchannelLogoutNotification notification,
+        string? uri,
+        DateTime now,
+        BackchannelLogoutOptions settings,
+        CancellationToken cancellationToken)
+    {
         if (uri is null)
         {
             return Outcome.Dropped;
@@ -144,6 +181,8 @@ public sealed class BackchannelLogoutDeliverer(
 
     private void HandleOutcome(BackchannelLogoutNotification notification, Outcome outcome, DateTime now, BackchannelLogoutOptions settings)
     {
+        metrics.BackchannelLogoutDelivery(GetResult(notification, outcome, settings));
+
         switch (outcome.Kind)
         {
             case OutcomeKind.Dropped:

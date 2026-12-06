@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Diagnostics;
+
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Audit;
@@ -13,6 +15,7 @@ using Authora.Core.Application.Oidc;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -40,6 +43,7 @@ namespace Authora.Core.Application.OAuth.Token;
 /// <param name="auditLog">The audit log to record attacks and tokens of Clients for themselves.</param>
 /// <param name="options">The OAuth settings with the lifetime of new Grants.</param>
 /// <param name="signInOptions">The sign-in settings with the idle timeout of Sessions.</param>
+/// <param name="metrics">Counts issued tokens and detected reuse.</param>
 /// <param name="logger">The Logger to record issued tokens and attacks.</param>
 public sealed class IssueTokenService(
     ClientAuthenticator clientAuthenticator,
@@ -59,6 +63,7 @@ public sealed class IssueTokenService(
     IAuditLog auditLog,
     IOptions<OAuthOptions> options,
     IOptions<SignInOptions> signInOptions,
+    AuthoraMetrics metrics,
     ILogger<IssueTokenService> logger)
 {
     /// <summary>
@@ -72,6 +77,27 @@ public sealed class IssueTokenService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.IssueToken);
+
+        try
+        {
+            var response = await IssueAsync(request, activity, cancellationToken);
+
+            activity.SetResult(AuthoraMetrics.Results.Succeeded);
+
+            return response;
+        }
+        catch (OAuthException exception)
+        {
+            activity.SetResult(AuthoraMetrics.Results.Failed);
+            activity.SetOAuthError(exception.Error);
+
+            throw;
+        }
+    }
+
+    private async Task<TokenResponse> IssueAsync(TokenRequest request, Activity? activity, CancellationToken cancellationToken)
+    {
         if (string.IsNullOrEmpty(request.GrantType))
         {
             throw new OAuthException(OAuthErrors.InvalidRequest, "The grant_type parameter is required.");
@@ -82,7 +108,12 @@ public sealed class IssueTokenService(
             throw new OAuthException(OAuthErrors.UnsupportedGrantType, "Only authorization_code, refresh_token and client_credentials are supported.");
         }
 
+        // Only a supported value: the parameter is chosen by the caller.
+        activity?.SetTag(AuthoraTelemetry.Attributes.GrantType, request.GrantType);
+
         var client = await clientAuthenticator.AuthenticateAsync(request.Credentials, cancellationToken);
+
+        activity?.SetTag(AuthoraTelemetry.Attributes.ClientId, client.Id.ToString());
 
         // A disabled Client cannot obtain new tokens, not even with a Refresh Token.
         if (client.Status == ClientStatus.Disabled)
@@ -168,6 +199,7 @@ public sealed class IssueTokenService(
         }
 
         logger.ClientCredentialsTokenIssued(grant.Id, client.Id, grant.Scope, FormatAudience(audience.Audience));
+        CountIssued(GrantTypeNames.ClientCredentials, tokens, audience, idToken: false);
 
         return tokens.Response;
     }
@@ -296,6 +328,7 @@ public sealed class IssueTokenService(
             await authorizationCodeRepository.MarkReused(authorizationCode.Id, now, cancellationToken);
             var revoked = await tokenRepository.RevokeGrantsOfAuthorizationCode(authorizationCode.Id, now, cancellationToken);
             logger.AuthorizationCodeReused(authorizationCode.Id, revoked);
+            metrics.TokenReuseDetected(AuthoraMetrics.ReuseKinds.AuthorizationCode);
             await RecordCodeReusedAsync(client, authorizationCode, revoked, cancellationToken);
 
             throw invalidCode;
@@ -420,13 +453,37 @@ public sealed class IssueTokenService(
         // still use. Not on refresh, which OpenID Connect leaves optional.
         if (!scopes.Contains(OidcScopes.OpenId))
         {
+            CountIssued(GrantTypeNames.AuthorizationCode, tokens, audience, idToken: false);
+
             return tokens.Response;
         }
 
-        return tokens.Response with
+        var response = tokens.Response with
         {
             IdToken = idTokenIssuer.Issue(user, authorizationCode, session.Sid, scopes, tokens.Response.AccessToken, now)
         };
+
+        CountIssued(GrantTypeNames.AuthorizationCode, tokens, audience, idToken: true);
+
+        return response;
+    }
+
+    /// <summary>
+    ///     Counts the tokens of a successful request: the Access Token, and the Refresh Token and ID Token if any.
+    /// </summary>
+    private void CountIssued(string grantType, IssuedTokens tokens, TokenAudience audience, bool idToken)
+    {
+        metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.AccessToken, jwt: audience.JwtResource is not null, dpop: tokens.AccessToken.IsDpopBound);
+
+        if (tokens.RefreshToken is { } refreshToken)
+        {
+            metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.RefreshToken, jwt: false, dpop: refreshToken.JwkThumbprint is not null);
+        }
+
+        if (idToken)
+        {
+            metrics.TokenIssued(grantType, AuthoraMetrics.TokenTypes.IdToken, jwt: true, dpop: false);
+        }
     }
 
     private async Task<TokenResponse> ExchangeRefreshTokenAsync(
@@ -551,6 +608,7 @@ public sealed class IssueTokenService(
         await tokenRepository.AddTokens(tokens.AccessToken, tokens.RefreshToken, cancellationToken);
 
         logger.TokensRefreshed(grant.Id, client.Id, FormatAudience(audience.Audience));
+        CountIssued(GrantTypeNames.RefreshToken, tokens, audience, idToken: false);
 
         return tokens.Response;
     }
@@ -602,6 +660,7 @@ public sealed class IssueTokenService(
     {
         await tokenRepository.RevokeGrant(refreshToken.GrantId, now, cancellationToken);
         logger.RefreshTokenReused(refreshToken.Id, refreshToken.GrantId);
+        metrics.TokenReuseDetected(AuthoraMetrics.ReuseKinds.RefreshToken);
 
         await auditLog.RecordNowAsync(
             new AuditEntry(

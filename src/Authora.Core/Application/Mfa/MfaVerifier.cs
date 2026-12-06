@@ -8,6 +8,7 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Mfa;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.Logging;
 
@@ -34,6 +35,7 @@ namespace Authora.Core.Application.Mfa;
 /// <param name="secretHasher">The hasher of the recovery codes.</param>
 /// <param name="timeProvider">The TimeProvider for the current time step.</param>
 /// <param name="auditLog">The audit log to record the outcome.</param>
+/// <param name="metrics">Counts the verifications.</param>
 /// <param name="logger">The Logger to record the outcome.</param>
 public sealed class MfaVerifier(
     IMfaRepository mfaRepository,
@@ -41,6 +43,7 @@ public sealed class MfaVerifier(
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
     IAuditLog auditLog,
+    AuthoraMetrics metrics,
     ILogger<MfaVerifier> logger)
 {
     /// <summary>
@@ -57,15 +60,25 @@ public sealed class MfaVerifier(
 
         if (Totp.IsCodeFormat(compact))
         {
-            return await VerifyTotpAsync(userId, compact, cancellationToken);
+            return Count(AuthoraMetrics.SecondFactorMethods.Totp, await VerifyTotpAsync(userId, compact, cancellationToken));
         }
 
         if (RecoveryCodeFormat.TryNormalize(input, out var recoveryCode))
         {
-            return await VerifyRecoveryCodeAsync(userId, recoveryCode, cancellationToken);
+            return Count(AuthoraMetrics.SecondFactorMethods.RecoveryCode, await VerifyRecoveryCodeAsync(userId, recoveryCode, cancellationToken));
         }
 
-        return await RejectAsync(userId, "Neither a code of the authenticator app nor a recovery code", cancellationToken);
+        // Counted as a code of the app, which the User chose.
+        return Count(
+            AuthoraMetrics.SecondFactorMethods.Totp,
+            await RejectAsync(userId, "Neither a code of the authenticator app nor a recovery code", cancellationToken));
+    }
+
+    private bool Count(string method, bool succeeded)
+    {
+        metrics.SecondFactor(method, succeeded);
+
+        return succeeded;
     }
 
     private async Task<bool> VerifyTotpAsync(Guid userId, string code, CancellationToken cancellationToken)

@@ -168,6 +168,7 @@ using Authora.Core.Application.Users.SendPasswordReset;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Application.Users.Unlock;
 using Authora.Core.Application.Users.Update;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -211,6 +212,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<StartStepUpService>();
         serviceCollection.AddTransient<ValidateSessionService>();
         serviceCollection.AddTransient<VerifyEmailService>();
+
+        // The instruments of the Meter "Authora"; exported only if Authora:Telemetry is enabled.
+        serviceCollection.AddSingleton<AuthoraMetrics>();
 
         // The appearance of the sign-in and account pages, cached for every page.
         serviceCollection.AddSingleton<BrandingCache>();

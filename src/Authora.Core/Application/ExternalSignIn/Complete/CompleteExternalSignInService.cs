@@ -16,6 +16,7 @@ using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Exceptions;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -61,6 +62,7 @@ namespace Authora.Core.Application.ExternalSignIn.Complete;
 /// <param name="oauthOptions">The OAuth settings with the Issuer of Authora, for the Redirect URI.</param>
 /// <param name="signInOptions">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record sign-ins, links and failures.</param>
+/// <param name="metrics">Counts sign-ins.</param>
 /// <param name="logger">The Logger to record sign-ins, links and failures.</param>
 public sealed class CompleteExternalSignInService(
     IIdentityProviderRepository providerRepository,
@@ -79,6 +81,7 @@ public sealed class CompleteExternalSignInService(
     IOptions<OAuthOptions> oauthOptions,
     IOptions<SignInOptions> signInOptions,
     IAuditLog auditLog,
+    AuthoraMetrics metrics,
     ILogger<CompleteExternalSignInService> logger)
 {
     // Longest error code of a provider that is recorded; longer values are cut.
@@ -98,6 +101,46 @@ public sealed class CompleteExternalSignInService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.ExternalSignInCallback);
+
+        var result = await CompleteAsync(request, currentSessionId, cancellationToken);
+
+        activity.SetResult(result.Status switch
+        {
+            ExternalSignInStatus.SignedIn => "signed_in",
+            ExternalSignInStatus.Pending => "pending_second_factor",
+            ExternalSignInStatus.NotLinked => "not_linked",
+            ExternalSignInStatus.LinkRequired => "link_required",
+            ExternalSignInStatus.Linked => "linked",
+            ExternalSignInStatus.AlreadyLinked => "already_linked",
+            ExternalSignInStatus.LinkConflict => "link_conflict",
+            _ => "failed"
+        });
+
+        // Links of a signed-in User are no sign-ins; neither is a sign-in that continues with the password to link.
+        var signInResult = request.Flow?.IsLink == true
+            ? null
+            : result.Status switch
+            {
+                ExternalSignInStatus.SignedIn => AuthoraMetrics.SignInResults.Succeeded,
+                ExternalSignInStatus.Pending => AuthoraMetrics.SignInResults.PendingSecondFactor,
+                ExternalSignInStatus.Failed or ExternalSignInStatus.NotLinked => AuthoraMetrics.SignInResults.Failed,
+                _ => null
+            };
+
+        if (signInResult is not null)
+        {
+            metrics.SignIn(signInResult, AuthoraMetrics.SignInMethods.External);
+        }
+
+        return result;
+    }
+
+    private async Task<ExternalSignInResult> CompleteAsync(
+        CompleteExternalSignInRequest request,
+        Guid? currentSessionId,
+        CancellationToken cancellationToken)
+    {
         var flow = request.Flow;
 
         if (flow is null || !string.Equals(flow.Slug, request.Slug, StringComparison.Ordinal))

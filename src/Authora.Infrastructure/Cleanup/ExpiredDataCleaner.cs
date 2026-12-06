@@ -6,6 +6,7 @@ using System.Globalization;
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Telemetry;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Persistence.Configurations;
 
@@ -49,6 +50,17 @@ public sealed class ExpiredDataCleaner(
     ///     <see langword="false"/> if another instance holds the lock of the cleanup and this run was skipped.
     /// </returns>
     public async Task<bool> CleanAsync(DateTime now, CancellationToken cancellationToken = default)
+    {
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.ExpiredDataCleanup);
+
+        var cleaned = await TryCleanAsync(now, cancellationToken);
+
+        activity.SetResult(cleaned ? "cleaned" : "skipped");
+
+        return cleaned;
+    }
+
+    private async Task<bool> TryCleanAsync(DateTime now, CancellationToken cancellationToken)
     {
         // A session-level lock on a connection kept open for the run: the batches run in statements and transactions
         // of their own, so a transaction-level lock could not span them. If the instance dies, PostgreSQL releases the

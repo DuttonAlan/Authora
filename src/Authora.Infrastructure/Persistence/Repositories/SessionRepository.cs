@@ -75,6 +75,23 @@ public sealed class SessionRepository(AuthoraContext context) : ISessionReposito
     }
 
     /// <inheritdoc/>
+    public async Task<long> CountActiveSessions(DateTime now, TimeSpan idleTimeout, CancellationToken cancellationToken = default)
+    {
+        var lastActivitySince = now - idleTimeout;
+
+        // The conditions of Session.IsActive.
+        return await context.Sessions
+            .AsNoTracking()
+            .LongCountAsync(
+                session => session.RevokedAt == null
+                    && session.ExpiresAt > now
+                    && session.LastActivityAt > lastActivitySince
+                    && session.AuthenticationMethod != string.Empty
+                    && session.Sid != string.Empty,
+                cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<bool> RevokeSession(Guid id, DateTime now, CancellationToken cancellationToken = default)
     {
         var revoked = await context.Database

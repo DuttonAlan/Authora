@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Diagnostics;
+
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
@@ -10,6 +12,7 @@ using Authora.Core.Application.Mfa;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -42,6 +45,7 @@ namespace Authora.Core.Application.Account.SignIn;
 /// <param name="options">The sign-in settings.</param>
 /// <param name="administratorMfaPolicy">Decides whether a User without a second factor must set one up right away.</param>
 /// <param name="auditLog">The audit log to record sign-ins and lockouts.</param>
+/// <param name="metrics">Counts sign-ins and lockouts.</param>
 /// <param name="logger">The Logger to record sign-ins.</param>
 public sealed class SignInService(
     IUserRepository userRepository,
@@ -55,6 +59,7 @@ public sealed class SignInService(
     IOptions<SignInOptions> options,
     AdministratorMfaPolicy administratorMfaPolicy,
     IAuditLog auditLog,
+    AuthoraMetrics metrics,
     ILogger<SignInService> logger)
 {
     // How often a sign-in is tried when the User is changed by another request at the same time.
@@ -75,13 +80,20 @@ public sealed class SignInService(
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(password);
 
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.SignIn);
+        activity?.SetTag(AuthoraTelemetry.Attributes.SignInMethod, AuthoraMetrics.SignInMethods.Password);
+
         // If another request changes the User while the password is verified (e.g. a password reset or a lockout),
         // saving fails and the sign-in starts over with the current User, so it never overwrites that change.
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await TrySignInAsync(email, password, cancellationToken);
+                var (result, outcome) = await TrySignInAsync(email, password, cancellationToken);
+
+                Count(activity, outcome);
+
+                return result;
             }
             catch (ConflictException) when (attempt < MaxAttempts)
             {
@@ -90,13 +102,21 @@ public sealed class SignInService(
             catch (ConflictException)
             {
                 logger.SignInRetried(attempt);
+                Count(activity, AuthoraMetrics.SignInResults.Failed);
 
                 return SignInResult.Failed;
             }
         }
     }
 
-    private async Task<SignInResult> TrySignInAsync(string email, string password, CancellationToken cancellationToken)
+    private void Count(Activity? activity, string outcome)
+    {
+        metrics.SignIn(outcome, AuthoraMetrics.SignInMethods.Password);
+        activity.SetResult(outcome);
+    }
+
+    // Returns the result and its outcome for the metrics, one of AuthoraMetrics.SignInResults.
+    private async Task<(SignInResult Result, string Outcome)> TrySignInAsync(string email, string password, CancellationToken cancellationToken)
     {
         var user = await userRepository.GetUserByNormalizedEmail(User.Normalize(email), cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
@@ -109,7 +129,7 @@ public sealed class SignInService(
             // The Email is not recorded: it may be a password typed into the wrong field.
             await RecordFailureAsync(userId: null, "Unknown Email", cancellationToken);
 
-            return SignInResult.Failed;
+            return (SignInResult.Failed, AuthoraMetrics.SignInResults.Failed);
         }
 
         if (user.IsLockedOut(now))
@@ -118,7 +138,7 @@ public sealed class SignInService(
             logger.SignInFailed(user.Id, "the User is locked out");
             await RecordFailureAsync(user.Id, "The User is locked out", cancellationToken);
 
-            return SignInResult.Failed;
+            return (SignInResult.Failed, AuthoraMetrics.SignInResults.LockedOut);
         }
 
         if (!user.CanSignIn)
@@ -127,7 +147,7 @@ public sealed class SignInService(
             logger.SignInFailed(user.Id, "the User cannot sign in");
             await RecordFailureAsync(user.Id, "The User cannot sign in", cancellationToken);
 
-            return SignInResult.Failed;
+            return (SignInResult.Failed, AuthoraMetrics.SignInResults.Failed);
         }
 
         // A User without a password (signed up through an identity provider) fails exactly like a wrong password:
@@ -160,13 +180,14 @@ public sealed class SignInService(
             if (lockoutEndAt > now)
             {
                 logger.LockedOut(user.Id, lockoutEndAt.Value);
+                metrics.Lockout();
 
                 await auditLog.RecordNowAsync(
                     AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, user.Id, $"Until {lockoutEndAt.Value:O}"),
                     cancellationToken);
             }
 
-            return SignInResult.Failed;
+            return (SignInResult.Failed, AuthoraMetrics.SignInResults.Failed);
         }
 
         if (verification == PasswordVerification.SuccessRehashNeeded)
@@ -176,7 +197,7 @@ public sealed class SignInService(
 
         if ((await secondFactors.GetEnrolledAsync(user.Id, cancellationToken)).Count > 0)
         {
-            return await StartPendingSignInAsync(user, now, cancellationToken);
+            return (await StartPendingSignInAsync(user, now, cancellationToken), AuthoraMetrics.SignInResults.PendingSecondFactor);
         }
 
         user.RecordSuccessfulSignIn(now);
@@ -203,7 +224,7 @@ public sealed class SignInService(
             logger.SecondFactorEnrollmentRequired(user.Id);
         }
 
-        return SignInResult.SignedIn(sessionToken, mustEnroll);
+        return (SignInResult.SignedIn(sessionToken, mustEnroll), AuthoraMetrics.SignInResults.Succeeded);
     }
 
     // The password is correct, but the User enrolled a second factor: no Session yet, only a pending sign-in. The

@@ -4,6 +4,8 @@
 
 using System.Threading.RateLimiting;
 
+using Authora.Core.Telemetry;
+
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -57,6 +59,17 @@ internal static class RateLimitPolicies
         ArgumentNullException.ThrowIfNull(options);
 
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+        // Counted by policy, never by IP address.
+        options.OnRejected = (context, _) =>
+        {
+            var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+
+            context.HttpContext.RequestServices.GetRequiredService<AuthoraMetrics>()
+                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or PasswordReset or EmailVerification ? policy : "other");
+
+            return ValueTask.CompletedTask;
+        };
 
         // Only POST submits credentials, so showing the page is not limited.
         options.AddPolicy(SignIn, context => HttpMethods.IsPost(context.Request.Method)
