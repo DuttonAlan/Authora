@@ -30,6 +30,7 @@ Counters are monotonic; a Prometheus exporter adds `_total` to their names and r
 | `authora.token.reuse_detected` | Counter | `{event}` | `kind` | Reused Authorization Codes and Refresh Tokens (the Grant is revoked) and replayed DPoP proofs. |
 | `authora.rate_limit.rejections` | Counter | `{request}` | `policy` | Requests answered with `429 Too Many Requests`. |
 | `authora.backchannel_logout.deliveries` | Counter | `{notification}` | `result` | Back-channel logout notifications processed, once per run that processes them. |
+| `authora.webhook.deliveries` | Counter | `{delivery}` | `result` | Webhook deliveries: once per attempt, see the `result` values below. |
 | `authora.email.sent` | Counter | `{email}` | `purpose`, `result` | Emails Authora tried to send through SMTP. |
 | `authora.audit.unsealed_events` | Gauge | `{event}` | – | Audit events not yet sealed into the hash chain: the backlog of the sealing. Read from the database at most once a minute. |
 | `authora.sessions.active` | Gauge | `{session}` | – | Sessions that are not revoked, expired or idle for longer than `Authora:SignIn:SessionIdleTimeout`. Read from the database at most once a minute. |
@@ -48,6 +49,7 @@ Tag values:
 | `token_type` | `authora.tokens.issued` | `access_token`, `refresh_token`, `id_token` |
 | `format` | `authora.tokens.issued` | `opaque`, `jwt` (Access Tokens for an API with JWT Access Tokens, and ID Tokens) |
 | `dpop` | `authora.tokens.issued` | `true` (bound to a key with DPoP), `false` |
+| `result` | `authora.webhook.deliveries` | `delivered`, `failed` (a retry follows), `given_up` (Authora stops trying) |
 | `endpoint` | `authora.token.errors` | `token`, `authorize`, `par`, `introspect`, `revoke` |
 | `error` | `authora.token.errors` | The OAuth error code, e.g. `invalid_grant`, `invalid_client`, `access_denied`, `login_required`, `use_dpop_nonce`; see [OAuth endpoints](oauth-endpoints.md). At `authorize`, also the errors sent to the Client for `prompt=none` and when the User denies consent. |
 | `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token`, `dpop_proof` |

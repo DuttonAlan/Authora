@@ -270,6 +270,16 @@ public sealed class PrivilegeGuard(
 
         var caller = await GetCallerAsync(attempt, cancellationToken);
 
+        // A webhook sends audit events, with e-mail addresses and IP addresses, to any URL: holding the Permission is not enough to hand it out.
+        if (permission.Name == PermissionNames.Webhooks.Manage && !caller.IsAdministrator)
+        {
+            throw await DenyAsync(
+                caller.Id,
+                attempt,
+                "Only an administrator can grant the Permission 'webhooks.manage': a webhook sends audit events to any URL.",
+                cancellationToken);
+        }
+
         if (!caller.IsAdministrator && !caller.Permissions.Contains(permission.Name))
         {
             throw await DenyAsync(caller.Id, attempt, $"The caller does not hold the Permission '{permission.Name}'.", cancellationToken);

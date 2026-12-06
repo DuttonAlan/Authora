@@ -2,8 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-import { api, query } from '../api.js';
-import { badge, copyable, h, pageHeader, pager, replace, toast } from '../dom.js';
+import { api, download, query } from '../api.js';
+import { badge, button, copyable, form, formDialog, h, pageHeader, pager, replace, toast } from '../dom.js';
 import { icon } from '../icons.js';
 
 const pageSize = 50;
@@ -118,12 +118,48 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Audit log', 'Sign-ins and changes, newest first. Times are shown in your time zone.',
+            context.can('audit.export') ? button('Export', () => openExport(filters)) : null,
             context.can('audit.verify') ? verifyButton(verification) : null),
         verification,
         h('section', { class: 'panel' },
             formElement,
             chain(context, result.items, { empty: 'No events match the filters.' }),
             pager(page, pageSize, result.total, next => show(filters, next))));
+}
+
+// Exports the events of a range as NDJSON. The Area filter of the page, if set, applies to the export too.
+function openExport(filters) {
+    const now = new Date();
+
+    formDialog({
+        title: 'Export audit events',
+        description: 'Downloads the events of a range, one JSON object per line, with the chain fields to verify them offline. The last line is a trailer with the counts and the chain head.',
+        content: close => form([
+            { name: 'from', label: 'From', type: 'datetime-local', required: true, value: filters.from || localInput(new Date(now.getTime() - 86_400_000)), help: 'Times are in your time zone.' },
+            { name: 'to', label: 'To', type: 'datetime-local', required: true, value: filters.to || localInput(now), help: 'A range covers at most 31 days. Events that are not sealed yet are left out and counted in the trailer.' }
+        ], 'Download', async values => {
+            const from = new Date(values.from).toISOString();
+            const to = new Date(values.to).toISOString();
+
+            try {
+                await download(`/audit-events/export${query({ from, to, type: filters.type })}`, `authora-audit-${stamp(from)}-${stamp(to)}.ndjson`);
+                toast('The export was downloaded.');
+                close();
+            } catch (error) {
+                toast(error.message, 'error');
+            }
+        }, { onCancel: close })
+    });
+}
+
+// A datetime-local value (YYYY-MM-DDTHH:mm) for a date, in the time zone of the browser.
+function localInput(date) {
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+// Compact UTC stamp for a file name, e.g. 20261206T090000.
+function stamp(iso) {
+    return iso.replace(/[-:]/g, '').slice(0, 15);
 }
 
 function verifyButton(output) {

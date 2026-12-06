@@ -105,6 +105,7 @@ Per client IP address and **per instance**: the counters are kept in memory, so 
 | `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/revoke`, `/oauth/introspect`, `/admin/callback` and `/admin/session/refresh` per minute, together. A resource server that introspects tokens for every request should cache the results or get a higher limit. |
 | `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:EmailVerificationPermitsPerMinute` | `5` | 1 to 100000 | Requests for a new email verification link at `/account/email-verification` per minute. Opening the page is not limited. Each User also gets at most `Authora:EmailVerification:MaxEmailsPerHour` links. |
+| `Authora:RateLimiting:AuditExportPermitsPerMinute` | `10` | 1 to 100000 | Requests to `GET /api/audit-events/export` per minute. Each export reads every event of its range, so the limit is low. |
 
 Requests over the limit get `429 Too Many Requests`.
 
@@ -202,6 +203,23 @@ A background service deletes expired data.
 |---|---|---|---|
 | `Authora:Audit:SealInterval` | `00:00:05` | 1 second to 5 minutes | How often new audit events are sealed into the hash chain. |
 | `Authora:Audit:BatchSize` | `1000` | 1 to 10000 | Events sealed or verified per batch. |
+
+## Webhooks
+
+Settings of the webhooks that send audit events to your systems, see [Stream audit events](../how-to/stream-audit-events.md). A webhook is configured in the admin interface or the admin API, not here.
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Webhooks:AllowHttp` | `false` | | Allows `http://` endpoints. For development only: outside `Development`, Authora refuses to start with it on. |
+| `Authora:Webhooks:AllowPrivateNetworks` | `false` | | Allows endpoints in loopback, private, link-local and other non-public addresses, e.g. a SIEM in your own network. Off, such addresses are refused when a webhook is created and when they are called. |
+| `Authora:Webhooks:Timeout` | `00:00:05` | 1 to 30 seconds | How long one delivery may take. A slower endpoint counts as failed. |
+| `Authora:Webhooks:MaxAttempts` | `10` | 1 to 50 | Attempts per delivery before it is given up. |
+| `Authora:Webhooks:MaxAge` | `1.00:00:00` | 1 minute to 7 days | An event is attempted only within this time after it was recorded; afterwards it is given up, even with attempts left. |
+| `Authora:Webhooks:PollInterval` | `00:00:05` | 1 second to 5 minutes | How often each instance queues the new events and sends the due deliveries. |
+| `Authora:Webhooks:BatchSize` | `20` | 1 to 100 | Events or deliveries handled per batch. |
+| `Authora:Webhooks:MaxConsecutiveFailures` | `50` | 1 to 1000 | Deliveries given up in a row before the webhook is disabled. A delivery that succeeds starts the count again. |
+
+The retry delays start at 10 seconds, double with every failure and are capped at one hour. A delivery holds its claim for the timeout plus one minute, so another instance takes it over if the first one stops.
 
 ## Metrics and traces
 

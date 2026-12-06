@@ -7,6 +7,7 @@ using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Application.Webhooks;
 
 namespace Authora.Api.Security;
 
@@ -100,6 +101,14 @@ internal static class ProductionSettingsCheck
         if (bool.TryParse(resourceAllowHttp, out var parsedResourceAllowHttp) && parsedResourceAllowHttp)
         {
             failures.Add($"'{OAuthOptions.SectionName}:{nameof(OAuthOptions.AllowHttpResourceIdentifiers)}' must be false outside Development.");
+        }
+
+        // Events of the audit log, with e-mail addresses and IP addresses, would be sent in plain text.
+        var webhookAllowHttp = configuration[$"{WebhookOptions.SectionName}:{nameof(WebhookOptions.AllowHttp)}"];
+
+        if (bool.TryParse(webhookAllowHttp, out var parsedWebhookAllowHttp) && parsedWebhookAllowHttp)
+        {
+            failures.Add($"'{WebhookOptions.SectionName}:{nameof(WebhookOptions.AllowHttp)}' must be false outside Development.");
         }
 
         // Automatic signing keys are encrypted with Data Protection. Keys kept in the home directory of a container are
