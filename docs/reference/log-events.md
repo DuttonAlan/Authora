@@ -61,6 +61,14 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 14029 | Error | The email "…" is not sent, because the server is stopping and the email queue is closed | Queued after the server began to stop. Not expected, because the server completes its requests before it closes the queue. |
 | 14030 | Error | A password reset request is dropped, because the server is stopping and its queue is closed | As 14029, for a request at `/account/forgot-password`. |
 
+## Invitations
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 1016 | Information | An invitation was sent to User … | The mail server accepted the email. If it did not, 14004 has the reason. |
+| 5032 | Information | User … accepted their invitation and chose a password | Their Email is verified from now on. |
+| 5033 | Warning | An invitation was not accepted: … | 14013 or 14014 has the reason. |
+
 ## Password reset
 
 | Event Id | Level | Message (shortened) | Meaning |

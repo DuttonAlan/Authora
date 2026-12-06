@@ -1151,7 +1151,7 @@ button .icon, a.button .icon {
 }
 
 /* The display of buttons would otherwise win over the hidden attribute. */
-button[hidden], a.button[hidden] {
+button[hidden], a.button[hidden], .field[hidden] {
     display: none;
 }
 

@@ -45,6 +45,7 @@ public sealed class GetUserService(IUserRepository userRepository, IKnownDeviceR
             user.IsEmailVerified,
             user.EmailVerifiedAt,
             user.HasPassword,
+            user.IsInvitationPending,
             user.FirstName,
             user.LastName,
             user.State,

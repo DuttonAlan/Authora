@@ -17,29 +17,39 @@ namespace Authora.Core.Application.Users.Create;
 /// <param name="userRepository">An Instance of a IUserRepository to create a new User.</param>
 /// <param name="passwordHasher">The hasher for the initial password.</param>
 /// <param name="emailVerificationSender">Sends the new User a link to confirm their Email.</param>
+/// <param name="invitationSender">Invites a User created without a password.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 public sealed class CreateUserService(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
     EmailVerificationSender emailVerificationSender,
+    InvitationSender invitationSender,
     IAuditLog auditLog)
 {
     /// <summary>
-    ///     Creates a new User with an initial password. The Email is not verified yet; a verification link is sent in
-    ///     the background if <see cref="EmailVerificationSender.ShouldSendAutomatically"/> allows it.
+    ///     Creates a new User. With an initial password, a verification link is sent in the background if
+    ///     <see cref="EmailVerificationSender.ShouldSendAutomatically"/> allows it. Without one, the User is invited by
+    ///     email to choose it, which also verifies the Email.
     /// </summary>
     /// <param name="request">The request to create the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>The Id of the created User.</returns>
+    /// <returns>The Id of the created User and whether the invitation was sent.</returns>
     /// <exception cref="ConflictException">Thrown when the Email is already used by another User.</exception>
-    /// <exception cref="DomainValidationException">Thrown when a value is invalid or the password does not follow the <see cref="PasswordPolicy"/>.</exception>
-    public async Task<Guid> ExecuteAsync(
+    /// <exception cref="DomainValidationException">Thrown when a value is invalid, the password does not follow the <see cref="PasswordPolicy"/>, or it is missing and email delivery is not configured.</exception>
+    public async Task<CreateUserResponse> ExecuteAsync(
         CreateUserRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        PasswordPolicy.ThrowIfInvalid(request.Password, nameof(request));
+        if (request.Password is not null)
+        {
+            PasswordPolicy.ThrowIfInvalid(request.Password, nameof(request));
+        }
+        else if (!invitationSender.IsAvailable)
+        {
+            throw new DomainValidationException("Enter a password. Inviting the User by email instead needs email delivery, which is not configured.");
+        }
 
         // Checked before hashing, so a conflicting request does not pay for the hash.
         if (await userRepository.EmailExists(User.Normalize(request.Email), cancellationToken))
@@ -47,13 +57,22 @@ public sealed class CreateUserService(
             throw new ConflictException("The Email is already used by another User.");
         }
 
-        var user = User.Create(request.Email, request.FirstName, request.LastName, passwordHasher.Hash(request.Password));
+        var user = request.Password is null
+            ? User.CreateWithoutPassword(request.Email, request.FirstName, request.LastName)
+            : User.Create(request.Email, request.FirstName, request.LastName, passwordHasher.Hash(request.Password));
 
-        auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Created, user.Id));
+        auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Created, user.Id, request.Password is null ? "Invited by email" : null));
 
         await userRepository.CreateUser(user, cancellationToken);
 
-        // After the User is saved, which the token refers to.
+        // The tokens of both links refer to the User, so they are issued after the User is saved.
+        if (request.Password is null)
+        {
+            var invitation = await invitationSender.PrepareAsync(user, cancellationToken);
+
+            return new CreateUserResponse(user.Id, await invitationSender.TrySendAsync(user, invitation, cancellationToken));
+        }
+
         if (emailVerificationSender.ShouldSendAutomatically(user))
         {
             var message = await emailVerificationSender.PrepareAsync(user, cancellationToken);
@@ -61,6 +80,6 @@ public sealed class CreateUserService(
             await emailVerificationSender.QueueAsync(user, message, "the User was created", cancellationToken);
         }
 
-        return user.Id;
+        return new CreateUserResponse(user.Id, InvitationSent: null);
     }
 }

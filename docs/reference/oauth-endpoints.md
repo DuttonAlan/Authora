@@ -27,6 +27,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET /account/external/{slug}/callback` | Provider (browser) | Redirect URI of Authora at the provider: completes the sign-in, the sign-up or the link. |
 | `GET/POST /account/logout` | Browser | Sign-out page. Ends the Session at Authora. |
 | `GET/POST /account/password` | Browser | A signed-in User changes their own password. See [Password change](#password-change). |
+| `GET/POST /account/invitation` | Browser | The page of an invitation, where a new User chooses their password. See [Invitations](#invitations). |
 | `GET/POST /account/forgot-password` | Browser | A User who forgot their password asks for a reset link by email. See [Password reset](#password-reset). |
 | `GET/POST /account/reset-password` | Browser | The page of a reset link, where the User chooses a new password. See [Password reset](#password-reset). |
 | `GET/POST /account/consents` | Browser | *Connected applications*: a signed-in User sees and withdraws their Consents. See [Consent](#consent). |
@@ -334,6 +335,20 @@ A User without a password, e.g. one who signed up through an external identity p
 - If email delivery is configured, the User gets an email about the change. A failed delivery does not undo the change (log event 5011).
 - Recorded as audit event `account.password-changed`.
 
+## Invitations
+
+A User created without a password gets an email with a link to `/account/invitation?token=…`, where they choose it. They then sign in as usual.
+
+- Needs email delivery. The email is sent before the admin API answers, so the administrator sees if it failed.
+- Choosing the password also verifies the Email, because the link only goes to that address. No separate verification link is sent.
+- The link works for `Authora:Invitations:LinkLifetime` (7 days) and only once. A newer invitation replaces older ones, and a link stops working if the User's Email or security stamp changes (password set, deactivation, "sign out everywhere"). Assigning Roles or Groups does not affect it. Opening the link does not use it up, so mail scanners that follow links do not break it.
+- If an administrator changes the Email of an invited User, a new invitation goes to the new address.
+- An invited User can also choose a password with **Forgot password?**. The Email then stays unverified until they confirm it.
+- An account at an identity provider can be linked only after the first sign-in with the password.
+- An invited administrator counts as an administrator only once they have a password, so the last one who can sign in cannot be removed before that.
+- Submissions share the rate limit of the password reset pages.
+- Recorded as audit events `user.invitation-sent` and `account.invitation-accepted`.
+
 ## Password reset
 
 A User who forgot their password follows **Forgot password?** on the sign-in page to `/account/forgot-password` and enters their Email. The link in the email opens `/account/reset-password?token=…`, where they choose a new password. Administrators can send the same link with `POST /api/users/{id}/password-reset`, see [Admin API](admin-api.md#users). Settings: [Password reset](configuration.md#password-reset).
@@ -360,7 +375,7 @@ A signed-in User manages their own name and Email at `/account`.
 
 A User confirms that they receive email at their address with a link to `/account/verify-email?token=…`. Once confirmed, `email_verified` is `true` in ID Tokens and at UserInfo, see [OpenID Connect](openid-connect.md#scopes-and-claims). Settings: [Email verification](configuration.md#email-verification).
 
-- With email delivery configured, the link is sent in the background when an administrator creates a User and when they change a User's Email to a different address, unless `Authora:EmailVerification:SendAutomatically` is `false` or the User is deactivated. A delivery failure does not fail the change; it is only logged (log event 14004). Administrators can send another link with `POST /api/users/{id}/email-verification`, or mark the address as verified without a link with `POST /api/users/{id}/email-verified`, see [Admin API](admin-api.md#users).
+- With email delivery configured, the link is sent in the background when an administrator creates a User with a password and when they change a User's Email to a different address, unless `Authora:EmailVerification:SendAutomatically` is `false` or the User is deactivated. A delivery failure does not fail the change; it is only logged (log event 14004). Administrators can send another link with `POST /api/users/{id}/email-verification`, or mark the address as verified without a link with `POST /api/users/{id}/email-verified`, see [Admin API](admin-api.md#users).
 - A signed-in User whose Email is not verified requests a new link at `/account/email-verification`. `/account` and the page after a sign-in without a return URL (`/account/login`) show a notice with a **Send a new link** button that submits to it. The email is sent before the page answers, so a delivery failure is shown; earlier links stop working. Offered only with email delivery configured; otherwise there is no notice and the page returns `404`.
 - At most `Authora:EmailVerification:MaxEmailsPerHour` (3) links per User and hour, counting links sent automatically or by an administrator; further requests send nothing and say so. Requests also have their own rate limit per IP address (`Authora:RateLimiting:EmailVerificationPermitsPerMinute`, 5).
 - Changing the Email to a different address, by an administrator or by the User at `/account/email`, makes it unverified again; a change of upper and lower case only keeps the verification. Deleting a User removes it.

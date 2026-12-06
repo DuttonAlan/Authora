@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.AcceptInvitation;
 using Authora.Core.Application.Account.AddPassword;
 using Authora.Core.Application.Account.ChangeEmail;
 using Authora.Core.Application.Account.ChangePassword;
@@ -177,6 +178,7 @@ using Authora.Core.Application.Users.RemoveRole;
 using Authora.Core.Application.Users.ResetMfa;
 using Authora.Core.Application.Users.RevokeSessions;
 using Authora.Core.Application.Users.SendEmailVerification;
+using Authora.Core.Application.Users.SendInvitation;
 using Authora.Core.Application.Users.SendPasswordReset;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Application.Users.Unlock;
@@ -204,6 +206,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SignInOptions>, SignInOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<PasswordResetOptions>, PasswordResetOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>());
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<InvitationOptions>, InvitationOptionsValidator>());
         serviceCollection.AddTransient<AddPasswordService>();
         serviceCollection.AddTransient<ChangeEmailService>();
         serviceCollection.AddTransient<ChangePasswordService>();
@@ -226,6 +229,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<StartStepUpService>();
         serviceCollection.AddTransient<ValidateSessionService>();
         serviceCollection.AddTransient<VerifyEmailService>();
+        serviceCollection.AddTransient<AcceptInvitationService>();
 
         serviceCollection.AddSingleton<AuthoraMetrics>();
 
@@ -409,6 +413,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<DeactivateUserService>();
         serviceCollection.AddTransient<DeleteUserService>();
         serviceCollection.AddTransient<EmailVerificationSender>();
+        serviceCollection.AddTransient<InvitationSender>();
         serviceCollection.AddTransient<GetEffectivePermissionsService>();
         serviceCollection.AddTransient<GetCurrentUserService>();
         serviceCollection.AddTransient<GetUserService>();
@@ -426,6 +431,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<GetUserExternalIdentitiesService>();
         serviceCollection.AddTransient<RevokeUserSessionsService>();
         serviceCollection.AddTransient<SendEmailVerificationService>();
+        serviceCollection.AddTransient<SendInvitationService>();
         serviceCollection.AddTransient<SendPasswordResetService>();
         serviceCollection.AddTransient<SetPasswordService>();
         serviceCollection.AddTransient<UnlockUserService>();

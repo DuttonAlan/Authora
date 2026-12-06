@@ -44,6 +44,30 @@ public static class EmailTemplates
     }
 
     /// <summary>
+    ///     The email that invites a new User to choose their password.
+    /// </summary>
+    /// <param name="user">The invited User.</param>
+    /// <param name="issuer">The address of Authora, so the User knows what the account is for.</param>
+    /// <param name="link">The link that contains the one-time token.</param>
+    /// <param name="validFor">How long the link works.</param>
+    /// <returns>The email to send to the User.</returns>
+    /// <exception cref="ArgumentException">Thrown when the link is not an absolute HTTP(S) URL.</exception>
+    public static EmailMessage Invitation(User user, string issuer, Uri link, TimeSpan validFor)
+    {
+        return Build(
+            user,
+            link,
+            subject: "Set up your account",
+            intro: $"an account was created for you at {issuer}. You sign in with {user?.Email}. To choose your password, "
+                + $"open this link within {FormatDuration(validFor)}:",
+            buttonText: "Choose a password",
+            outro: "If you did not expect this email, ignore it.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.Invitation
+        };
+    }
+
+    /// <summary>
     ///     The email with a link to confirm the User's address.
     /// </summary>
     /// <param name="user">The User whose address is confirmed, with that address.</param>
@@ -136,13 +160,18 @@ public static class EmailTemplates
     }
 
     /// <summary>
-    ///     Formats a duration for an email, e.g. <c>30 minutes</c> or <c>24 hours</c>.
+    ///     Formats a duration for an email, e.g. <c>30 minutes</c>, <c>24 hours</c> or <c>7 days</c>.
     /// </summary>
     /// <param name="duration">The duration, at least one minute.</param>
-    /// <returns>The duration in whole hours if it is a multiple of an hour, otherwise in minutes.</returns>
+    /// <returns>The duration in days from two whole days on, in hours if it is a multiple of an hour, otherwise in minutes.</returns>
     public static string FormatDuration(TimeSpan duration)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.FromMinutes(1));
+
+        if (duration.Ticks % TimeSpan.TicksPerDay == 0 && duration.Days > 1)
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"{duration.Days} days");
+        }
 
         if (duration.Ticks % TimeSpan.TicksPerHour == 0)
         {

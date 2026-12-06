@@ -104,7 +104,7 @@ Per client IP address (for IPv6 per /64 network, because one connection usually 
 | `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, second factors at `/account/second-factor`, password changes at `/account/password`, Email changes at `/account/email` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove` and `/account/security/recovery-codes` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
 | `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/par`, `/oauth/revoke`, `/admin/signin`, `/admin/callback` and `/admin/session/refresh` per minute, together. |
 | `Authora:RateLimiting:IntrospectionPermitsPerMinute` | `6000` | 1 to 100000 | Requests to `/oauth/introspect` per minute. Counted separately, so a busy API cannot block the sign-ins of an application on the same server. |
-| `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
+| `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password`, `/account/invitation` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:EmailVerificationPermitsPerMinute` | `5` | 1 to 100000 | Requests for a new email verification link at `/account/email-verification` per minute. Opening the page is not limited. Each User also gets at most `Authora:EmailVerification:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:AuditExportPermitsPerMinute` | `10` | 1 to 100000 | Requests to `GET /api/audit-events/export` per minute. Each export reads every event of its range, so the limit is low. |
 
@@ -148,6 +148,14 @@ Authora sends email through an SMTP server, for links with one-time tokens such 
 
 The certificate of the SMTP server is always validated; there is no setting to turn that off. Every email has a plain-text and an HTML version.
 
+## Invitations
+
+New Users created without a password get a link to `{Issuer}/account/invitation`, where they choose it (see [Invitations](oauth-endpoints.md#invitations)). Needs email delivery (`Authora:Email:Host`); without it, administrators enter an initial password.
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Invitations:LinkLifetime` | `7.00:00:00` | 1 hour to 30 days | How long an invitation works. A newer one of the same User replaces an older one right away. |
+
 ## Password reset
 
 Users who forgot their password ask for a reset link on the sign-in page, and administrators can send one from the admin API. Both need email delivery (`Authora:Email:Host`). The link points to `{Issuer}/account/reset-password` and works once.
@@ -164,7 +172,7 @@ Users confirm their Email with a link to `{Issuer}/account/verify-email`, which 
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:EmailVerification:SendAutomatically` | `true` | | Whether a link is sent in the background when a User is created or their Email changes to a different address. With `false`, administrators send links with `POST /api/users/{id}/email-verification`. |
+| `Authora:EmailVerification:SendAutomatically` | `true` | | Whether a link is sent in the background when a User is created with a password or their Email changes to a different address. With `false`, administrators send links with `POST /api/users/{id}/email-verification`. |
 | `Authora:EmailVerification:LinkLifetime` | `1.00:00:00` | 1 minute to 24 hours | How long a verification link works. A newer link of the same User replaces an older one right away. |
 | `Authora:EmailVerification:MaxEmailsPerHour` | `3` | 1 to 100 | How many links a signed-in User can request for themselves at `/account/email-verification` or by changing their Email at `/account/email` per hour. Links sent automatically or by an administrator in that hour count too, but are never held back. |
 

@@ -53,13 +53,14 @@ public sealed class CreateUserTests(AuthoraApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task CreateWithoutPassword_IsBadRequest()
+    public async Task CreateWithEmptyPassword_IsBadRequest()
     {
         using var response = await PostAsync(new
         {
             Email = $"{Guid.NewGuid():N}@example.com",
             FirstName = "Jane",
             LastName = "Doe",
+            Password = "",
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

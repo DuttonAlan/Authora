@@ -121,7 +121,8 @@ public interface IUserRepository
     public Task<ITransaction> BeginPrivilegeChangeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Counts the Users that have the given Role and can sign in, excluding one User.
+    ///     Counts the Users that have the given Role and can sign in, excluding one User. Invited Users count only
+    ///     once they chose a password.
     /// </summary>
     /// <param name="roleId">Id of the Role.</param>
     /// <param name="excludedUserId">Id of the User that is not counted.</param>

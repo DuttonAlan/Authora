@@ -21,7 +21,7 @@ public sealed class EmailToken
     /// <summary>
     ///     Longest allowed lifetime of an email token.
     /// </summary>
-    public static readonly TimeSpan MaxLifetime = TimeSpan.FromDays(1);
+    public static readonly TimeSpan MaxLifetime = TimeSpan.FromDays(30);
 
     private EmailToken()
     {

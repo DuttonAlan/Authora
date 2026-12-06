@@ -16,16 +16,19 @@ namespace Authora.Core.Application.Users.Update;
 /// </summary>
 /// <remarks>
 ///     A new Email is no longer verified, and a verification link is sent to it in the background if
-///     <see cref="EmailVerificationSender.ShouldSendAutomatically"/> allows it.
+///     <see cref="EmailVerificationSender.ShouldSendAutomatically"/> allows it. An invited User gets a new invitation
+///     instead, because the one sent to the old address stops working.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to update a User.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="emailVerificationSender">Sends a link to confirm a new Email.</param>
+/// <param name="invitationSender">Sends an invited User a new invitation.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 public sealed class UpdateUserService(
     IUserRepository userRepository,
     PrivilegeGuard privilegeGuard,
     EmailVerificationSender emailVerificationSender,
+    InvitationSender invitationSender,
     IAuditLog auditLog)
 {
     /// <summary>
@@ -46,6 +49,7 @@ public sealed class UpdateUserService(
     {
         User user;
         EmailMessage? verification = null;
+        EmailMessage? invitation = null;
 
         await using (var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken))
         {
@@ -101,12 +105,23 @@ public sealed class UpdateUserService(
             await userRepository.SaveChangesAsync(cancellationToken);
 
             // Joins the transaction, so the link is only issued if the change is committed.
-            if (emailChanged && emailVerificationSender.ShouldSendAutomatically(user))
+            if (emailChanged && user.IsInvitationPending)
+            {
+                invitation = invitationSender.IsAvailable && user.CanSignIn
+                    ? await invitationSender.PrepareAsync(user, cancellationToken)
+                    : null;
+            }
+            else if (emailChanged && emailVerificationSender.ShouldSendAutomatically(user))
             {
                 verification = await emailVerificationSender.PrepareAsync(user, cancellationToken);
             }
 
             await transaction.CommitAsync(cancellationToken);
+        }
+
+        if (invitation is not null)
+        {
+            await invitationSender.TrySendAsync(user, invitation, cancellationToken);
         }
 
         if (verification is not null)

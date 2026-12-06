@@ -168,6 +168,9 @@ builder.Services.AddOptions<PasswordResetOptions>()
 builder.Services.AddOptions<EmailVerificationOptions>()
     .Bind(builder.Configuration.GetSection(EmailVerificationOptions.SectionName))
     .ValidateOnStart();
+builder.Services.AddOptions<InvitationOptions>()
+    .Bind(builder.Configuration.GetSection(InvitationOptions.SectionName))
+    .ValidateOnStart();
 builder.Services.AddOptions<BootstrapOptions>()
     .Bind(builder.Configuration.GetSection(BootstrapOptions.SectionName))
     .ValidateOnStart();

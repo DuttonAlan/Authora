@@ -522,6 +522,9 @@ public sealed class AuthoraMetrics
         /// <summary>An email verification link.</summary>
         public const string EmailVerification = "email_verification";
 
+        /// <summary>An invitation of a new User.</summary>
+        public const string Invitation = "invitation";
+
         /// <summary>The notice that the password was changed.</summary>
         public const string PasswordChanged = "password_changed";
 

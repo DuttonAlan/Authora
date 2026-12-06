@@ -15,4 +15,5 @@ namespace Authora.Core.Application.Users.GetAll;
 /// <param name="LastName" example="Doe">Last Name of the User.</param>
 /// <param name="State" example="Active">State of the User.</param>
 /// <param name="HasPassword" example="true">Whether the User has a password; false for a User who signed up through an external identity provider and has not set one.</param>
-public sealed record GetAllUsersResponse(Guid Id, string Email, string FirstName, string LastName, UserState State, bool HasPassword);
+/// <param name="InvitationPending" example="false">Whether the User was invited by email and has not chosen a password yet.</param>
+public sealed record GetAllUsersResponse(Guid Id, string Email, string FirstName, string LastName, UserState State, bool HasPassword, bool InvitationPending);

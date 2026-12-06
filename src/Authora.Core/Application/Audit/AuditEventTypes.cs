@@ -73,6 +73,13 @@ public static class AuditEventTypes
         public const string PasswordReset = "account.password-reset";
 
         /// <summary>
+        ///     An invited User chose their password, which also verified their Email
+        ///     (<see cref="Domain.Enums.AuditOutcome.Succeeded"/>), or the link was not accepted
+        ///     (<see cref="Domain.Enums.AuditOutcome.Failed"/>, with the reason in the Details).
+        /// </summary>
+        public const string InvitationAccepted = "account.invitation-accepted";
+
+        /// <summary>
         ///     A User confirmed their Email with a verification link (<see cref="Domain.Enums.AuditOutcome.Succeeded"/>),
         ///     or the link was not accepted (<see cref="Domain.Enums.AuditOutcome.Failed"/>, with the reason in the
         ///     Details).
@@ -284,6 +291,12 @@ public static class AuditEventTypes
         ///     once the mail server accepted it), or the email could not be sent (<see cref="Domain.Enums.AuditOutcome.Failed"/>).
         /// </summary>
         public const string PasswordResetSent = "user.password-reset-sent";
+
+        /// <summary>
+        ///     An invitation was sent to a new User (<see cref="Domain.Enums.AuditOutcome.Succeeded"/> once the mail
+        ///     server accepted it), or it could not be sent (<see cref="Domain.Enums.AuditOutcome.Failed"/>).
+        /// </summary>
+        public const string InvitationSent = "user.invitation-sent";
 
         /// <summary>
         ///     A verification link was sent to the Email of a User. Sent by an administrator: Succeeded once the mail

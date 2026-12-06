@@ -37,7 +37,8 @@ public sealed class GetAllUsersService(IUserRepository userRepository)
                 user.FirstName,
                 user.LastName,
                 user.State,
-                user.HasPassword))
+                user.HasPassword,
+                user.IsInvitationPending))
             .ToList();
 
         return new PagedResponse<GetAllUsersResponse>(items, users.Total);

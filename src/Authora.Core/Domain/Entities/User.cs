@@ -157,6 +157,12 @@ public sealed class User
     public bool CanSignIn => State is UserState.Active or UserState.Inactive;
 
     /// <summary>
+    ///     Whether the User was invited and has not chosen a password yet: they have none and never signed in. Users who
+    ///     signed up through an external identity provider have no password either, but signed in when they were created.
+    /// </summary>
+    public bool IsInvitationPending => PasswordHash is null && LastLoginAt is null && State != UserState.Deleted;
+
+    /// <summary>
     ///     Creates a new <see cref="UserState.Active"/> User.
     /// </summary>
     /// <param name="email">The Email of the User.</param>
@@ -180,8 +186,8 @@ public sealed class User
     }
 
     /// <summary>
-    ///     Creates a new <see cref="UserState.Active"/> User without a password, e.g. on the first sign-in through an
-    ///     external identity provider. The User signs in through the linked account until they set a password.
+    ///     Creates a new <see cref="UserState.Active"/> User without a password: one who signs up through an external
+    ///     identity provider and uses the linked account until they set a password, or one who is invited by email.
     /// </summary>
     /// <param name="email">The Email of the User.</param>
     /// <param name="firstName">The First Name of the User.</param>

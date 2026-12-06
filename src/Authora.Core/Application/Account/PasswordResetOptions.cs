@@ -2,8 +2,6 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
-using Authora.Core.Domain.Entities;
-
 namespace Authora.Core.Application.Account;
 
 /// <summary>
@@ -33,7 +31,7 @@ public sealed class PasswordResetOptions
     /// <summary>
     ///     Upper limit of <see cref="LinkLifetime"/>.
     /// </summary>
-    public static readonly TimeSpan MaxLinkLifetime = EmailToken.MaxLifetime;
+    public static readonly TimeSpan MaxLinkLifetime = TimeSpan.FromDays(1);
 
     /// <summary>
     ///     Whether Users can ask for a reset link on the sign-in page ("Forgot password?"). Defaults to
