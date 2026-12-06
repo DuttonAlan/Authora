@@ -9,22 +9,15 @@ titleTemplate: Self-hosted OAuth 2.1 and OpenID Connect
 
 <HomeHero />
 
-<HomeMarquee />
-
-<HomeStats />
-
 <HomeAudiences />
 
 <section class="home-section home-quickstart" aria-labelledby="quickstart-heading">
 <div class="home-container quickstart-grid">
-<div v-reveal class="quickstart-intro">
-<p class="home-eyebrow">Quickstart</p>
-<h2 id="quickstart-heading" class="home-heading">Run it in <span class="home-gradient">minutes</span></h2>
+<div class="quickstart-intro">
+<h2 id="quickstart-heading" class="home-heading">Run it in minutes</h2>
 <p class="home-subheading">One container and one PostgreSQL database. You need Docker and OpenSSL.</p>
 </div>
-<div v-reveal="1" class="quickstart-code home-terminal">
-<div class="home-terminal-bar" aria-hidden="true"><span></span><span></span><span></span><p>~/authora</p></div>
-<div class="vp-doc">
+<div class="quickstart-code vp-doc">
 
 ```sh
 git clone https://github.com/DuttonAlan/Authora.git && cd Authora
@@ -40,7 +33,6 @@ docker compose up --build
 ```
 
 </div>
-</div>
 <div class="quickstart-next vp-doc">
 
 Then open <https://localhost:8443/admin/>, accept the self-signed certificate, and sign in with the administrator from `.env`. The [Getting started tutorial](tutorials/getting-started.md) walks through each step.
@@ -53,8 +45,6 @@ For production, use the published images `ghcr.io/duttonalan/authora` and `ghcr.
 
 <HomeStandards />
 
-<HomeScope />
+<HomeFaq />
 
 <HomeDocs />
-
-<HomeCta />

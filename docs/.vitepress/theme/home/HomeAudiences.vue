@@ -4,7 +4,6 @@ import { withBase } from 'vitepress'
 
 const audiences = [
   {
-    icon: 'app',
     title: 'For your applications',
     summary: 'Standard OAuth 2.1 and OpenID Connect, so the client libraries you already use work with it.',
     items: [
@@ -18,7 +17,6 @@ const audiences = [
     link: { text: 'Connect an application', href: '/how-to/connect-an-application' },
   },
   {
-    icon: 'admin',
     title: 'For administrators',
     summary: 'A browser interface at /admin, and a REST API for everything in it.',
     items: [
@@ -32,7 +30,6 @@ const audiences = [
     link: { text: 'Manage users and access', href: '/how-to/manage-users-and-access' },
   },
   {
-    icon: 'ops',
     title: 'For operators',
     summary: 'Two container images and a PostgreSQL database. Nothing else to run.',
     items: [
@@ -50,26 +47,14 @@ const audiences = [
 <template>
   <section class="home-section" aria-labelledby="audiences-heading">
     <div class="home-container">
-      <p v-reveal class="home-eyebrow">Features</p>
-      <h2 id="audiences-heading" v-reveal class="home-heading">What Authora <span class="home-gradient">does</span></h2>
+      <h2 id="audiences-heading" class="home-heading">What Authora does</h2>
       <p class="home-subheading">
         One server covers the whole sign-in of a small project, from the app that asks for a token to the person
         who keeps it running.
       </p>
 
       <div class="audiences">
-        <article
-          v-for="(audience, index) in audiences"
-          :key="audience.title"
-          v-reveal="index"
-          v-spotlight
-          class="audience home-card"
-        >
-          <span class="icon" aria-hidden="true">
-            <svg v-if="audience.icon === 'app'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 9-3 3 3 3" /><path d="m16 9 3 3-3 3" /><path d="m13.5 6-3 12" /></svg>
-            <svg v-else-if="audience.icon === 'admin'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18.5 14a6.5 6.5 0 0 1 3 6" /></svg>
-            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01" /><path d="M7 16.5h.01" /></svg>
-          </span>
+        <article v-for="audience in audiences" :key="audience.title" class="audience">
           <h3>{{ audience.title }}</h3>
           <p class="summary">{{ audience.summary }}</p>
           <ul role="list">
@@ -85,8 +70,8 @@ const audiences = [
 <style scoped>
 .audiences {
   display: grid;
-  gap: 20px;
-  margin-top: 40px;
+  gap: var(--home-block);
+  margin-top: var(--home-block);
 }
 
 .audience {
@@ -94,31 +79,13 @@ const audiences = [
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  padding: 28px;
-}
-
-.icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 8px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--authora-c-grad-1), var(--authora-c-grad-3));
-  box-shadow: 0 8px 24px -8px var(--authora-c-brand-glow);
-  color: #fff;
-}
-
-.icon svg {
-  width: 22px;
-  height: 22px;
 }
 
 h3 {
   margin: 0;
   color: var(--vp-c-text-1);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 28px;
 }
@@ -152,10 +119,10 @@ li::before {
   position: absolute;
   top: 9px;
   left: 2px;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background-color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-text-3);
 }
 
 .home-link {
@@ -165,7 +132,7 @@ li::before {
 @media (min-width: 768px) {
   .audiences {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    column-gap: 40px;
   }
 }
 </style>

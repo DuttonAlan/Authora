@@ -1,49 +1,50 @@
 /*
  * Homepage layout, shared by the components in this folder and the quickstart in index.md.
- * Colors come from VitePress's tokens (indigo brand, neutral greys) plus one signal color:
- * teal, from the logo, marks what is protected or verified (the sign-in step, passing tests).
+ * Minimal on purpose: greyscale, no motion, no boxes. Whitespace separates the sections, and one left edge
+ * runs from the hero to the last section. The documentation pages keep VitePress's indigo brand colour.
  * Type is Inter, which VitePress bundles, so the site loads no fonts from third parties.
- * The gradient runs from the brand indigo to the logo's teal; it marks emphasis, never meaning.
  */
 
-/* Lets the hero card's gradient border turn (an angle can only be animated once it is registered). */
-@property --authora-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
+/*
+ * One spacing scale for the whole page:
+ * --home-section above and below every section, --home-block between a heading block and what follows it
+ * and between items of a grid, --home-column between side-by-side columns on wide screens.
+ */
+.VPContent.is-home {
+  --home-section: 64px;
+  --home-block: 32px;
+  --home-column: 64px;
+
+  /* Greyscale: links and the primary button use the text colour. */
+  --vp-c-brand-1: var(--vp-c-text-1);
+  --vp-c-brand-2: var(--vp-c-text-2);
+  --vp-button-brand-bg: var(--vp-c-text-1);
+  --vp-button-brand-border: var(--vp-c-text-1);
+  --vp-button-brand-text: var(--vp-c-bg);
+  --vp-button-brand-hover-bg: var(--vp-c-text-2);
+  --vp-button-brand-hover-border: var(--vp-c-text-2);
+  --vp-button-brand-hover-text: var(--vp-c-bg);
+  --vp-button-brand-active-bg: var(--vp-c-text-2);
+  --vp-button-brand-active-border: var(--vp-c-text-2);
+  --vp-button-brand-active-text: var(--vp-c-bg);
 }
 
-:root {
-  --authora-c-grad-1: #3451b2;
-  --authora-c-grad-2: #6d5bd0;
-  --authora-c-grad-3: #0f9488;
-  --authora-c-brand-glow: rgba(52, 81, 178, 0.35);
-  --authora-c-grid: rgba(60, 60, 67, 0.07);
-  --authora-c-glass: rgba(255, 255, 255, 0.6);
-  --authora-c-glass-border: rgba(60, 60, 67, 0.12);
-  --authora-c-card: rgba(255, 255, 255, 0.75);
-  --authora-c-spot: rgba(52, 81, 178, 0.08);
-  --authora-aurora-opacity: 0.22;
-
-  --authora-c-safe: #0f766e; /* 5.1:1 on --vp-c-bg-soft #f6f6f7 */
-  --authora-c-safe-text: #115e59; /* 6.3:1 on --authora-c-safe-soft */
-  --authora-c-safe-soft: rgba(15, 118, 110, 0.08);
+@media (min-width: 960px) {
+  .VPContent.is-home {
+    --home-section: 80px;
+  }
 }
 
-.dark {
-  --authora-c-grad-1: #7c9cff;
-  --authora-c-grad-2: #b392f0;
-  --authora-c-grad-3: #5eead4;
-  --authora-c-brand-glow: rgba(62, 99, 221, 0.5);
-  --authora-c-grid: rgba(255, 255, 255, 0.05);
-  --authora-c-glass: rgba(32, 33, 39, 0.55);
-  --authora-c-glass-border: rgba(255, 255, 255, 0.1);
-  --authora-c-card: rgba(27, 27, 31, 0.72);
-  --authora-c-spot: rgba(124, 156, 255, 0.12);
-  --authora-aurora-opacity: 0.38;
-  --authora-c-safe: #5eead4; /* 10.9:1 on --vp-c-bg-soft #202127 */
-  --authora-c-safe-text: #99f6e4; /* 10.6:1 on --authora-c-safe-soft */
-  --authora-c-safe-soft: rgba(94, 234, 212, 0.08);
+/*
+ * No search box on the homepage, which is a landing page; the documentation pages keep it.
+ * The component stays mounted, so ⌘K / Ctrl+K still opens the search here.
+ */
+.VPNavBar.home .VPNavBarSearch {
+  display: none;
+}
+
+.VPContent.is-home .VPButton {
+  border-radius: 8px;
 }
 
 .home-container {
@@ -66,22 +67,15 @@
 }
 
 .home-section {
-  padding: 64px 0;
-  border-top: 1px solid var(--vp-c-divider);
-}
-
-@media (min-width: 960px) {
-  .home-section {
-    padding: 96px 0;
-  }
+  padding: var(--home-section) 0;
 }
 
 .home-heading {
   margin: 0;
   color: var(--vp-c-text-1);
   font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-  font-weight: 700;
-  letter-spacing: -0.022em;
+  font-weight: 500;
+  letter-spacing: -0.025em;
   line-height: 1.2;
   text-wrap: balance;
 }
@@ -96,7 +90,7 @@
 
 .home-link {
   align-self: flex-start;
-  color: var(--vp-c-brand-1);
+  color: var(--vp-c-text-1);
   font-size: 15px;
   font-weight: 500;
   line-height: 22px;
@@ -109,137 +103,13 @@
 }
 
 .home-link:hover {
-  color: var(--vp-c-brand-2);
+  color: var(--vp-c-text-2);
 }
 
-/*
- * Cards: a soft border and a light that follows the pointer (v-spotlight sets --spot-x/--spot-y),
- * with a gradient edge on hover.
- */
-.home-card {
-  position: relative;
-  isolation: isolate;
-  border: 1px solid var(--vp-c-divider);
-  border-radius: 20px;
-  background-color: var(--vp-c-bg-soft);
-  transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
-}
-
-.home-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 0%), var(--authora-c-spot), transparent 70%);
-  opacity: 0;
-  transition: opacity 0.3s;
-  pointer-events: none;
-}
-
-.home-card:hover {
-  border-color: color-mix(in srgb, var(--vp-c-brand-1) 45%, var(--vp-c-divider));
-  box-shadow: 0 20px 50px -24px var(--authora-c-brand-glow);
-}
-
-.home-card:hover::before {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .home-card:hover {
-    transform: translateY(-3px);
-  }
-}
-
-.home-card:focus-visible {
-  outline: 2px solid var(--vp-c-brand-1);
-  outline-offset: 2px;
-}
-
-/* Scroll reveal: v-reveal adds .reveal only when motion is welcome, then .is-visible once in view. */
-.reveal {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms),
-    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms);
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: none;
-}
-
-/* A gradient word in a section heading. */
-.home-gradient {
-  background: linear-gradient(100deg, var(--authora-c-grad-1), var(--authora-c-grad-3));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-/* An eyebrow above section headings. */
-.home-eyebrow {
-  margin: 0 0 12px;
-  color: var(--vp-c-brand-1);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  line-height: 20px;
-  text-transform: uppercase;
-}
-
-/* The quickstart's commands sit in a terminal window. */
-.home-terminal {
-  overflow: hidden;
-  border: 1px solid var(--authora-c-glass-border);
-  border-radius: 16px;
-  background: var(--vp-code-block-bg);
-  box-shadow: 0 30px 80px -30px var(--authora-c-brand-glow);
-}
-
-.home-terminal-bar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--vp-c-divider);
-}
-
-.home-terminal-bar span {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #ff5f57;
-}
-
-.home-terminal-bar span:nth-child(2) {
-  background: #febc2e;
-}
-
-.home-terminal-bar span:nth-child(3) {
-  background: #28c840;
-}
-
-.home-terminal-bar p {
-  flex: 1;
-  margin: 0 0 0 -52px;
-  color: var(--vp-c-text-3);
-  font-family: var(--vp-font-family-mono);
-  font-size: 12px;
-  line-height: 16px;
-  text-align: center;
-}
-
-.home-terminal .vp-doc div[class*='language-'] {
-  border-radius: 0 !important;
-}
-
-/* Quickstart: intro and next steps beside the commands on wide screens, in reading order on narrow ones. */
+/* Quickstart: intro, commands and next steps stacked, so the commands get the full width and show whole. */
 .quickstart-grid {
   display: grid;
-  gap: 24px;
+  gap: var(--home-block);
 }
 
 .quickstart-grid > * {
@@ -249,35 +119,24 @@
 /* VitePress pulls code blocks to the screen edge on phones; here the block stays inside the gutter. */
 .home-quickstart .vp-doc div[class*='language-'] {
   margin: 0;
-  border-radius: 12px;
+  border-radius: 8px;
+}
+
+/* The commands in one colour. */
+.home-quickstart .vp-doc .shiki span {
+  color: var(--vp-c-text-1) !important;
+}
+
+.home-quickstart .vp-doc :not(pre) > code {
+  color: var(--vp-c-text-1);
+}
+
+.quickstart-next {
+  max-width: 40rem;
 }
 
 .quickstart-next p {
   margin: 0 0 12px;
   font-size: 15px;
   line-height: 24px;
-}
-
-@media (min-width: 960px) {
-  .quickstart-grid {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    grid-template-areas:
-      'intro code'
-      'next code';
-    grid-template-rows: auto 1fr;
-    column-gap: 64px;
-  }
-
-  .quickstart-intro {
-    grid-area: intro;
-  }
-
-  .quickstart-code {
-    grid-area: code;
-    align-self: start;
-  }
-
-  .quickstart-next {
-    grid-area: next;
-  }
 }
