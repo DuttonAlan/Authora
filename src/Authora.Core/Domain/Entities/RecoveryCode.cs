@@ -18,9 +18,6 @@ namespace Authora.Core.Domain.Entities;
 /// </remarks>
 public sealed class RecoveryCode
 {
-    /// <summary>
-    ///     Used by EF Core to materialize a recovery code from the database.
-    /// </summary>
     private RecoveryCode()
     {
     }

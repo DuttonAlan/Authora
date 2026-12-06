@@ -7,6 +7,7 @@ using System.Text;
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
@@ -60,6 +61,7 @@ namespace Authora.Core.Application.ExternalSignIn.Complete;
 /// <param name="administratorMfaPolicy">Decides whether a User without a second factor must set one up right away.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout, the Session and the link.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer of Authora, for the Redirect URI.</param>
+/// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
 /// <param name="signInOptions">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record sign-ins, links and failures.</param>
 /// <param name="metrics">Counts sign-ins.</param>
@@ -79,12 +81,12 @@ public sealed class CompleteExternalSignInService(
     AdministratorMfaPolicy administratorMfaPolicy,
     TimeProvider timeProvider,
     IOptions<OAuthOptions> oauthOptions,
+    SignInLockout lockout,
     IOptions<SignInOptions> signInOptions,
     IAuditLog auditLog,
     AuthoraMetrics metrics,
     ILogger<CompleteExternalSignInService> logger)
 {
-    // Longest error code of a provider that is recorded; longer values are cut.
     private const int MaxErrorLength = 64;
 
     /// <summary>
@@ -237,7 +239,7 @@ public sealed class CompleteExternalSignInService(
             return await FailAsync(provider, provider.Slug, flow, identity.UserId, "The User cannot sign in", cancellationToken);
         }
 
-        if (user.IsLockedOut(now))
+        if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {
             return await FailAsync(provider, provider.Slug, flow, user.Id, "The User is locked out", cancellationToken);
         }
@@ -442,6 +444,8 @@ public sealed class CompleteExternalSignInService(
             $"Session {session.Id} ({session.AuthenticationMethod}), identity provider '{provider.Slug}' ({provider.Id})"));
 
         await sessionRepository.CreateSession(session, cancellationToken);
+
+        await lockout.RememberDeviceAsync(user.Id, now, cancellationToken);
 
         logger.ExternalSignedIn(user.Id, provider.Slug, session.Id);
 

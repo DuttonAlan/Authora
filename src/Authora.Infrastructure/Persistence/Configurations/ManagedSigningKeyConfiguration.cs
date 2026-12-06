@@ -28,7 +28,6 @@ public sealed class ManagedSigningKeyConfiguration : IEntityTypeConfiguration<Ma
             .IsRequired()
             .HasMaxLength(ManagedSigningKey.KeyIdMaxLength);
 
-        // A kid names one key in the JWKS and in token headers.
         builder.HasIndex(x => x.KeyId)
             .IsUnique();
 

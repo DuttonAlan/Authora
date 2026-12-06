@@ -78,8 +78,7 @@ public sealed class SecurityModel(
     /// <returns>A Task that completes once the overview is loaded.</returns>
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        // The claims are always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        var userId = Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
+        var userId = User.GetUserId();
         var authenticationTime = long.Parse(User.FindFirst(SessionClaimTypes.AuthenticationTime)!.Value, CultureInfo.InvariantCulture);
 
         AuthenticatedAt = DateTimeOffset.FromUnixTimeSeconds(authenticationTime).UtcDateTime;

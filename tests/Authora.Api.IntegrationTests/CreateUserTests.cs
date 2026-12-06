@@ -20,7 +20,6 @@ namespace Authora.Api.IntegrationTests;
 /// <summary>
 ///     Checks that a User is always created with a password, so the User can sign in right away.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class CreateUserTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Endpoint = "/api/users";
@@ -54,13 +53,14 @@ public sealed class CreateUserTests(AuthoraApiFactory factory) : IClassFixture<A
     }
 
     [Fact]
-    public async Task CreateWithoutPassword_IsBadRequest()
+    public async Task CreateWithEmptyPassword_IsBadRequest()
     {
         using var response = await PostAsync(new
         {
             Email = $"{Guid.NewGuid():N}@example.com",
             FirstName = "Jane",
             LastName = "Doe",
+            Password = "",
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

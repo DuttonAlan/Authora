@@ -21,9 +21,6 @@ public sealed class ExternalIdentity
     /// </summary>
     public const int SubjectMaxLength = 255;
 
-    /// <summary>
-    ///     Used by EF Core to materialize an external identity from the database.
-    /// </summary>
     private ExternalIdentity()
     {
     }

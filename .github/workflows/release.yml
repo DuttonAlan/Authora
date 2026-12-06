@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes the container images to GitHub Container Registry when a version tag is pushed, e.g. v0.1.0:
+# Publishes the container images to GitHub Container Registry when a version tag is pushed, e.g. v0.1.0, once the
+# build, the tests, the OpenID conformance suite and the upgrade test passed for the tagged commit:
 #   ghcr.io/<owner>/authora:0.1.0           the server
 #   ghcr.io/<owner>/authora-migrator:0.1.0  the database migrations
 
@@ -12,7 +13,17 @@ permissions:
   contents: read
 
 jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  conformance:
+    uses: ./.github/workflows/conformance.yml
+
+  upgrade:
+    uses: ./.github/workflows/upgrade.yml
+
   images:
+    needs: [build, conformance, upgrade]
     name: Publish ${{ matrix.image }}
     runs-on: ubuntu-latest
     timeout-minutes: 45

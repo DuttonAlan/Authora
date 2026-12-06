@@ -25,12 +25,10 @@ namespace Authora.Api.IntegrationTests;
 ///     on the account overview and after sign-in, the limits per User and per IP address, and the case without email
 ///     delivery.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the Session of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -267,7 +265,6 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
         return (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    // Opens the page like a browser, then submits the form.
     private static async Task<(HttpStatusCode Status, string Html)> RequestAsync(HttpClient client, string sessionToken)
     {
         return await PostAsync(client, sessionToken, await ReadAntiforgeryAsync(client, sessionToken));
@@ -302,7 +299,6 @@ public sealed partial class RequestEmailVerificationTests(AuthoraApiFactory fact
         return (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    // Opens the link like a browser, then submits the form.
     private static async Task<(HttpStatusCode Status, string Html)> ConfirmAsync(HttpClient client, string token)
     {
         using var page = await client.GetAsync(VerifyPagePath(token), TestContext.Current.CancellationToken);

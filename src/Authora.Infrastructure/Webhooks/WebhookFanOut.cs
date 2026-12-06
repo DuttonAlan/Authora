@@ -18,7 +18,7 @@ namespace Authora.Infrastructure.Webhooks;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The events are read from <c>audit.webhook_outbox</c>, which the audit log writes in the transaction of each
+///         The events are read from <c>auth.webhook_outbox</c>, which the audit log writes in the transaction of each
 ///         event. A batch claims its entries until its own transaction ends, so several instances never queue the same
 ///         event twice, and the deliveries and the removal of the entries are committed together.
 ///     </para>

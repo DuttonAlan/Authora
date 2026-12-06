@@ -290,20 +290,33 @@ export function details(entries) {
  * A form with fields.
  * @param {Array<object>} fields The fields: name, label, type ("text", "email", "password", "number", "textarea",
  *     "select", "checkbox", "checks", "datetime-local"), and optional value, required, options, help, disabled, ...
+ *     Fields with "advanced" are shown in a collapsed section at the end.
  * @param {string} submitLabel The label of the submit button.
  * @param {(values: object, form: HTMLFormElement) => Promise<void>} onSubmit Called with the values.
  * @param {object} [options] Options.
  * @param {() => void} [options.onCancel] Shows a Cancel button that calls it.
+ * @param {boolean} [options.advancedOpen] Whether the advanced fields are shown right away, e.g. because some are in use.
  * @returns {HTMLFormElement} The form.
  */
-export function form(fields, submitLabel, onSubmit, { onCancel } = {}) {
+export function form(fields, submitLabel, onSubmit, { onCancel, advancedOpen = false } = {}) {
     const submit = h('button', { type: 'submit', class: 'primary' }, submitLabel);
 
+    const advancedFields = fields.filter(definition => definition.advanced);
+    const advanced = advancedFields.length > 0
+        ? h('details', { class: 'advanced', open: advancedOpen },
+            h('summary', {}, icon('chevron'), 'Advanced'),
+            h('div', { class: 'advanced-fields' }, advancedFields.map(field)))
+        : null;
+
     const element = h('form', { class: 'form', novalidate: false },
-        fields.map(field),
+        fields.filter(definition => !definition.advanced).map(field),
+        advanced,
         h('div', { class: 'button-row form-actions' },
             onCancel ? h('button', { type: 'button', onClick: onCancel }, 'Cancel') : null,
             submit));
+
+    // The browser cannot point to an invalid field in a collapsed section.
+    advanced?.addEventListener('invalid', () => { advanced.open = true; }, true);
 
     element.addEventListener('submit', async event => {
         event.preventDefault();
@@ -513,7 +526,6 @@ export function confirmDialog({ title, message, confirmLabel, destructive = true
 
         cancel.addEventListener('click', () => close(false));
         confirm.addEventListener('click', () => close(true));
-        // Escape cancels.
         dialog.addEventListener('cancel', event => {
             event.preventDefault();
             close(false);

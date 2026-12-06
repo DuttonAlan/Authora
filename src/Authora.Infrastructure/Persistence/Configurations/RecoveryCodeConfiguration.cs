@@ -30,7 +30,6 @@ public sealed class RecoveryCodeConfiguration : IEntityTypeConfiguration<Recover
             .IsRequired()
             .HasMaxLength(Schemas.HashMaxLength);
 
-        // A code is looked up by its User and hash.
         builder.HasIndex(x => new { x.UserId, x.CodeHash })
             .IsUnique();
 

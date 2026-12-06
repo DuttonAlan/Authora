@@ -589,9 +589,15 @@ public sealed class IssueTokenService(
             throw new OAuthException(OAuthErrors.InvalidGrant, "The Client requires multi-factor authentication, but the User signed in without it.");
         }
 
-        // Concurrent requests with the same token: only one wins, the others count as reuse.
+        // The old token is only consumed together with saving the new ones. Otherwise a request that fails or is
+        // aborted in between would leave the Client with a spent token, and its retry would count as reuse.
+        await using var transaction = await tokenRepository.BeginTransactionAsync(cancellationToken);
+
+        // Concurrent requests with the same token: the others wait for the first one, then count as reuse.
         if (!await tokenRepository.TryConsumeRefreshToken(refreshToken.Id, now, cancellationToken))
         {
+            // Ended first, or the revocation would be rolled back with it.
+            await transaction.DisposeAsync();
             await RevokeReusedGrantAsync(grant, refreshToken, now, cancellationToken);
             throw invalidToken;
         }
@@ -606,6 +612,7 @@ public sealed class IssueTokenService(
             GetBinding(client, dpopKey, refreshToken.JwkThumbprint));
 
         await tokenRepository.AddTokens(tokens.AccessToken, tokens.RefreshToken, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         logger.TokensRefreshed(grant.Id, client.Id, FormatAudience(audience.Audience));
         CountIssued(GrantTypeNames.RefreshToken, tokens, audience, idToken: false);

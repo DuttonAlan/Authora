@@ -12,9 +12,11 @@ using System.Text.Json;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
+using Authora.Core.Application.Webhooks;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Infrastructure.Persistence;
+using Authora.Infrastructure.Webhooks;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -30,7 +32,6 @@ namespace Authora.Api.IntegrationTests;
 ///     The tests share one database and run one after another. Every test uses its own webhook URL and event types, so
 ///     the messages of one test never count for another.
 /// </remarks>
-/// <param name="factory">The Api under test.</param>
 public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient(
@@ -184,6 +185,55 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     [Fact]
+    public async Task Gone_ForSeveralDeliveries_DisablesTheWebhookOnce()
+    {
+        var token = await CreateAdminTokenAsync();
+        var url = $"https://siem.test/{Guid.NewGuid():N}";
+        var created = await CreateWebhookAsync(token, url, eventTypes: ["gone-batch.*"]);
+
+        factory.WebhookReceiver.Respond(url, HttpStatusCode.Gone);
+        await RecordAsync("gone-batch.first");
+        await RecordAsync("gone-batch.second");
+        await RecordAsync("gone-batch.third");
+
+        await factory.DeliverWebhooksAsync();
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var webhookId = created.Id.ToString();
+
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents.CountAsync(
+            auditEvent => auditEvent.Type == AuditEventTypes.Webhooks.Disabled && auditEvent.TargetId == webhookId,
+            TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task WebhookDeletedDuringDelivery_StillRecordsTheOtherDeliveries()
+    {
+        var token = await CreateAdminTokenAsync();
+        var deleted = await CreateWebhookAsync(token, $"https://siem.test/{Guid.NewGuid():N}", eventTypes: ["deleted-during.*"]);
+        var kept = await CreateWebhookAsync(token, $"https://siem.test/{Guid.NewGuid():N}", eventTypes: ["deleted-during.*"]);
+
+        await factory.DeliverWebhooksAsync();
+        await RecordAsync("deleted-during.event");
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<WebhookFanOut>().FanOutDueAsync(TestContext.Current.CancellationToken);
+
+            var sender = new DeletingWebhookSender(factory.Services, deleted.Id);
+            var deliverer = ActivatorUtilities.CreateInstance<WebhookDeliverer>(scope.ServiceProvider, sender);
+
+            await deliverer.DeliverDueAsync(DateTime.UtcNow, TestContext.Current.CancellationToken);
+
+            // Not the number of deliveries: webhooks of other tests that receive every event get this one too.
+            Assert.Contains(deleted.Id, sender.SentTo);
+            Assert.Contains(kept.Id, sender.SentTo);
+        }
+
+        Assert.Equal("Delivered", Assert.Single(await GetDeliveriesAsync(token, kept.Id)).GetProperty("status").GetString());
+    }
+
+    [Fact]
     public async Task TooManyGivenUpDeliveries_DisableTheWebhook()
     {
         var token = await CreateAdminTokenAsync();
@@ -302,36 +352,40 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
     }
 
-    [Fact]
-    public async Task GrantingWebhooksManage_IsOnlyAllowedForAdministrators()
+    [Theory]
+    [InlineData(PermissionNames.Webhooks.Manage)]
+    [InlineData(PermissionNames.Clients.ManageFirstParty)]
+    public async Task GrantingAnAdministratorOnlyPermission_IsOnlyAllowedForAdministrators(string permission)
     {
         var token = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Roles.GrantPermissions, PermissionNames.Webhooks.Manage),
+            await factory.CreateUserAsync(PermissionNames.Roles.GrantPermissions, permission),
             [AdminApiScope.Name]);
 
         var roleId = await CreateRoleAsync();
-        var permissionId = await GetPermissionIdAsync(PermissionNames.Webhooks.Manage);
+        var permissionId = await GetPermissionIdAsync(permission);
 
         using var response = await SendAsync(HttpMethod.Put, $"/api/roles/{roleId}/permissions/{permissionId}", token);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
-    [Fact]
-    public async Task GrantingARoleWithWebhooksManage_IsOnlyAllowedForAdministrators()
+    [Theory]
+    [InlineData(PermissionNames.Webhooks.Manage)]
+    [InlineData(PermissionNames.Clients.ManageFirstParty)]
+    public async Task AssigningARoleWithAnAdministratorOnlyPermission_IsOnlyAllowedForAdministrators(string permission)
     {
         var adminToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
         var roleId = await CreateRoleAsync();
-        var permissionId = await GetPermissionIdAsync(PermissionNames.Webhooks.Manage);
+        var permissionId = await GetPermissionIdAsync(permission);
 
         using (var added = await SendAsync(HttpMethod.Put, $"/api/roles/{roleId}/permissions/{permissionId}", adminToken))
         {
             Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
         }
 
-        // Holds every Permission of the Role, but may not hand out the webhook right through it.
+        // Holds every Permission of the Role, but may not hand out this one through it.
         var callerToken = await factory.IssueAccessTokenAsync(
-            await factory.CreateUserAsync(PermissionNames.Users.AssignRoles, PermissionNames.Webhooks.Manage),
+            await factory.CreateUserAsync(PermissionNames.Users.AssignRoles, permission),
             [AdminApiScope.Name]);
         var targetId = await factory.CreateUserAsync();
 
@@ -474,4 +528,26 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     private sealed record CreatedWebhook(Guid Id, string Secret);
+
+    /// <summary>
+    ///     Accepts every message, and deletes a webhook while the messages are sent.
+    /// </summary>
+    private sealed class DeletingWebhookSender(IServiceProvider services, Guid webhookId) : IWebhookSender
+    {
+        public List<Guid> SentTo { get; } = [];
+
+        public async Task<WebhookSendResult> SendAsync(Webhook webhook, Guid messageId, DateTime now, byte[] body, CancellationToken cancellationToken = default)
+        {
+            // Before the first await: the deliverer starts the sends one after another.
+            SentTo.Add(webhook.Id);
+
+            await using var scope = services.CreateAsyncScope();
+
+            await scope.ServiceProvider.GetRequiredService<AuthoraContext>().Webhooks
+                .Where(candidate => candidate.Id == webhookId)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            return new WebhookSendResult(200, null);
+        }
+    }
 }

@@ -9,6 +9,7 @@ using Authora.Api.Authorization;
 using Authora.Api.QrCodes;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.Mfa;
 using Authora.Core.Application.Mfa.ConfirmEnrollment;
 using Authora.Core.Application.Mfa.GetStatus;
 using Authora.Core.Application.Mfa.StartEnrollment;
@@ -25,7 +26,8 @@ namespace Authora.Api.Pages.Account;
 ///     confirm with a first code and then see their recovery codes once.
 /// </summary>
 /// <remarks>
-///     Requires a recent authentication; otherwise the User signs in again first. The QR code is an inline SVG drawn on
+///     Requires a recent authentication; otherwise the User signs in again first. A User who already has another second
+///     factor steps up first, see <see cref="SecondFactorChangeGuard"/>. The QR code is an inline SVG drawn on
 ///     the server, so the page needs no JavaScript and keeps its Content Security Policy. Like every page with a
 ///     Session, it is never cached (<see cref="SecurityHeadersPageFilter"/>), which matters here because it shows the
 ///     secret.
@@ -85,6 +87,9 @@ public sealed class AuthenticatorModel(
     /// </summary>
     public string ContinueUrl => SafeReturnUrl ?? SecurityModel.PagePath;
 
+    // This page with the return URL, to come back to after a step-up or a new sign-in.
+    private string OwnUrl => SafeReturnUrl is null ? PagePath : $"{PagePath}?returnUrl={Uri.EscapeDataString(SafeReturnUrl)}";
+
     /// <summary>
     ///     The secret and URI to add to the app, or null if there is nothing to set up.
     /// </summary>
@@ -119,10 +124,10 @@ public sealed class AuthenticatorModel(
     ///     Shows the QR code and the form for the first code.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>A Task that completes once the page is loaded.</returns>
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    /// <returns>The page, or a redirect if the User must step up or sign in first.</returns>
+    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        await LoadAsync(cancellationToken);
+        return await ShowAsync(null, cancellationToken);
     }
 
     /// <summary>
@@ -141,7 +146,7 @@ public sealed class AuthenticatorModel(
 
         try
         {
-            result = await confirmTotpEnrollmentService.ExecuteAsync(GetUserId(), Code, cancellationToken);
+            result = await confirmTotpEnrollmentService.ExecuteAsync(User.GetUserId(), User.GetSessionId(), Code, cancellationToken);
         }
         catch (ConflictException)
         {
@@ -162,6 +167,12 @@ public sealed class AuthenticatorModel(
             case ConfirmTotpEnrollmentStatus.Expired:
                 return await FailedAsync(ExpiredMessage, cancellationToken);
 
+            case ConfirmTotpEnrollmentStatus.StepUpRequired:
+                return StepUp();
+
+            case ConfirmTotpEnrollmentStatus.SessionEnded:
+                return SessionEnded();
+
             default:
                 ClearInput();
                 AlreadyEnrolled = true;
@@ -170,47 +181,69 @@ public sealed class AuthenticatorModel(
         }
     }
 
-    private async Task<PageResult> FailedAsync(string message, CancellationToken cancellationToken)
+    private async Task<IActionResult> FailedAsync(string message, CancellationToken cancellationToken)
     {
         ClearInput();
-        await LoadAsync(cancellationToken);
-        ErrorMessage = message;
 
-        return Page();
+        return await ShowAsync(message, cancellationToken);
     }
 
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    private async Task<IActionResult> ShowAsync(string? error, CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
+        var userId = User.GetUserId();
+
+        ErrorMessage = error;
 
         if ((await getMfaStatusService.ExecuteAsync(userId, cancellationToken)).AuthenticatorApp is not null)
         {
             AlreadyEnrolled = true;
 
-            return;
+            return Page();
         }
+
+        StartTotpEnrollmentResult result;
 
         try
         {
-            Enrollment = await startTotpEnrollmentService.ExecuteAsync(userId, cancellationToken);
+            result = await startTotpEnrollmentService.ExecuteAsync(userId, User.GetSessionId(), cancellationToken);
         }
         catch (ConflictException)
         {
             ErrorMessage = ConflictMessage;
 
-            return;
+            return Page();
         }
+
+        if (result.Status == StartTotpEnrollmentStatus.StepUpRequired)
+        {
+            return StepUp();
+        }
+
+        if (result.Enrollment is null)
+        {
+            return SessionEnded();
+        }
+
+        Enrollment = result.Enrollment;
 
         var qrCode = QrCode.Encode(Enrollment.Uri);
 
         QrCodePath = qrCode.ToSvgPath();
         QrCodeSize = qrCode.Size + (2 * QrCode.QuietZone);
+
+        return Page();
     }
 
-    private Guid GetUserId()
+    private LocalRedirectResult StepUp()
     {
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
+        return LocalRedirect($"{StepUpModel.PagePath}?returnUrl={Uri.EscapeDataString(OwnUrl)}");
+    }
+
+    private RedirectResult SessionEnded()
+    {
+        SessionCookie.Delete(Response);
+
+        return Redirect($"{Request.PathBase}{SessionAuthenticationHandler.SignInPath}?returnUrl={Uri.EscapeDataString($"{Request.PathBase}{OwnUrl}")}");
     }
 
     private void ClearInput()

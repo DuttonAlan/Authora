@@ -149,7 +149,6 @@ public sealed class UpdateClientService(
 
         auditLog.Record(AuditEntry.ForClient(AuditEventTypes.Clients.Updated, client.Id, GetUpdatedDetails(client)));
 
-        // Only changed values are written; ModifiedAt is set when saving.
         await clientRepository.SaveChangesAsync(cancellationToken);
 
         if (transaction is not null)

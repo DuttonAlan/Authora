@@ -25,6 +25,8 @@ Alternatively, let Authora create such a Client at startup with `Authora__Bootst
 
 Run the Authorization Code flow with PKCE, with `scope=authora.admin`. A command-line tool or library that supports it works; by hand, follow steps 2 to 5 of [Your first application](../tutorials/first-application.md#_2-create-a-pkce-pair), with your new Client Id and `scope=authora.admin`.
 
+The User must sign in with a second factor, or the admin API answers with `403` and `insufficient_user_authentication`, see [Require multi-factor authentication](require-multi-factor-authentication.md#require-it-for-administrators).
+
 The token response contains an `access_token`, valid for one hour by default, and a `refresh_token` to get a new one.
 
 ## 3. Call the API

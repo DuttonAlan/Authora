@@ -185,7 +185,6 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
         // grouped by their UTC hour, and the hours shifted forward again.
         var shift = from.Minute;
 
-        // Grouped in the database, so only the counts are read, not the events.
         var rows = await query
             .Select(auditEvent => new
             {

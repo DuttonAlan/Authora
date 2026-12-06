@@ -31,6 +31,7 @@ namespace Authora.Core.Application.Mfa;
 ///     </para>
 /// </remarks>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to load the authenticator and use the codes.</param>
+/// <param name="passkeyRepository">An Instance of a IPasskeyRepository to check whether the User has a passkey.</param>
 /// <param name="secretProtector">Decrypts the secret of the authenticator.</param>
 /// <param name="secretHasher">The hasher of the recovery codes.</param>
 /// <param name="timeProvider">The TimeProvider for the current time step.</param>
@@ -39,6 +40,7 @@ namespace Authora.Core.Application.Mfa;
 /// <param name="logger">The Logger to record the outcome.</param>
 public sealed class MfaVerifier(
     IMfaRepository mfaRepository,
+    IPasskeyRepository passkeyRepository,
     ITotpSecretProtector secretProtector,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
@@ -132,10 +134,11 @@ public sealed class MfaVerifier(
 
     private async Task<bool> VerifyRecoveryCodeAsync(Guid userId, string code, CancellationToken cancellationToken)
     {
-        // Recovery codes only stand in for an authenticator app; they are removed with it, this is a second check.
-        if (!await mfaRepository.HasConfirmedTotpAuthenticator(userId, cancellationToken))
+        // Recovery codes only stand in for another second factor; they are removed with the last one, this is a second check.
+        if (!await mfaRepository.HasConfirmedTotpAuthenticator(userId, cancellationToken)
+            && !await passkeyRepository.HasPasskeys(userId, cancellationToken))
         {
-            return await RejectAsync(userId, "No authenticator app is set up", cancellationToken);
+            return await RejectAsync(userId, "No second factor is set up", cancellationToken);
         }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;

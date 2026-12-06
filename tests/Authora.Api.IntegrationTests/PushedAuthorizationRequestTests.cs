@@ -29,14 +29,12 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks pushed authorization requests (RFC 9126): the endpoint authenticates the Client and validates the
 ///     request, and the authorization endpoint accepts its single-use, short-lived reference instead of the parameters.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class PushedAuthorizationRequestTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "par-test-client-secret-0123456789";
 
     private const string RequestUriPrefix = "urn:ietf:params:oauth:request_uri:";
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 

@@ -25,7 +25,7 @@ This page explains what Authora protects, against whom, and the reasoning behind
 | `/.well-known/*` | Anyone | Public metadata only. |
 | `/oauth/authorize`, `/account/*` | Browsers | Session cookie, antiforgery tokens, exact Redirect URI match, PKCE, rate limit, lockout. |
 | `/oauth/token`, `/oauth/revoke` | Clients | Client authentication (Secret or PKCE), rate limit. |
-| `/oauth/introspect` | Confidential Clients | Client Secret, rate limit (shared with `/oauth/token` and `/oauth/revoke`); only tokens with a served Scope are reported. |
+| `/oauth/introspect` | Confidential Clients | Client Secret, rate limit of its own; only tokens with a served Scope are reported. |
 | `/oauth/userinfo` | Clients | Access Token with `openid`. |
 | `/api/*` | Administrators, through a Client | Access Token with `authora.admin`, plus a Permission per action; nobody grants more than they hold. |
 | `/admin/*` | Administrators' browsers | Static files and a backend for frontend; tokens never reach the browser. |
@@ -61,11 +61,19 @@ A code or Refresh Token used twice revokes the whole Grant, because Authora cann
 
 When a Session is ended on purpose (signing out, a new password, a removed second factor, an administrator), the Grants approved in it are revoked in the same transaction, and applications with a Back-Channel Logout URI are told. A User who signs out on a shared computer therefore also leaves no working token behind in the applications they used there. Sessions that only expire keep their Grants, as usual in OAuth.
 
-The notifications are Authora's only outgoing HTTP requests to addresses that administrators choose. They carry nothing but a signed Logout Token, use HTTPS outside development, do not follow redirects and time out after a few seconds; only administrators with `clients.update` can set the URI. Still, a URI can point into the network Authora runs in, so restrict Authora's outgoing traffic if that network has services that trust any request from inside it.
+The notifications carry nothing but a signed Logout Token, use HTTPS outside development, do not follow redirects and time out after a few seconds; only administrators with `clients.update` can set the URI.
+
+### Outgoing requests stay out of your network
+
+Authora sends HTTP requests to three kinds of addresses that administrators choose: Back-Channel Logout URIs, webhook URLs and external identity providers. None of them follows redirects, and all refuse loopback, private and link-local addresses, so these settings cannot be used to reach services inside the network Authora runs in. `AllowPrivateNetworks` turns this off for each kind separately; if you use it, restrict Authora's outgoing traffic.
 
 ### Sign-in does not leak who has an account
 
 Every failed sign-in shows the same message, and unknown Emails still go through a password check, so neither the message nor the response time reveals whether an account exists. The one exception is the prompt to link an account at an external identity provider, which only the owner of a verified Email at the provider sees, see [An Email never links an account](#an-email-never-links-an-account). The lockout after repeated failures is short (15 minutes by default, at most 1 hour), because anyone who knows an Email can trigger it.
+
+### A stranger cannot lock you out of your own browser
+
+A lockout stops password guessing, but it also gives everyone who knows an Email a way to keep its owner out, which hurts most where there is only one administrator. So a browser in which the User completed a sign-in before counts its failures on its own, and all other browsers share one counter. During an attack, the User can still sign in where they usually do; only a new browser has to wait. The attacker gains nothing: the cookie that marks a known browser is only issued after a complete sign-in, and each known browser has the same limit.
 
 ### A second factor comes before the Session, not after
 
@@ -128,7 +136,7 @@ Permissions are meant to be delegated: a help desk Role may reset passwords with
 
 So every change that gives out rights or acts on a User is also checked against the caller's own effective Permissions: a caller who is not an administrator can only give out Permissions they hold, and can only act on Users whose Permissions are a subset of their own. Only an administrator assigns `admin` or acts on an administrator. API Roles carry no Permissions to compare, so their own rule is that nobody except an administrator gives them to themselves, directly or through a Group; their Permissions, `users.assign-api-roles` and `groups.assign-api-roles`, are separate from those for Authora's Roles. The check lives in the Core services, not the controllers, holds a database lock until the change is saved, and records denied attempts in the audit log. See [Admin API](../reference/admin-api.md#nobody-grants-more-than-they-hold).
 
-`clients.manage-first-party` is the exception the rule cannot catch: it gives out no Permission, but lets its holder skip consent for a Client they control (see above), so it is equivalent to `admin`.
+`clients.manage-first-party` is the exception the rule cannot catch: it gives out no Permission, but lets its holder skip consent for a Client they control (see above), so it is equivalent to `admin`. Only an administrator can therefore give it out, even if the caller holds it; the same applies to `webhooks.manage`, which sends audit events to any URL.
 
 ### Two authentication schemes, kept apart
 
@@ -148,7 +156,7 @@ Every change is recorded in the same transaction as the change itself, and event
 
 ## Known gaps
 
-- Multi-factor authentication is up to each User: Authora cannot require it, and applications cannot tell from the ID Token whether a sign-in used it. Ask administrators to set up an authenticator app, see [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md). TOTP codes can still be phished in real time by a proxy that relays them at once; passkeys cannot, because the browser only uses them on Authora's own origin. With email delivery configured, the mailbox is a second way in through the password reset: protect it as well as the password, or turn the self-service reset off (`Authora:PasswordReset:SelfServiceEnabled`).
+- Multi-factor authentication is required for administrators by default, but not for other Users. Require it for single Clients, see [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md); other applications can check `acr` and `amr` in the ID Token. TOTP codes can still be phished in real time by a proxy that relays them at once; passkeys cannot, because the browser only uses them on Authora's own origin. The recovery codes of Users with passkeys can be phished too, but a sign-in with one does not reach the level `phr`. With email delivery configured, the mailbox is a second way in through the password reset: protect it as well as the password, or turn the self-service reset off (`Authora:PasswordReset:SelfServiceEnabled`).
 - Reset requests from the sign-in page and the emails sent in the background are kept in memory and lost if the server stops before they are handled; the User asks again.
 - A back-channel logout that cannot be delivered within `Authora:BackchannelLogout:MaxAge` is given up (audit event `client.backchannel-logout-failed`); the application keeps its own session until it ends. Its tokens are revoked either way.
 - `prompt=login` and `max_age` travel through the browser and can be stripped. Clients that need a recent sign-in must check `auth_time` themselves.

@@ -54,9 +54,6 @@ public sealed class Passkey
     /// </summary>
     public const int MaxPerUser = 20;
 
-    /// <summary>
-    ///     Used by EF Core to materialize a passkey from the database.
-    /// </summary>
     private Passkey()
     {
     }

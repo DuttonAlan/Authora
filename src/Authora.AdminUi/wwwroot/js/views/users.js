@@ -3,7 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 import { api, query } from '../api.js';
-import { badge, button, details, entityHeader, form, formatDate, formDialog, h, hint, initials, pageHeader, pager, panel, relativeTime, table } from '../dom.js';
+import { badge, button, details, entityHeader, form, formatDate, formDialog, h, hint, initials, pageHeader, pager, panel, relativeTime, table, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import { apiColumn, apiRolePicker, loadApis } from './api-roles.js';
 import { auditLink, confirmed, run } from './common.js';
@@ -19,6 +19,14 @@ const states = ['Active', 'Inactive', 'Deactivated', 'Deleted'];
  */
 export function stateBadge(state) {
     return badge(state, state === 'Active' ? 'ok' : state === 'Inactive' ? 'neutral' : 'bad');
+}
+
+function passwordBadge(user, setKind, noneKind) {
+    if (user.invitationPending) {
+        return badge('Invited', 'warn');
+    }
+
+    return user.hasPassword ? badge('Set', setKind) : badge('None', noneKind);
 }
 
 /**
@@ -79,32 +87,75 @@ export async function list(context) {
             table([
                 { label: 'User', render: userCell },
                 { label: 'State', render: user => stateBadge(user.state) },
-                { label: 'Password', render: user => user.hasPassword ? badge('Set', 'neutral') : badge('None', 'warn') }
+                { label: 'Password', render: user => passwordBadge(user, 'neutral', 'warn') }
             ], result.items, { href: user => `#/users/${user.id}`, empty: search || state ? 'No Users match the search.' : 'No Users exist yet.' }),
             pager(page, pageSize, result.total, next => show({ page: String(next) }))));
 }
 
 function openCreate(context) {
+    const canInvite = context.me.emailEnabled;
+
     formDialog({
         title: 'New User',
         description: 'Assign Roles and Groups after the User was created.',
-        content: close => form([
-            { name: 'email', label: 'Email', type: 'email', required: true, maxLength: 254 },
-            { name: 'firstName', label: 'First name', required: true, maxLength: 100 },
-            { name: 'lastName', label: 'Last name', required: true, maxLength: 100 },
-            {
-                name: 'password', label: 'Initial password', type: 'password', required: true, minLength: 12, maxLength: 128,
-                autocomplete: 'new-password', help: '12 to 128 characters. Give it to the User through a secure channel.'
-            }
-        ], 'Create User', async values => {
-            const created = await run(() => api('POST', '/users', values), 'The User was created.');
+        content: close => {
+            const element = createForm(context, canInvite, close);
 
-            if (created) {
-                close();
-                context.navigate(`/users/${created.id}`);
+            if (canInvite) {
+                const { invite, password } = element.elements;
+                const update = () => {
+                    password.closest('.field').hidden = invite.checked;
+                    password.disabled = invite.checked;
+                };
+
+                invite.addEventListener('change', update);
+                update();
             }
-        }, { onCancel: close })
+
+            return element;
+        }
     });
+}
+
+async function saveProfile(context, id, values) {
+    const saved = await run(() => api('PUT', `/users/${id}`, values), 'The User was saved.', context);
+
+    if (saved?.invitationSent === false) {
+        toast('The new invitation could not be sent. Send it again on this page.', 'error');
+    }
+}
+
+function createForm(context, canInvite, close) {
+    const fields = [
+        { name: 'email', label: 'Email', type: 'email', required: true, maxLength: 254 },
+        { name: 'firstName', label: 'First name', required: true, maxLength: 50 },
+        { name: 'lastName', label: 'Last name', required: true, maxLength: 50 },
+        {
+            name: 'invite', label: 'Invite by email', type: 'checkbox', value: true,
+            help: 'The User gets a link to choose their own password. Turn it off to set a password yourself.'
+        },
+        {
+            name: 'password', label: 'Initial password', type: 'password', required: true, minLength: 12, maxLength: 128,
+            autocomplete: 'new-password', help: '12 to 128 characters. Give it to the User through a secure channel.'
+        }
+    ].filter(field => canInvite || field.name !== 'invite');
+
+    return form(fields, 'Create User', async ({ invite, password, ...values }) => {
+        try {
+            const created = await api('POST', '/users', invite ? values : { ...values, password });
+
+            if (created.invitationSent === false) {
+                toast('The User was created, but the invitation could not be sent. Send it again on this page.', 'error');
+            } else {
+                toast(invite ? 'The User was created and invited.' : 'The User was created.');
+            }
+
+            close();
+            context.navigate(`/users/${created.id}`);
+        } catch (error) {
+            toast(error.message, 'error');
+        }
+    }, { onCancel: close });
 }
 
 /**
@@ -146,7 +197,7 @@ export async function detail(context, id) {
                     ['Email', user.emailVerified
                         ? h('span', { class: 'badge-row' }, badge('Verified', 'ok'), formatDate(user.emailVerifiedAt))
                         : badge('Not verified', 'warn')],
-                    ['Password', user.hasPassword ? badge('Set', 'ok') : badge('None', 'neutral')],
+                    ['Password', passwordBadge(user, 'ok', 'neutral')],
                     ['Last sign-in', relativeTime(user.lastLoginAt)],
                     ['Failed sign-ins', String(user.failedLoginCount)],
                     ['Locked out until', formatDate(user.lockoutEndAt)],
@@ -158,9 +209,9 @@ export async function detail(context, id) {
             linkedAccountsPanel(context, user, identities, deleted),
             !deleted && context.can('users.update') ? panel('Profile', form([
                 { name: 'email', label: 'Email', type: 'email', required: true, value: user.email, maxLength: 254 },
-                { name: 'firstName', label: 'First name', required: true, value: user.firstName, maxLength: 100 },
-                { name: 'lastName', label: 'Last name', required: true, value: user.lastName, maxLength: 100 }
-            ], 'Save', values => run(() => api('PUT', `/users/${id}`, values), 'The User was saved.', context)),
+                { name: 'firstName', label: 'First name', required: true, value: user.firstName, maxLength: 50 },
+                { name: 'lastName', label: 'Last name', required: true, value: user.lastName, maxLength: 50 }
+            ], 'Save', values => saveProfile(context, id, values)),
             emailVerificationActions(context, user)) : null),
         rolesPanel(context, user, roles, allRoles, deleted),
         apiRolesPanel(context, user, apiRoles, apis, deleted),
@@ -194,7 +245,7 @@ export async function detail(context, id) {
 }
 
 function passwordResetActions(user) {
-    if (user.state === 'Deactivated') {
+    if (user.state === 'Deactivated' || user.invitationPending) {
         return null;
     }
 
@@ -215,7 +266,8 @@ function emailVerificationActions(context, user) {
 
     const actions = [];
 
-    if (user.state !== 'Deactivated') {
+    // The invitation verifies the address too.
+    if (user.state !== 'Deactivated' && !user.invitationPending) {
         actions.push(button('Send verification link', async () => {
             if (await confirmed('Send verification link', `Send a link to confirm ${user.email}? Earlier links stop working.`)) {
                 run(() => api('POST', `/users/${user.id}/email-verification`), 'The verification link was sent.');
@@ -230,13 +282,23 @@ function emailVerificationActions(context, user) {
     }));
 
     return [
-        hint('The email address is not verified. Changing it resets the verification and sends a new link.'),
+        hint(user.invitationPending
+            ? 'The email address is verified once the User accepts the invitation. Changing it sends a new invitation.'
+            : 'The email address is not verified. Changing it resets the verification and sends a new link.'),
         h('div', { class: 'button-row panel-actions' }, actions)
     ];
 }
 
 function accessActions(context, user) {
     const actions = [];
+
+    if (user.invitationPending && user.state !== 'Deactivated' && context.me.emailEnabled && context.can('users.create')) {
+        actions.push(button('Send invitation again', async () => {
+            if (await confirmed('Send invitation', `Send a new invitation to ${user.email}? Earlier invitations stop working.`)) {
+                run(() => api('POST', `/users/${user.id}/invitation`), 'The invitation was sent.');
+            }
+        }));
+    }
 
     if (context.can('users.manage-access')) {
         if (user.state === 'Deactivated') {
@@ -322,7 +384,9 @@ function linkedAccountsPanel(context, user, identities, deleted) {
     return panel('Linked accounts',
         hint(user.hasPassword
             ? 'Accounts at identity providers the User signs in with, in addition to the password.'
-            : 'The User has no password and signs in with these accounts. The last one cannot be removed until a password is set.'),
+            : user.invitationPending
+                ? 'The User was invited and has not chosen a password yet. They can link accounts after their first sign-in.'
+                : 'The User has no password and signs in with these accounts. The last one cannot be removed until a password is set.'),
         table([
             { label: 'Provider', render: identity => identity.isProviderEnabled ? identity.providerName : h('span', { class: 'badge-row' }, identity.providerName, badge('Disabled', 'bad')) },
             { label: 'Email at link time', class: 'secondary', render: identity => identity.email ?? '–' },

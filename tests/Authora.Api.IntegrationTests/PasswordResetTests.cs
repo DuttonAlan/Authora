@@ -27,14 +27,12 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the password reset by email: the "Forgot password?" page, the reset link, its limits, and the reset sent
 ///     by an administrator.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed partial class PasswordResetTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
     private const string NewPassword = "a-brand-new-long-password";
 
-    // Cookies are sent explicitly, so each request uses exactly the Session of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -81,7 +79,6 @@ public sealed partial class PasswordResetTests(AuthoraApiFactory factory) : ICla
         Assert.True(await HasPasswordAsync(userId, NewPassword));
         Assert.False(await HasPasswordAsync(userId, Password));
 
-        // Every Session and every token ends.
         Assert.Equal(HttpStatusCode.Redirect, await GetPasswordPageStatusAsync(session));
 
         using (var request = new HttpRequestMessage(HttpMethod.Get, "/oauth/userinfo"))
@@ -583,7 +580,6 @@ public sealed partial class PasswordResetTests(AuthoraApiFactory factory) : ICla
         return await page.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
     }
 
-    // Opens the link like a browser, then submits the form.
     private static async Task<(HttpStatusCode Status, string Html)> ResetAsync(
         HttpClient client,
         string token,

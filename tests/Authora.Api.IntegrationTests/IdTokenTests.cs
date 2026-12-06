@@ -21,7 +21,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Runs the Authorization Code flow with OpenID Connect: ID Tokens, consistent claims, and the
 ///     OpenID Connect parameters of the authorization request.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class IdTokenTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     // Cookies are sent explicitly per request. A cookie jar would resend the antiforgery cookie of an earlier page,

@@ -52,4 +52,10 @@ internal static partial class UserLog
 
     [LoggerMessage(EventId = 1014, Level = LogLevel.Information, Message = "The multi-factor authentication of User {UserId} was reset by an administrator. All Sessions and tokens of the User were revoked.")]
     public static partial void MfaReset(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 1015, Level = LogLevel.Warning, Message = "Administrator {UserId} was recovered with the command recover-admin: their second factors were removed, all their Sessions and tokens revoked, and a link to set a new password was issued.")]
+    public static partial void AdministratorRecovered(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 1016, Level = LogLevel.Information, Message = "An invitation was sent to User {UserId}.")]
+    public static partial void InvitationSent(this ILogger logger, Guid userId);
 }

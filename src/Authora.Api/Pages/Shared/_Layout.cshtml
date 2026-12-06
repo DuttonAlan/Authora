@@ -37,7 +37,6 @@
 </head>
 @if (isAccount)
 {
-    // The signed-in User, shown in the top bar with the first letter of the email as avatar.
     var email = User.FindFirst(SessionClaimTypes.Email)?.Value;
     // Account: name and Email. Security: how the User signs in, with the password and its sub-pages.
     var onAccount = string.Equals(path.Value?.TrimEnd('/'), "/account", StringComparison.OrdinalIgnoreCase)

@@ -51,4 +51,7 @@ internal static partial class CleanupLog
 
     [LoggerMessage(EventId = 8002,Level = LogLevel.Error, Message = "The cleanup of expired data failed. It is retried with the next run.")]
     public static partial void CleanupFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 8012, Level = LogLevel.Information, Message = "Deleted {Count} known browsers that expired before {Now}.")]
+    public static partial void KnownDevicesDeleted(this ILogger logger, int count, DateTime now);
 }

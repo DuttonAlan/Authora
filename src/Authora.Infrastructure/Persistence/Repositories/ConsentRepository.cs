@@ -18,27 +18,10 @@ public sealed class ConsentRepository(AuthoraContext context) : IConsentReposito
     {
         // A transaction alone is not enough: two first approvals could both find no Consent and insert one, and the
         // second would fail on the unique index. The lock makes the second wait, so it finds the Consent of the first.
-        var transaction = context.Database.CurrentTransaction is null
-            ? await context.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-
-        try
-        {
-            await context.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.Consents}, {LockKey(userId, clientId)})",
-                cancellationToken);
-        }
-        catch
-        {
-            if (transaction is not null)
-            {
-                await transaction.DisposeAsync();
-            }
-
-            throw;
-        }
-
-        return transaction is null ? JoinedTransaction.Instance : new EfTransaction(transaction);
+        return await context.BeginLockedTransactionAsync(
+            AdvisoryLockKeys.Consents,
+            TransactionExtensions.LockKey([userId, clientId]),
+            cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -88,25 +71,5 @@ public sealed class ConsentRepository(AuthoraContext context) : IConsentReposito
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         await context.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <summary>
-    ///     The second key of the lock, the same in every instance (unlike <see cref="HashCode"/>). Two Consents sharing
-    ///     a key only wait for each other briefly.
-    /// </summary>
-    private static int LockKey(Guid userId, Guid clientId)
-    {
-        Span<byte> bytes = stackalloc byte[32];
-        userId.TryWriteBytes(bytes);
-        clientId.TryWriteBytes(bytes[16..]);
-
-        var key = 17;
-
-        for (var offset = 0; offset < bytes.Length; offset += sizeof(int))
-        {
-            key = (key * 31) ^ BitConverter.ToInt32(bytes[offset..]);
-        }
-
-        return key;
     }
 }

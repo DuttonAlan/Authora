@@ -55,7 +55,7 @@ public sealed class ConsentsModel(
     /// <returns>A Task that completes once the Consents are loaded.</returns>
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Consents = await getUserConsentsService.ExecuteAsync(GetUserId(), cancellationToken);
+        Consents = await getUserConsentsService.ExecuteAsync(User.GetUserId(), cancellationToken);
     }
 
     /// <summary>
@@ -66,7 +66,7 @@ public sealed class ConsentsModel(
     /// <returns>The page with a confirmation.</returns>
     public async Task<IActionResult> OnPostAsync(Guid clientId, CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
+        var userId = User.GetUserId();
         var before = await getUserConsentsService.ExecuteAsync(userId, cancellationToken);
 
         if (await revokeOwnConsentService.ExecuteAsync(userId, clientId, cancellationToken))
@@ -77,14 +77,5 @@ public sealed class ConsentsModel(
         Consents = await getUserConsentsService.ExecuteAsync(userId, cancellationToken);
 
         return Page();
-    }
-
-    /// <summary>
-    ///     The Id of the signed-in User. Always set by SessionAuthenticationHandler, the only scheme that signs Users
-    ///     in here.
-    /// </summary>
-    private Guid GetUserId()
-    {
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 }

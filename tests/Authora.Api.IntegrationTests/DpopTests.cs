@@ -31,7 +31,6 @@ namespace Authora.Api.IntegrationTests;
 ///     a proof at the pushed authorization request endpoint; and Authora's own resources accept bound tokens only with
 ///     a proof of their key.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "dpop-test-secret-0123456789-abcdefghij";
@@ -143,7 +142,6 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
 
         await AssertOAuthErrorAsync(response, "invalid_dpop_proof");
 
-        // Nothing was issued.
         Assert.Empty(await GetAuditTypesAsync(clientId));
     }
 
@@ -375,7 +373,6 @@ public sealed class DpopTests(AuthoraApiFactory factory) : IClassFixture<Authora
 
         Assert.Equal("DPoP", refreshed.GetProperty("token_type").GetString());
 
-        // The new Refresh Token keeps the binding.
         using var next = await PostTokenAsync(_client, RefreshForm(clientId, refreshed.GetProperty("refresh_token").GetString()!), basicClientId: null);
         await AssertOAuthErrorAsync(next, "invalid_grant");
     }

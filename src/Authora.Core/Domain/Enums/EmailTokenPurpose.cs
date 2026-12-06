@@ -17,5 +17,10 @@ public enum EmailTokenPurpose
     /// <summary>
     ///     Confirms that the User receives email at their address.
     /// </summary>
-    EmailVerification = 1
+    EmailVerification = 1,
+
+    /// <summary>
+    ///     Lets an invited User choose their first password.
+    /// </summary>
+    Invitation = 2
 }

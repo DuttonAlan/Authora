@@ -92,9 +92,8 @@ public sealed class RemoveAuthenticatorModel(RemoveTotpService removeTotpService
             return Failed(ModelState.Values.SelectMany(entry => entry.Errors).First().ErrorMessage);
         }
 
-        // Both claims are always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        var userId = Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
-        var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
+        var userId = User.GetUserId();
+        var sessionId = User.GetSessionId();
 
         RemoveTotpResult result;
 

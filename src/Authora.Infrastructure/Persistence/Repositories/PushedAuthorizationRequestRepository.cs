@@ -56,13 +56,8 @@ public sealed class PushedAuthorizationRequestRepository(AuthoraContext context)
     }
 
     /// <inheritdoc/>
-    public async Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
+    public Task<ITransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
-        if (context.Database.CurrentTransaction is not null)
-        {
-            return JoinedTransaction.Instance;
-        }
-
-        return new EfTransaction(await context.Database.BeginTransactionAsync(cancellationToken));
+        return context.BeginOrJoinTransactionAsync(cancellationToken);
     }
 }

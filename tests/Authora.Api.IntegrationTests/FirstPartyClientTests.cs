@@ -26,7 +26,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that first-party Clients get the Authorization Code without the consent screen, and that only Users with
 ///     the dedicated Permission can mark a Client as first-party.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -34,7 +33,6 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
         Converters = { new JsonStringEnumConverter() }
     };
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -169,7 +167,6 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
         var client = await GetClientAsync(adminUiClientId, token);
         Assert.DoesNotContain("https://evil.example.com/callback", client.RedirectUris);
 
-        // Third-party Clients can still be changed with the Permission.
         var (thirdPartyId, _) = await factory.CreatePublicClientAsync("openid");
 
         Assert.Equal(
@@ -200,7 +197,6 @@ public sealed class FirstPartyClientTests(AuthoraApiFactory factory) : IClassFix
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        // Third-party Clients can still be changed with the Permission.
         var (thirdPartyId, _) = await factory.CreatePublicClientAsync("openid");
 
         Assert.Equal(

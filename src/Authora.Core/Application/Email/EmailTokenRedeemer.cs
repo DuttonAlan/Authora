@@ -31,6 +31,15 @@ public sealed class EmailTokenRedeemer(
     public const int MaxTokenLength = 128;
 
     /// <summary>
+    ///     Begins the transaction in which a token is redeemed and the change it is for is saved. Without a commit the
+    ///     link keeps working, e.g. when the User was changed by another request at the same time.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction.</returns>
+    public Task<ITransaction> BeginAsync(CancellationToken cancellationToken = default)
+        => emailTokenRepository.BeginTransactionAsync(cancellationToken);
+
+    /// <summary>
     ///     Uses up a token, so it cannot be used again.
     /// </summary>
     /// <remarks>

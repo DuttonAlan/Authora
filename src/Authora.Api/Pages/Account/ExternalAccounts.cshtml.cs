@@ -103,8 +103,8 @@ public sealed class ExternalAccountsModel(
     /// <returns>A Task that completes once the page is ready.</returns>
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Accounts = await getExternalIdentitiesService.ExecuteAsync(GetUserId(), cancellationToken);
-        SignInMethods = await getSignInMethodsService.ExecuteAsync(GetUserId(), cancellationToken);
+        Accounts = await getExternalIdentitiesService.ExecuteAsync(User.GetUserId(), cancellationToken);
+        SignInMethods = await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken);
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ public sealed class ExternalAccountsModel(
     /// <returns>A redirect to the page.</returns>
     public async Task<IActionResult> OnPostUnlinkAsync(CancellationToken cancellationToken)
     {
-        var result = await unlinkService.ExecuteAsync(GetUserId(), ExternalIdentityId, cancellationToken);
+        var result = await unlinkService.ExecuteAsync(User.GetUserId(), ExternalIdentityId, cancellationToken);
 
         return LocalRedirect(result switch
         {
@@ -122,11 +122,5 @@ public sealed class ExternalAccountsModel(
             UnlinkExternalIdentityResult.LastSignInMethod => $"{PagePath}?status=last-sign-in-method",
             _ => PagePath
         });
-    }
-
-    private Guid GetUserId()
-    {
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 }

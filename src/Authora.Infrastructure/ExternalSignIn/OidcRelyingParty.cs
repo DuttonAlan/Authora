@@ -63,10 +63,8 @@ public sealed class OidcRelyingParty(
     public static readonly IReadOnlyList<string> AllowedAlgorithms =
         [SecurityAlgorithms.RsaSha256, SecurityAlgorithms.EcdsaSha256, SecurityAlgorithms.RsaSsaPssSha256];
 
-    // Largest token response accepted.
     private const int MaxTokenResponseLength = 256 * 1024;
 
-    // Longest error code of a token response that is logged.
     private const int MaxErrorLength = 64;
 
     private readonly ConcurrentDictionary<string, ConfigurationManager<OpenIdConnectConfiguration>> _managers = new(StringComparer.Ordinal);

@@ -49,7 +49,6 @@ public sealed class UpdateScopeService(
 
         auditLog.Record(AuditEntry.ForScope(AuditEventTypes.Scopes.Updated, scope.Id, $"Name '{scope.Name}'"));
 
-        // Only changed values are written; ModifiedAt is set when saving.
         await scopeRepository.SaveChangesAsync(cancellationToken);
 
         logger.ScopeUpdated(scope.Id, scope.Name);

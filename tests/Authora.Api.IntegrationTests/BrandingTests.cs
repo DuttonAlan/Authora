@@ -21,7 +21,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that administrators can change the appearance of the sign-in pages, only within the guard rails, and
 ///     that the pages, the stylesheet and the logo follow at once.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     // A PNG of one transparent pixel.

@@ -58,9 +58,6 @@ public sealed class Branding
     /// </summary>
     public const int BackgroundMaxBytes = 1024 * 1024;
 
-    /// <summary>
-    ///     Used by EF Core to materialize the Branding from the database.
-    /// </summary>
     private Branding()
     {
     }

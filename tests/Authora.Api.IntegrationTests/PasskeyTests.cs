@@ -10,12 +10,14 @@ using System.Text.Json;
 using Authora.Api.Authentication;
 using Authora.Api.Pages;
 using Authora.Api.Pages.Account;
+using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Mfa.GetStatus;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Domain.Mfa;
 using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,12 +31,10 @@ namespace Authora.Api.IntegrationTests;
 ///     page, the second step of the sign-in, replayed and cloned responses, renaming and removal, and what
 ///     administrators see and remove.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -102,9 +102,8 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
 
         var registered = Assert.Single(await GetEventsAsync(AuditEventTypes.Passkeys.Registered, userId));
         Assert.Equal(AuditOutcome.Succeeded, registered.Outcome);
-        Assert.Equal($"Passkey {passkey.Id} (hwk), AAGUID {SoftwareAuthenticator.AaGuid}", registered.Details);
+        Assert.Equal($"Passkey {passkey.Id} (hwk), AAGUID {SoftwareAuthenticator.AaGuid}, 10 new recovery codes", registered.Details);
 
-        // The overview lists the passkey.
         Assert.Contains("<span class=\"state on\">1 registered</span>", await GetPageAsync(SecurityModel.PagePath, sessionToken), StringComparison.Ordinal);
         Assert.Contains("<strong>Security key</strong>", html, StringComparison.Ordinal);
     }
@@ -243,11 +242,68 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(HttpStatusCode.Conflict, options.StatusCode);
         Assert.Empty(await GetChallengesAsync(userId));
 
-        // With the code of the app in the Session, it works.
         var mfaSession = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.OneTimeCode]);
         using var authenticator = new SoftwareAuthenticator();
         await RegisterPasskeyAsync(mfaSession, authenticator, "Phone");
         Assert.Single(await GetPasskeysAsync(userId));
+    }
+
+    [Fact]
+    public async Task AuthenticatorSetup_InSessionWithoutThePasskey_NeedsStepUp()
+    {
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+
+        // Signed in with the password alone, and with the setup already open, before the User registers a passkey.
+        var sessionToken = await factory.CreateSessionAsync(userId);
+        await GetPageAsync(AuthenticatorModel.PagePath, sessionToken);
+        using var authenticator = await CreateUserPasskeyAsync(userId);
+
+        using var page = await GetAsync(AuthenticatorModel.PagePath, sessionToken);
+        AssertStepUp(page);
+
+        using var confirmed = await PostPageAsync(AuthenticatorModel.PagePath, sessionToken, pendingToken: null, ("Code", await GetTotpCodeAsync(userId)));
+        AssertStepUp(confirmed);
+        Assert.Empty(await GetEventsAsync(AuditEventTypes.Mfa.Enrolled, userId));
+
+        var mfaSession = await factory.CreateSessionAsync(userId, authenticationMethods: [AuthenticationMethods.Password, AuthenticationMethods.HardwareKey]);
+        using var allowed = await PostPageAsync(AuthenticatorModel.PagePath, mfaSession, pendingToken: null, ("Code", await GetTotpCodeAsync(userId)));
+        Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
+        Assert.Single(await GetEventsAsync(AuditEventTypes.Mfa.Enrolled, userId));
+
+        static void AssertStepUp(HttpResponseMessage response)
+        {
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.StartsWith(StepUpModel.PagePath, response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task AuthenticatorSetup_WhileAPasskeyIsRegistered_DoesNotRevealTheSecret()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+        var sessionToken = await factory.CreateSessionAsync(userId);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+        Task<HttpResponseMessage> setup;
+
+        // Holds the MFA lock like the registration of a passkey in another Session, until the setup waits for it.
+        await using (var transaction = await scope.ServiceProvider.GetRequiredService<IMfaRepository>().BeginMfaChangeAsync(userId, cancellationToken))
+        {
+            setup = GetAsync(AuthenticatorModel.PagePath, sessionToken);
+            await WaitForMfaLockWaiterAsync(context);
+
+            context.Add(Passkey.Create(userId, "Security key", Guid.NewGuid().ToByteArray(), [1], 0, Guid.Empty, [], false, false, DateTime.UtcNow));
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        using var response = await setup;
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith(StepUpModel.PagePath, response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        Assert.False(await context.TotpAuthenticators.AnyAsync(authenticator => authenticator.UserId == userId, cancellationToken));
     }
 
     [Fact]
@@ -266,8 +322,9 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
             Assert.Contains("data-passkey=\"get\"", html, StringComparison.Ordinal);
             Assert.Contains("Use a passkey", html, StringComparison.Ordinal);
 
-            // Only a passkey: no form for a code.
-            Assert.DoesNotContain("autocomplete=\"one-time-code\"", html, StringComparison.Ordinal);
+            // No authenticator app: the form for a code only takes recovery codes.
+            Assert.Contains("Lost your passkey?", html, StringComparison.Ordinal);
+            Assert.DoesNotContain("Authenticator app", html, StringComparison.Ordinal);
         }
 
         var options = await GetSignInOptionsAsync(pendingToken);
@@ -517,11 +574,9 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Empty(await GetPasskeysAsync(userId));
         Assert.Equal($"Passkey {passkey.Id}", Assert.Single(await GetEventsAsync(AuditEventTypes.Passkeys.Removed, userId)).Details?.Split(',')[0]);
 
-        // This Session stays, the other ends.
         Assert.Equal(HttpStatusCode.OK, await GetStatusAsync(SecurityModel.PagePath, sessionToken));
         Assert.Equal(HttpStatusCode.Redirect, await GetStatusAsync(SecurityModel.PagePath, otherSession));
 
-        // The password alone signs in again.
         using var signIn = await SignInAsync(email, Password);
         Assert.NotNull(ReadCookie(signIn, SessionCookie.Name));
     }
@@ -568,6 +623,61 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
 
         using var again = await SendAsync(HttpMethod.Delete, $"/api/users/{userId}/passkeys/{removedId}", token);
         Assert.Equal(HttpStatusCode.NotFound, again.StatusCode);
+    }
+
+    [Fact]
+    public async Task RecoveryCodes_OfAUserWithOnlyPasskeys_SignInOnce_AndGoWithTheLastPasskey()
+    {
+        var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
+        var sessionToken = await factory.CreateSessionAsync(userId);
+        using var authenticator = new SoftwareAuthenticator();
+        string html;
+
+        using (var registered = await RegisterAsync(sessionToken, "Phone", authenticator.Create(await GetRegistrationOptionsAsync(sessionToken), "usb")))
+        {
+            html = await registered.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        }
+
+        var list = html[html.IndexOf("<ul class=\"codes\"", StringComparison.Ordinal)..];
+        var code = list[(list.IndexOf("<li>", StringComparison.Ordinal) + 4)..list.IndexOf("</li>", StringComparison.Ordinal)];
+
+        var pendingToken = await StartSignInAsync(email);
+        string? recoveredSession;
+
+        using (var response = await EnterCodeAsync(pendingToken, code))
+        {
+            recoveredSession = ReadCookie(response, SessionCookie.Name);
+        }
+
+        Assert.NotNull(recoveredSession);
+
+        // Used up, and no new codes as long as some are left.
+        using (var again = await EnterCodeAsync(await StartSignInAsync(email), code))
+        {
+            Assert.Null(ReadCookie(again, SessionCookie.Name));
+        }
+
+        var passkey = Assert.Single(await GetPasskeysAsync(userId));
+
+        using (var removed = await PostPageAsync($"{PasskeysModel.PagePath}?handler=Remove", recoveredSession, pendingToken: null, ("PasskeyId", passkey.Id.ToString())))
+        {
+            Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        }
+
+        Assert.Empty(await GetPasskeysAsync(userId));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+
+        Assert.False(await context.RecoveryCodes.AnyAsync(recoveryCode => recoveryCode.UserId == userId, TestContext.Current.CancellationToken));
+
+        using var signIn = await SignInAsync(email, Password);
+        Assert.NotNull(ReadCookie(signIn, SessionCookie.Name));
+    }
+
+    private Task<HttpResponseMessage> EnterCodeAsync(string pendingToken, string code)
+    {
+        return PostPageAsync(SecondFactorModel.PagePath, sessionToken: null, pendingToken, ("Method", AuthenticationMethods.OneTimeCode), ("Code", code));
     }
 
     [Fact]
@@ -625,6 +735,28 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Contains(
             AuthenticationContextClasses.PhishingResistant,
             document.GetProperty("acr_values_supported").EnumerateArray().Select(value => value.GetString()));
+    }
+
+    private async Task<string> GetTotpCodeAsync(Guid userId)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var authenticator = await scope.ServiceProvider.GetRequiredService<IMfaRepository>().GetTotpAuthenticator(userId, TestContext.Current.CancellationToken);
+        var secret = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>().Unprotect(authenticator!.ProtectedSecret);
+
+        return Totp.ComputeCode(secret!, Totp.GetTimeStep(DateTimeOffset.UtcNow));
+    }
+
+    private static async Task WaitForMfaLockWaiterAsync(AuthoraContext context)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+        while (!await context.Database
+            .SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid::bigint = {(long)AdvisoryLockKeys.Mfa}) AS \"Value\"")
+            .SingleAsync(timeout.Token))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+        }
     }
 
     private static string ToBase64(string base64Url)
@@ -765,7 +897,6 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         return string.Join("; ", cookies);
     }
 
-    // The value of a cookie the response sets, or null if it sets none or deletes it.
     private static string? ReadCookie(HttpResponseMessage response, string name)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))

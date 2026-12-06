@@ -81,7 +81,7 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 |---|---|---|---|
 | `Authora:SignIn:SessionIdleTimeout` | `02:00:00` | at most 24 hours | A Session ends after this time without use. Keep it longer than the Access Token lifetime of the admin interface's Client, or active administrators are asked for their password again. |
 | `Authora:SignIn:SessionLifetime` | `12:00:00` | at most 7 days, not shorter than the idle timeout | A Session ends after this time regardless of use. |
-| `Authora:SignIn:MaxFailedAttempts` | `5` | 1 to 100 | Failed sign-ins in a row that lock a User out. |
+| `Authora:SignIn:MaxFailedAttempts` | `5` | 1 to 100 | Failed sign-ins in a row that lock a User out. Counted separately for each browser in which the User signed in before, and together for all others, see [Sign-in](oauth-endpoints.md#sign-in). |
 | `Authora:SignIn:LockoutDuration` | `00:15:00` | at most 1 hour | How long a User stays locked out. Kept short, because anyone who knows an Email can trigger a lockout. |
 | `Authora:SignIn:PendingSignInLifetime` | `00:05:00` | greater than 0, at most 15 minutes | How long a User with a second factor has after the password to complete it, before signing in starts over. |
 | `Authora:SignIn:RecentAuthenticationWindow` | `00:10:00` | greater than 0, at most 1 hour | How long after authenticating a User may make sensitive changes to their account, such as setting up or removing the authenticator app or generating recovery codes, before being asked to sign in again. |
@@ -91,19 +91,20 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:Mfa:IssuerName` | `Authora` | 1 to 64 characters, no colon or control characters | The name authenticator apps show next to the User's Email, and the relying party name of passkeys, e.g. the name of your company. Changing it does not change the entries Users already added. |
-| `Authora:Mfa:RequireForAdministrators` | `false` | – | Require multi-factor authentication for every User who holds a Permission of the admin API. Such a User without a second factor sets up an authenticator app right after the password; an authorization request with `authora.admin` steps up a Session without one; and the admin API rejects their Access Tokens unless they come from a sign-in with two factors, also tokens of other Clients (`403`, `insufficient_user_authentication`). Off by default so upgrades keep working; recommended in production. |
+| `Authora:Mfa:RequireForAdministrators` | `true` | – | Require multi-factor authentication for every User who holds a Permission of the admin API. Such a User without a second factor sets up an authenticator app right after the password; an authorization request with `authora.admin` steps up a Session without one; and the admin API rejects their Access Tokens unless they come from a sign-in with two factors, also tokens of other Clients (`403`, `insufficient_user_authentication`). Only `appsettings.Development.json` and the Docker Compose file for local evaluation turn it off. |
 
 The algorithm is fixed to what every authenticator app supports: TOTP with HMAC-SHA-1, 6 digits, 30-second steps, one step of clock drift either way; 10 recovery codes per set. The secrets are encrypted with the Data Protection keys below. See [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md).
 
 ## Rate limits
 
-Per client IP address and **per instance**: the counters are kept in memory, so with several instances behind a load balancer a client gets up to *number of instances × limit* requests per minute. Limit at the load balancer or reverse proxy for a global limit, see [Run several instances](../how-to/run-several-instances.md#_3-set-the-rate-limits-at-the-proxy). Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
+Per client IP address (for IPv6 per /64 network, because one connection usually has a whole one) and **per instance**: the counters are kept in memory, so with several instances behind a load balancer a client gets up to *number of instances × limit* requests per minute. Limit at the load balancer or reverse proxy for a global limit, see [Run several instances](../how-to/run-several-instances.md#_3-set-the-rate-limits-at-the-proxy). Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
 | `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, second factors at `/account/second-factor`, password changes at `/account/password`, Email changes at `/account/email` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove` and `/account/security/recovery-codes` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
-| `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/revoke`, `/oauth/introspect`, `/admin/callback` and `/admin/session/refresh` per minute, together. A resource server that introspects tokens for every request should cache the results or get a higher limit. |
-| `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
+| `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/par`, `/oauth/revoke`, `/admin/signin`, `/admin/callback` and `/admin/session/refresh` per minute, together. |
+| `Authora:RateLimiting:IntrospectionPermitsPerMinute` | `6000` | 1 to 100000 | Requests to `/oauth/introspect` per minute. Counted separately, so a busy API cannot block the sign-ins of an application on the same server. |
+| `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password`, `/account/invitation` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:EmailVerificationPermitsPerMinute` | `5` | 1 to 100000 | Requests for a new email verification link at `/account/email-verification` per minute. Opening the page is not limited. Each User also gets at most `Authora:EmailVerification:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:AuditExportPermitsPerMinute` | `10` | 1 to 100000 | Requests to `GET /api/audit-events/export` per minute. Each export reads every event of its range, so the limit is low. |
 
@@ -147,6 +148,14 @@ Authora sends email through an SMTP server, for links with one-time tokens such 
 
 The certificate of the SMTP server is always validated; there is no setting to turn that off. Every email has a plain-text and an HTML version.
 
+## Invitations
+
+New Users created without a password get a link to `{Issuer}/account/invitation`, where they choose it (see [Invitations](oauth-endpoints.md#invitations)). Needs email delivery (`Authora:Email:Host`); without it, administrators enter an initial password.
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Invitations:LinkLifetime` | `7.00:00:00` | 1 hour to 30 days | How long an invitation works. A newer one of the same User replaces an older one right away. |
+
 ## Password reset
 
 Users who forgot their password ask for a reset link on the sign-in page, and administrators can send one from the admin API. Both need email delivery (`Authora:Email:Host`). The link points to `{Issuer}/account/reset-password` and works once.
@@ -163,7 +172,7 @@ Users confirm their Email with a link to `{Issuer}/account/verify-email`, which 
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:EmailVerification:SendAutomatically` | `true` | | Whether a link is sent in the background when a User is created or their Email changes to a different address. With `false`, administrators send links with `POST /api/users/{id}/email-verification`. |
+| `Authora:EmailVerification:SendAutomatically` | `true` | | Whether a link is sent in the background when a User is created with a password or their Email changes to a different address. With `false`, administrators send links with `POST /api/users/{id}/email-verification`. |
 | `Authora:EmailVerification:LinkLifetime` | `1.00:00:00` | 1 minute to 24 hours | How long a verification link works. A newer link of the same User replaces an older one right away. |
 | `Authora:EmailVerification:MaxEmailsPerHour` | `3` | 1 to 100 | How many links a signed-in User can request for themselves at `/account/email-verification` or by changing their Email at `/account/email` per hour. Links sent automatically or by an administrator in that hour count too, but are never held back. |
 
@@ -174,7 +183,7 @@ Used when Authora starts. Nothing is created a second time.
 | Setting | Default | Description |
 |---|---|---|
 | `Authora:Bootstrap:Administrator:Email` | not set | Email of the first administrator. If no administrator who can sign in exists and this is set, Authora creates one with the `admin` Role. |
-| `Authora:Bootstrap:Administrator:Password` | not set | Initial password, 12 to 128 characters. Required while the administrator still has to be created. Remove it afterwards; Authora logs event 7007 while it is set. |
+| `Authora:Bootstrap:Administrator:Password` | not set | Initial password, 12 to 128 characters and not a common one. Required while the administrator still has to be created. Remove it afterwards; Authora logs event 7007 while it is set. |
 | `Authora:Bootstrap:Administrator:FirstName` | `Authora` | |
 | `Authora:Bootstrap:Administrator:LastName` | `Administrator` | |
 | `Authora:Bootstrap:Client:Name` | `Authora Admin` | Name of an optional Public Client for the admin API. |

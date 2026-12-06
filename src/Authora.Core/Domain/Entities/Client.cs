@@ -72,9 +72,6 @@ public sealed class Client
     private readonly List<Scope> _allowedScopes = [];
     private readonly List<Scope> _servedScopes = [];
 
-    /// <summary>
-    ///     Used by EF Core to materialize a Client from the database.
-    /// </summary>
     private Client()
     {
     }

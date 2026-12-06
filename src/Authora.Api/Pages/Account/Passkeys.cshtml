@@ -26,6 +26,18 @@
     <p class="error" role="alert">@Model.ErrorMessage</p>
 }
 
+@if (Model.NewRecoveryCodes.Count > 0)
+{
+    <p>If you lose your passkeys, sign in with one of these recovery codes instead. Each works once. Save them somewhere safe, e.g. in your password manager: they are not shown again.</p>
+
+    <ul class="codes" aria-label="Recovery codes">
+        @foreach (var code in Model.NewRecoveryCodes)
+        {
+            <li>@code</li>
+        }
+    </ul>
+}
+
 <p>After your password, a passkey confirms it is you with your fingerprint, face, screen lock or a security key. It only works on this site, so it cannot be phished.</p>
 
 @if (Model.NeedsStepUp)

@@ -3,10 +3,14 @@
 // See the LICENSE file in the project root for license information.
 
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
+using Authora.Api.RateLimiting;
 using Authora.Api.Security;
+using Authora.Core.Application.Authorization;
 
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
@@ -21,7 +25,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the security settings for production operation: headers, cookies, rate limits and the startup checks
 ///     of insecure configurations.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient(
@@ -69,6 +72,37 @@ public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFi
     }
 
     [Fact]
+    public async Task TokenEndpoint_WithTooManyParameters_ReturnsInvalidRequest()
+    {
+        using var form = new FormUrlEncodedContent(Enumerable.Range(0, 1100).Select(i => new KeyValuePair<string, string>($"p{i}", "v")));
+        using var response = await _client.PostAsync("/oauth/token", form, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("\"invalid_request\"", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AdminApi_WithNulCharacter_ReturnsBadRequest()
+    {
+        var token = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
+
+        using var search = new HttpRequestMessage(HttpMethod.Get, "/api/users?search=a%00b");
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/users")
+        {
+            Content = JsonContent.Create(new { email = $"{Guid.NewGuid():N}@example.com", firstName = "A\0B", lastName = "C", password = "correct-horse-battery-staple" })
+        };
+
+        foreach (var request in new[] { search, create })
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task TokenEndpoint_IsRateLimited()
     {
         await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:TokenPermitsPerMinute", "2"));
@@ -88,9 +122,9 @@ public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFi
     }
 
     [Fact]
-    public async Task IntrospectionEndpoint_IsRateLimited()
+    public async Task IntrospectionEndpoint_IsRateLimited_WithoutBlockingTheTokenEndpoint()
     {
-        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:TokenPermitsPerMinute", "2"));
+        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:IntrospectionPermitsPerMinute", "2"));
         using var client = limited.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress });
 
         var statusCodes = new List<HttpStatusCode>();
@@ -104,6 +138,25 @@ public sealed class SecurityHardeningTests(AuthoraApiFactory factory) : IClassFi
 
         // Introspection authenticates the Client with its Secret, so guessing Secrets there is limited as well.
         Assert.Equal([HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.TooManyRequests], statusCodes);
+
+        // An application on the same server as the API can still sign its Users in.
+        using var tokenContent = new FormUrlEncodedContent([new("grant_type", "authorization_code")]);
+        using var tokenResponse = await client.PostAsync("/oauth/token", tokenContent, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, tokenResponse.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("203.0.113.7", "203.0.113.7")]
+    [InlineData("::ffff:203.0.113.7", "203.0.113.7")]
+    [InlineData("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64")]
+    [InlineData("2001:db8:1:2:ffff::1", "2001:db8:1:2::/64")]
+    [InlineData("2001:db8:1:3::1", "2001:db8:1:3::/64")]
+    [InlineData("fe80::1%5", "fe80::/64")]
+    [InlineData(null, "unknown")]
+    public void RateLimits_CountAnIPv6NetworkTogether(string? address, string expected)
+    {
+        Assert.Equal(expected, RateLimitPolicies.GetClientNetwork(address is null ? null : IPAddress.Parse(address)));
     }
 
     [Theory]

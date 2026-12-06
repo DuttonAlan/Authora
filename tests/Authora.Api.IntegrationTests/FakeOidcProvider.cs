@@ -39,7 +39,6 @@ public sealed class FakeOidcProviderHandler : HttpMessageHandler
         return provider;
     }
 
-    /// <inheritdoc/>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -71,9 +70,6 @@ public sealed class FakeOidcProvider
         SigningKey = CreateKey(Guid.NewGuid().ToString("N"));
     }
 
-    /// <summary>
-    ///     The Issuer of the provider.
-    /// </summary>
     public string Issuer { get; }
 
     /// <summary>
@@ -116,9 +112,6 @@ public sealed class FakeOidcProvider
     /// </summary>
     public IReadOnlyList<TokenRequest> TokenRequests => [.. _tokenRequests];
 
-    /// <summary>
-    ///     The authorization endpoint.
-    /// </summary>
     public string AuthorizationEndpoint => HttpAuthorizationEndpoint ? $"http://{new Uri(Issuer).Host}/authorize" : $"{Issuer}/authorize";
 
     /// <summary>

@@ -33,7 +33,6 @@ public sealed class PushedAuthorizationRequestConfiguration : IEntityTypeConfigu
         builder.HasIndex(x => x.RequestUriHash)
             .IsUnique();
 
-        // Used by the cleanup of expired rows, see ExpiredDataCleaner.
         builder.HasIndex(x => x.ExpiresAt);
 
         // The length of the names and values is limited by MaxParametersLength; JSON escaping may add to it.

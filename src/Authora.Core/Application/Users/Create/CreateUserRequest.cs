@@ -15,12 +15,12 @@ namespace Authora.Core.Application.Users.Create;
 /// <param name="Email" example="jane.doe@example.com">Email of the User. Must be unique.</param>
 /// <param name="FirstName" example="Jane">First Name of the User.</param>
 /// <param name="LastName" example="Doe">Last Name of the User.</param>
-/// <param name="Password" example="correct horse battery staple">The initial password of the User. 12 to 128 characters.</param>
+/// <param name="Password" example="correct horse battery staple">The initial password of the User, 12 to 128 characters. Leave it out to invite the User by email, so they choose it themselves.</param>
 public sealed record CreateUserRequest(
     [Required, EmailAddress, StringLength(254)] string Email,
     [Required, StringLength(User.NameMaxLength, MinimumLength = 1)] string FirstName,
     [Required, StringLength(User.NameMaxLength, MinimumLength = 1)] string LastName,
-    [Required, StringLength(PasswordPolicy.MaxLength, MinimumLength = PasswordPolicy.MinLength)] string Password)
+    [StringLength(PasswordPolicy.MaxLength, MinimumLength = PasswordPolicy.MinLength)] string? Password = null)
 {
     /// <summary>
     ///     Returns a description without the password, so it is not written to logs by accident.

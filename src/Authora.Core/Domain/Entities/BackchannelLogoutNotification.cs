@@ -28,9 +28,6 @@ public sealed class BackchannelLogoutNotification
     /// </summary>
     public const int LastErrorMaxLength = 500;
 
-    /// <summary>
-    ///     Used by EF Core to materialize a notification from the database.
-    /// </summary>
     private BackchannelLogoutNotification()
     {
     }

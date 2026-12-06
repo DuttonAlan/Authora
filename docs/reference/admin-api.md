@@ -13,22 +13,23 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/me` | – | The signed-in User and their Permissions. |
+| `GET /api/me` | – | The signed-in User and their Permissions, and `emailEnabled`: whether email delivery is configured. |
 
 ## Users
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/users` | `users.read` | List; filter by `state` and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword`. |
-| `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password). |
-| `POST /api/users` | `users.create` | Create, with `email`, `firstName`, `lastName` and an initial `password` (12 to 128 characters). The Email starts unverified; a verification link is sent to it in the background (see [Email verification](oauth-endpoints.md#email-verification)). |
-| `PUT /api/users/{id}` | `users.update` | Change Email or name. A different Email is no longer verified and gets a new verification link; a change of upper and lower case keeps the verification. |
+| `GET /api/users` | `users.read` | List; filter by `state` and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword` and `invitationPending`. |
+| `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password), and `invitationPending` (`true` until an invited User has chosen a password). |
+| `POST /api/users` | `users.create` | Create, with `email`, `firstName`, `lastName` and optionally an initial `password` (12 to 128 characters, not a common one). Without `password`, the User is [invited by email](oauth-endpoints.md#invitations) to choose it (`400` if email delivery is not configured). The response has the `id` and `invitationSent`: `true`, `false` if the User was created but the mail server did not accept the email, or `null` with a password. With a password, a verification link is sent in the background (see [Email verification](oauth-endpoints.md#email-verification)). |
+| `POST /api/users/{id}/invitation` | `users.create` | Send the invitation again; earlier ones stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or already has a password or signed in; `502` if the mail server could not be reached or rejected the email. |
+| `PUT /api/users/{id}` | `users.update` | Change Email or name. A different Email is no longer verified and gets a new verification link, or a new invitation if the User is still invited (then `200` with `invitationSent` instead of `204`; after `false`, send it again with `POST /api/users/{id}/invitation`); a change of upper and lower case keeps the verification. |
 | `POST /api/users/{id}/email-verification` | `users.update` | Email the User a link to confirm their address (see [Email verification](configuration.md#email-verification)); earlier links stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or the Email is already verified; `502` if the mail server could not be reached or rejected the email. |
 | `POST /api/users/{id}/email-verified` | `users.update` | Mark the Email as verified without a link, so `email_verified` becomes `true`. Applications may trust a verified Email to belong to the User, so only mark addresses the User is known to own. Open verification links stop working. Idempotent; `409` if the User is deleted. |
 | `DELETE /api/users/{id}` | `users.delete` | Delete; ends all Sessions and tokens. |
 | `POST /api/users/{id}/deactivate` | `users.manage-access` | Block sign-in and end all Sessions and tokens. |
 | `POST /api/users/{id}/activate` | `users.manage-access` | Allow sign-in again. |
-| `POST /api/users/{id}/unlock` | `users.manage-access` | End a lockout after failed sign-ins. |
+| `POST /api/users/{id}/unlock` | `users.manage-access` | End a lockout after failed sign-ins, also in browsers that count on their own. `lockoutEndAt` of the User is the latest of these lockouts. |
 | `POST /api/users/{id}/revoke-sessions` | `users.manage-access` | Sign out everywhere: end all Sessions and tokens. |
 | `PUT /api/users/{id}/password` | `users.set-password` | Set a new password; ends all Sessions and tokens. |
 | `POST /api/users/{id}/password-reset` | `users.set-password` | Email the User a link to choose a new password themselves (see [Password reset](configuration.md#password-reset)). The current password keeps working until the link is used, and earlier links stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured or the User is deactivated or deleted; `502` if the mail server could not be reached or rejected the email (the server log has the reason). |
@@ -218,11 +219,11 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Health | `health.read` |
 | Audit | `audit.read`, `audit.verify`, `audit.export` |
 
-**`clients.manage-first-party` is equivalent to the administrator Role.** Whoever holds it can make a Client of their own first-party, so it skips the consent screen, and collect the Authorization Codes of any signed-in User, including an administrator, without the User noticing. Give it only to administrators.
+**`clients.manage-first-party` is equivalent to the administrator Role.** Whoever holds it can make a Client of their own first-party, so it skips the consent screen, and collect the Authorization Codes of any signed-in User, including an administrator, without the User noticing. Only an administrator can grant it, or assign a Role that has it. Give it only to administrators.
 
 **`identity-providers.manage` decides who can sign up.** Whoever holds it can let anyone with an account at a provider sign up. Default Groups are checked like adding a member, and only an administrator can change the Issuer of a provider through which accounts are linked, so it gives no rights its holder does not have; still give it with care.
 
-**`webhooks.manage` sends audit events out.** A webhook sends the events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can grant it, and its holder can read every event that a webhook of theirs matches. Give it to administrators only.
+**`webhooks.manage` sends audit events out.** A webhook sends the events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can grant it, or assign a Role that has it, and its holder can read every event that a webhook of theirs matches. Give it to administrators only.
 
 ## Nobody grants more than they hold
 
@@ -230,14 +231,14 @@ A caller who is not an administrator (has no `admin` Role) can never give out mo
 
 | Action | Allowed for a caller who is not an administrator, if … |
 |---|---|
-| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin`, the caller holds every Permission of the Role, and the rule below holds for the User. |
-| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission. |
+| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has neither `clients.manage-first-party` nor `webhooks.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
+| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is neither `clients.manage-first-party` nor `webhooks.manage`. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |
 | `DELETE /api/users/{id}/api-roles/{apiRoleId}` | the rule below holds for the User. |
 | `PUT /api/groups/{id}/api-roles/{apiRoleId}` | the caller is not a member of the Group, and it is no default Group of an identity provider. |
-| `PUT /api/users/{id}`, `DELETE /api/users/{id}`, `POST /api/users/{id}/deactivate`, `/activate`, `/unlock`, `/revoke-sessions`, `/password-reset`, `PUT /api/users/{id}/password`, `DELETE /api/users/{id}/mfa`, `DELETE /api/users/{id}/passkeys/{passkeyId}`, `DELETE /api/users/{id}/consents/{clientId}`, `DELETE /api/users/{id}/roles/{roleId}` | the User has no `admin` Role and every effective Permission of the User is also held by the caller. |
+| `PUT /api/users/{id}`, `DELETE /api/users/{id}`, `POST /api/users/{id}/deactivate`, `/activate`, `/unlock`, `/revoke-sessions`, `/invitation`, `/password-reset`, `PUT /api/users/{id}/password`, `DELETE /api/users/{id}/mfa`, `DELETE /api/users/{id}/passkeys/{passkeyId}`, `DELETE /api/users/{id}/consents/{clientId}`, `DELETE /api/users/{id}/roles/{roleId}` | the User has no `admin` Role and every effective Permission of the User is also held by the caller. |
 
 A caller may act on themselves and on Users with the same rights, except that only an administrator gives themselves API Roles, directly or through a Group. An administrator is never restricted by this rule.
 

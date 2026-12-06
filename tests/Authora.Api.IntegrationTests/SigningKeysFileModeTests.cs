@@ -18,7 +18,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the admin API of the signing keys with key files, the default: the files are listed read-only, and
 ///     rotation and revocation are refused.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class SigningKeysFileModeTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();

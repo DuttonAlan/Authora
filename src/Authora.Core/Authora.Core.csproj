@@ -18,6 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Application\Users\SetPassword\common-passwords.txt" LogicalName="Authora.Core.common-passwords.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Authora.Api.IntegrationTests" />
   </ItemGroup>
 

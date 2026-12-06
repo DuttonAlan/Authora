@@ -28,9 +28,6 @@ public sealed class PasskeyChallenge
     /// </summary>
     public const int Length = 32;
 
-    /// <summary>
-    ///     Used by EF Core to materialize a challenge from the database.
-    /// </summary>
     private PasskeyChallenge()
     {
     }

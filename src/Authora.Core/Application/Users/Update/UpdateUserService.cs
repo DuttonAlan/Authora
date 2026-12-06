@@ -16,16 +16,19 @@ namespace Authora.Core.Application.Users.Update;
 /// </summary>
 /// <remarks>
 ///     A new Email is no longer verified, and a verification link is sent to it in the background if
-///     <see cref="EmailVerificationSender.ShouldSendAutomatically"/> allows it.
+///     <see cref="EmailVerificationSender.ShouldSendAutomatically"/> allows it. An invited User gets a new invitation
+///     instead, because the one sent to the old address stops working.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to update a User.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="emailVerificationSender">Sends a link to confirm a new Email.</param>
+/// <param name="invitationSender">Sends an invited User a new invitation.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 public sealed class UpdateUserService(
     IUserRepository userRepository,
     PrivilegeGuard privilegeGuard,
     EmailVerificationSender emailVerificationSender,
+    InvitationSender invitationSender,
     IAuditLog auditLog)
 {
     /// <summary>
@@ -34,18 +37,20 @@ public sealed class UpdateUserService(
     /// <param name="id">Id of the User.</param>
     /// <param name="request">The request to update the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>A Task that completes once the User is updated.</returns>
+    /// <returns>Whether the new invitation was sent, or null if the User needed none.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
     /// <exception cref="ConflictException">Thrown when the User is deleted, or the new Email is already used by another User.</exception>
     /// <exception cref="ArgumentException">Thrown when a value is empty, only whitespace, too long, or the Email is not valid.</exception>
     /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
-    public async Task ExecuteAsync(
+    public async Task<UpdateUserResponse?> ExecuteAsync(
         Guid id,
         UpdateUserRequest request,
         CancellationToken cancellationToken = default)
     {
         User user;
         EmailMessage? verification = null;
+        EmailMessage? invitation = null;
+        bool needsInvitation;
 
         await using (var transaction = await privilegeGuard.BeginChangeAsync(cancellationToken))
         {
@@ -83,7 +88,6 @@ public sealed class UpdateUserService(
                     emailChanged = true;
                 }
 
-                // Resets the verification if the address is a different one.
                 user.SetEmail(request.Email);
             }
 
@@ -99,11 +103,18 @@ public sealed class UpdateUserService(
 
             auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Users.Updated, user.Id, FormatDetails(sentFields, emailChanged)));
 
-            // Only changed values are written; ModifiedAt is set when saving.
             await userRepository.SaveChangesAsync(cancellationToken);
 
+            needsInvitation = emailChanged && user.IsInvitationPending;
+
             // Joins the transaction, so the link is only issued if the change is committed.
-            if (emailChanged && emailVerificationSender.ShouldSendAutomatically(user))
+            if (needsInvitation)
+            {
+                invitation = invitationSender.IsAvailable && user.CanSignIn
+                    ? await invitationSender.PrepareAsync(user, cancellationToken)
+                    : null;
+            }
+            else if (emailChanged && emailVerificationSender.ShouldSendAutomatically(user))
             {
                 verification = await emailVerificationSender.PrepareAsync(user, cancellationToken);
             }
@@ -111,10 +122,18 @@ public sealed class UpdateUserService(
             await transaction.CommitAsync(cancellationToken);
         }
 
+        if (needsInvitation)
+        {
+            return new UpdateUserResponse(
+                invitation is not null && await invitationSender.TrySendAsync(user, invitation, cancellationToken));
+        }
+
         if (verification is not null)
         {
             await emailVerificationSender.QueueAsync(user, verification, "the Email was changed", cancellationToken);
         }
+
+        return null;
     }
 
     private static string? FormatDetails(List<string> sentFields, bool emailChanged)

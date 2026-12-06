@@ -23,10 +23,8 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that approving a third-party Client is remembered, extended by further Scopes, forced by
 ///     <c>prompt=consent</c>, and revoked by the User or an administrator together with the Client's tokens.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ConsentTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -114,7 +112,6 @@ public sealed class ConsentTests(AuthoraApiFactory factory) : IClassFixture<Auth
         await AuthorizationCodeFlow.GetCodeAsync(_client, extended, sessionToken);
         await AuthorizationCodeFlow.GetCodeWithoutConsentAsync(_client, extended, sessionToken);
 
-        // profile was never approved.
         using (var response = await AuthorizationCodeFlow.GetAsync(
             _client, AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid profile"), sessionToken))
         {
@@ -304,7 +301,6 @@ public sealed class ConsentTests(AuthoraApiFactory factory) : IClassFixture<Auth
         Assert.Equal(0, (await GetConsentsAsync(userId, adminToken)).GetArrayLength());
         await AssertTokensRevokedAsync(clientId, tokens);
 
-        // Idempotent.
         Assert.Equal(HttpStatusCode.NoContent, await SendAsync(HttpMethod.Delete, $"/api/users/{userId}/consents/{clientId}", adminToken));
 
         var revokedEvent = Assert.Single(await GetAuditEventsAsync(userId, AuditEventTypes.Consents.Revoked));

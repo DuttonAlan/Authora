@@ -1,0 +1,55 @@
+@page "/account/invitation"
+@using Authora.Core.Application.Account
+@using Authora.Core.Application.Users.SetPassword
+@model Authora.Api.Pages.Account.InvitationModel
+@{
+    ViewData["Title"] = "Set up your account";
+}
+
+@if (Model.Accepted)
+{
+    <h1>Your account is ready</h1>
+    <p class="success" role="status">Your password is set. Sign in with your email address and this password.</p>
+    <p><a href="/account/login">Sign in</a></p>
+}
+else
+{
+    <h1>Set up your account</h1>
+
+    @if (Model.ErrorMessage is not null)
+    {
+        <p class="error" role="alert">@Model.ErrorMessage</p>
+    }
+
+    @if (Model.Email is not null)
+    {
+        <p>Choose a password for <strong>@Model.Email</strong>.</p>
+
+        @* Posted to the page without the token in the URL; the hidden field carries it. *@
+        <form method="post" action="@InvitationLink.PagePath" asp-antiforgery="true">
+            <input type="hidden" name="@InvitationLink.TokenParameter" value="@Model.Token" />
+
+            @* Lets password managers save the password with the right account. *@
+            <input type="email" value="@Model.Email" autocomplete="username" readonly hidden />
+
+            <label asp-for="NewPassword">Password</label>
+            <input asp-for="NewPassword" type="password" autocomplete="new-password" required autofocus
+                   minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" aria-describedby="new-password-hint" />
+            <p class="muted hint" id="new-password-hint">@PasswordPolicy.MinLength to @PasswordPolicy.MaxLength characters. A few unrelated words make a strong password.</p>
+
+            <label asp-for="ConfirmPassword">Repeat the password</label>
+            <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" required
+                   minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" />
+
+            <div class="actions">
+                <button type="submit" class="primary">Set password</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <p>Ask your administrator for a new invitation@(Model.CanRequestLink ? ", or " : ".")@if (Model.CanRequestLink)
+        {<a href="/account/forgot-password">request a link to set a password</a><text>.</text>}</p>
+        <p class="muted">Already set your password? <a href="/account/login">Sign in</a></p>
+    }
+}

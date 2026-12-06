@@ -5,7 +5,8 @@
 namespace Authora.Api.RateLimiting;
 
 /// <summary>
-///     Settings of the rate limits per client IP address, bound from the section <see cref="SectionName"/>.
+///     Settings of the rate limits per client IP address, bound from the section <see cref="SectionName"/>. The
+///     addresses of an IPv6 /64 network share one limit.
 /// </summary>
 /// <remarks>
 ///     Behind a reverse proxy, configure <c>Authora:ForwardedHeaders</c>, otherwise all requests share the IP address
@@ -30,12 +31,18 @@ public sealed class RateLimitOptions
     public int SignInPermitsPerMinute { get; set; } = 10;
 
     /// <summary>
-    ///     Requests to <c>/oauth/token</c>, <c>/oauth/revoke</c> and <c>/oauth/introspect</c> together per minute and
-    ///     IP address, against guessing Client Secrets and flooding. Defaults to 300, so a server-side Client that
-    ///     refreshes tokens for many Users is not throttled. A resource server that introspects a token for every
-    ///     request should cache the result or get a higher limit.
+    ///     Requests to <c>/oauth/token</c>, <c>/oauth/par</c> and <c>/oauth/revoke</c> together per minute and IP
+    ///     address, against guessing Client Secrets and flooding. Defaults to 300, so a server-side Client that
+    ///     refreshes tokens for many Users is not throttled.
     /// </summary>
     public int TokenPermitsPerMinute { get; set; } = 300;
+
+    /// <summary>
+    ///     Requests to <c>/oauth/introspect</c> per minute and IP address. Counted on its own, so an API that
+    ///     introspects the token of every request cannot block the sign-ins of an application on the same server.
+    ///     Defaults to 6000, i.e. 100 per second.
+    /// </summary>
+    public int IntrospectionPermitsPerMinute { get; set; } = 6000;
 
     /// <summary>
     ///     Submissions of the "Forgot password?" form and the reset form together per minute and IP address, against

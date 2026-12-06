@@ -105,7 +105,7 @@ public sealed class BackchannelLogoutDeliverer(
             HandleOutcome(claimed[i], outcomes[i], now, settings);
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        await context.SaveChangesOfExistingRowsAsync(cancellationToken);
 
         return claimed.Count;
     }

@@ -56,7 +56,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// </summary>
     public AuthoraApiFactory()
     {
-        _database = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
         _keyDirectory = Directory.CreateTempSubdirectory("authora-tests-").FullName;
         ClientOptions.BaseAddress = BaseAddress;
     }
@@ -95,7 +95,10 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
     /// </summary>
     public bool AutomaticKeys { get; init; }
 
-    private string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
+    /// <summary>
+    ///     The connection string of the database, as its owner.
+    /// </summary>
+    internal string ConnectionString => _owner?.ConnectionString ?? _database!.GetConnectionString();
 
     /// <summary>
     ///     Path of the PEM file with the private key that signs ID Tokens.
@@ -225,7 +228,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         while (claimed > 0);
     }
 
-    /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
         if (_database is null)
@@ -250,7 +252,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         await context.Database.MigrateAsync();
     }
 
-    /// <inheritdoc/>
     public override async ValueTask DisposeAsync()
     {
         // Tests that stop the host themselves dispose it again in their cleanup.
@@ -507,7 +508,6 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         return (client.Id, redirectUri);
     }
 
-    /// <inheritdoc/>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -537,6 +537,9 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         }
 
         builder.UseSetting("Authora:Oidc:AdditionalKeyPaths:0", PreviousKeyPath);
+
+        // Most tests use administrators without a second factor; the tests of the requirement turn it on again.
+        builder.UseSetting("Authora:Mfa:RequireForAdministrators", "false");
 
         // Clients created by a test must be allowed for CORS right away.
         builder.UseSetting("Authora:OAuth:CorsOriginsCacheDuration", "00:00:00");

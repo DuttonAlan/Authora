@@ -35,6 +35,6 @@ internal static partial class PasskeyLog
     [LoggerMessage(EventId = 17008, Level = LogLevel.Information, Message = "Passkey {PasskeyId} of User {UserId} was removed by an administrator. All Sessions and tokens of the User were revoked.")]
     public static partial void PasskeyRemovedByAdministrator(this ILogger logger, Guid userId, Guid passkeyId);
 
-    [LoggerMessage(EventId = 17009, Level = LogLevel.Information, Message = "User {UserId} must complete a second factor in Session {SessionId} before changing their passkeys.")]
-    public static partial void PasskeyChangeNeedsStepUp(this ILogger logger, Guid userId, Guid sessionId);
+    [LoggerMessage(EventId = 17009, Level = LogLevel.Information, Message = "User {UserId} must complete a second factor in Session {SessionId} before changing their second factors.")]
+    public static partial void SecondFactorChangeNeedsStepUp(this ILogger logger, Guid userId, Guid sessionId);
 }

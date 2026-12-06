@@ -19,12 +19,13 @@ namespace Authora.Core.Application.Account.ResetPassword;
 ///     The Service for a User to set a new password with the one-time token of a reset link.
 /// </summary>
 /// <remarks>
-///     The token is used up even if saving fails afterwards, so a link works at most once. The new password rotates the
+///     The token is used up together with saving the new password, so a link works at most once. The new password rotates the
 ///     Security Stamp: every Session and every Grant (with its Access and Refresh Tokens) of the User ends. A lockout
 ///     ends too, since the User proved that they receive the email of the account.
 /// </remarks>
 /// <param name="emailTokenRedeemer">Checks and uses up the token.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to save the User.</param>
+/// <param name="deviceRepository">An Instance of a IKnownDeviceRepository for the lockouts in known browsers.</param>
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher for the new password.</param>
 /// <param name="emailQueue">Sends the notification about the change in the background.</param>
@@ -34,6 +35,7 @@ namespace Authora.Core.Application.Account.ResetPassword;
 public sealed class ResetPasswordService(
     EmailTokenRedeemer emailTokenRedeemer,
     IUserRepository userRepository,
+    IKnownDeviceRepository deviceRepository,
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
     IEmailQueue emailQueue,
@@ -61,13 +63,16 @@ public sealed class ResetPasswordService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>Whether the password was set, or that the link does not work.</returns>
     /// <exception cref="DomainValidationException">Thrown when the new password does not follow the <see cref="PasswordPolicy"/>. The token is not used up then.</exception>
-    /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time. The token is used up then.</exception>
+    /// <exception cref="ConflictException">Thrown when the User was changed by another request at the same time. The token is not used up then.</exception>
     public async Task<ResetPasswordResult> ExecuteAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
 
         // Checked first, so a typo in the password does not use up the link.
         PasswordPolicy.ThrowIfInvalid(request.NewPassword, nameof(request));
+
+        // Committed together with the change, so the link keeps working if saving fails.
+        await using var transaction = await emailTokenRedeemer.BeginAsync(cancellationToken);
 
         var user = await emailTokenRedeemer.RedeemAsync(request.Token, EmailTokenPurpose.PasswordReset, cancellationToken);
 
@@ -84,6 +89,9 @@ public sealed class ResetPasswordService(
 
         if (!user.CanSignIn)
         {
+            // The link of a User who cannot sign in is used up.
+            await transaction.CommitAsync(cancellationToken);
+
             logger.PasswordResetRejected("the User cannot sign in");
 
             var rejected = AuditEntry.ForUser(AuditEventTypes.Account.PasswordReset, user.Id, "The User cannot sign in");
@@ -96,13 +104,13 @@ public sealed class ResetPasswordService(
         user.SetPasswordHash(passwordHasher.Hash(request.NewPassword));
         user.Unlock();
 
-        await using var transaction = await sessionRevoker.BeginAsync(cancellationToken);
+        await deviceRepository.Unlock(user.Id, cancellationToken);
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, exceptSessionId: null, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Account.PasswordReset, user.Id));
 
         // Throws a ConflictException if the User was changed since it was loaded, e.g. by a concurrent password change;
-        // the revocation of the Sessions is rolled back then.
+        // the used token and the revocation of the Sessions are rolled back then.
         await userRepository.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

@@ -10,9 +10,12 @@ using System.Net;
 
 using Authora.Api.Authentication;
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.ChangePassword;
 using Authora.Core.Telemetry;
+using Authora.Infrastructure.Persistence;
 
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 
@@ -27,12 +30,10 @@ namespace Authora.Api.IntegrationTests;
 ///     rate limits, the <c>IssueToken</c> span without personal data, the handling of incoming trace context, and that
 ///     the OpenTelemetry SDK is only registered when it is turned on.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -69,7 +70,6 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
             using var wrong = await SignInAsync(_client, email, "wrong-password");
         }
 
-        // Locked out: not even the correct password signs in.
         using (await SignInAsync(_client, email, Password))
         {
         }
@@ -78,6 +78,29 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
         Assert.Equal(maxFailedAttempts, Sum(signIns, ("result", "failed")));
         Assert.Equal(1, Sum(signIns, ("result", "locked_out"), ("method", "password")));
         Assert.Equal(0, Sum(signIns, ("result", "succeeded")));
+    }
+
+    [Fact]
+    public async Task ChangePassword_TooManyWrongPasswords_CountsLockout()
+    {
+        using var lockouts = Collect(factory, AuthoraMetrics.Instruments.Lockouts);
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+        await factory.CreateSessionAsync(userId);
+
+        for (var attempt = 0; attempt < new SignInOptions().MaxFailedAttempts; attempt++)
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            var session = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().Sessions
+                .SingleAsync(session => session.UserId == userId, TestContext.Current.CancellationToken);
+
+            await scope.ServiceProvider.GetRequiredService<ChangePasswordService>().ExecuteAsync(
+                userId,
+                session.Id,
+                new ChangePasswordRequest("wrong-password", "another-correct-horse-battery"),
+                TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(1, Sum(lockouts));
     }
 
     [Fact]

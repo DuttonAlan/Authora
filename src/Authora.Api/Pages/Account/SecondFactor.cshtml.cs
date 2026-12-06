@@ -10,6 +10,7 @@ using Authora.Core.Application.Account.CompleteSignIn;
 using Authora.Core.Application.Account.PendingSignIn;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Account.SignOut;
+using Authora.Core.Application.Mfa;
 using Authora.Core.Application.Passkeys.StartAuthentication;
 using Authora.Core.Domain;
 
@@ -116,7 +117,12 @@ public sealed class SecondFactorModel(
     /// <summary>
     ///     Whether the User can enter a recovery code: one of the factors is the authenticator app.
     /// </summary>
-    public bool AcceptsRecoveryCodes => CodeFactors.Any(factor => factor.Method == AuthenticationMethods.OneTimeCode);
+    public bool AcceptsRecoveryCodes => !OnlyRecoveryCodes && CodeFactors.Any(factor => factor.Method == AuthenticationMethods.OneTimeCode);
+
+    /// <summary>
+    ///     Whether the code form takes nothing but recovery codes, because the User has passkeys and no authenticator app.
+    /// </summary>
+    public bool OnlyRecoveryCodes => CodeFactors is [{ DisplayName: TotpSecondFactor.RecoveryCodeName }];
 
     /// <summary>
     ///     Whether the User can complete the sign-in with a passkey.

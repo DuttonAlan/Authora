@@ -126,7 +126,7 @@ public sealed class PasswordModel(
     /// <returns>The page, or the sign-in page if a User without a password did not authenticate recently.</returns>
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        IsSettingPassword = !(await getSignInMethodsService.ExecuteAsync(GetUserId(), cancellationToken)).HasPassword;
+        IsSettingPassword = !(await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken)).HasPassword;
 
         return IsSettingPassword && !await IsRecentlyAuthenticatedAsync() ? Forbid() : Page();
     }
@@ -138,7 +138,7 @@ public sealed class PasswordModel(
     /// <returns>The page with a confirmation or an error, or the sign-in page if the Session ended.</returns>
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        var userId = GetUserId();
+        var userId = User.GetUserId();
 
         IsSettingPassword = !(await getSignInMethodsService.ExecuteAsync(userId, cancellationToken)).HasPassword;
 
@@ -155,8 +155,7 @@ public sealed class PasswordModel(
             return Failed(firstError);
         }
 
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
+        var sessionId = User.GetSessionId();
 
         try
         {
@@ -243,12 +242,6 @@ public sealed class PasswordModel(
     private async Task<bool> IsRecentlyAuthenticatedAsync()
     {
         return (await authorizationService.AuthorizeAsync(User, AuthorizationPolicies.RecentAuthentication)).Succeeded;
-    }
-
-    private Guid GetUserId()
-    {
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
     }
 
     private PageResult Failed(string message)

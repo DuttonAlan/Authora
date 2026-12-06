@@ -5,6 +5,7 @@
 using System.Diagnostics;
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
@@ -42,6 +43,7 @@ namespace Authora.Core.Application.Account.SignIn;
 /// <param name="secretGenerator">The generator for the Session token and the token of a pending sign-in.</param>
 /// <param name="secretHasher">The hasher for the stored tokens.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session lifetime.</param>
+/// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
 /// <param name="options">The sign-in settings.</param>
 /// <param name="administratorMfaPolicy">Decides whether a User without a second factor must set one up right away.</param>
 /// <param name="auditLog">The audit log to record sign-ins and lockouts.</param>
@@ -56,6 +58,7 @@ public sealed class SignInService(
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
+    SignInLockout lockout,
     IOptions<SignInOptions> options,
     AdministratorMfaPolicy administratorMfaPolicy,
     IAuditLog auditLog,
@@ -132,7 +135,7 @@ public sealed class SignInService(
             return (SignInResult.Failed, AuthoraMetrics.SignInResults.Failed);
         }
 
-        if (user.IsLockedOut(now))
+        if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {
             VerifyDummyPassword(password);
             logger.SignInFailed(user.Id, "the User is locked out");
@@ -167,25 +170,12 @@ public sealed class SignInService(
         if (verification == PasswordVerification.Failed)
         {
             // Counted atomically in the database, so concurrent wrong passwords cannot count as one.
-            var lockoutEndAt = await userRepository.RecordFailedSignIn(
-                user.Id,
-                now,
-                options.Value.MaxFailedAttempts,
-                options.Value.LockoutDuration,
-                cancellationToken);
+            var lockoutEndAt = await lockout.RecordFailureAsync(user.Id, now, cancellationToken);
 
             logger.SignInFailed(user.Id, user.HasPassword ? "wrong password" : "the User has no password");
             await RecordFailureAsync(user.Id, "Wrong password", cancellationToken);
 
-            if (lockoutEndAt > now)
-            {
-                logger.LockedOut(user.Id, lockoutEndAt.Value);
-                metrics.Lockout();
-
-                await auditLog.RecordNowAsync(
-                    AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, user.Id, $"Until {lockoutEndAt.Value:O}"),
-                    cancellationToken);
-            }
+            await lockout.ReportLockoutAsync(user.Id, lockoutEndAt, now, cancellationToken);
 
             return (SignInResult.Failed, AuthoraMetrics.SignInResults.Failed);
         }
@@ -212,6 +202,8 @@ public sealed class SignInService(
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Account.SignIn, user.Id, $"Session {session.Id} ({session.AuthenticationMethod})"));
 
         await sessionRepository.CreateSession(session, cancellationToken);
+
+        await lockout.RememberDeviceAsync(user.Id, now, cancellationToken);
 
         logger.SignedIn(user.Id, session.Id);
 

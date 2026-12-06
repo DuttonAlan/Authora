@@ -7,7 +7,7 @@ using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Domain.Entities;
+using Authora.Core.Application.Mfa;
 
 using Microsoft.Extensions.Logging;
 
@@ -67,48 +67,22 @@ public sealed class ResetMfaService(
         // Joins the transaction of the guard, so a setup, new recovery codes or a passkey cannot be saved during the reset.
         await using var mfaTransaction = await mfaRepository.BeginMfaChangeAsync(user.Id, cancellationToken);
 
-        var authenticator = await mfaRepository.GetTotpAuthenticator(user.Id, cancellationToken);
-        var codes = await mfaRepository.GetRecoveryCodes(user.Id, cancellationToken);
-        var passkeys = await passkeyRepository.GetPasskeys(user.Id, cancellationToken);
+        var removed = await SecondFactorRemover.RemoveAllAsync(mfaRepository, passkeyRepository, user.Id, cancellationToken);
 
-        if (authenticator is null && codes.Count == 0 && passkeys.Count == 0)
+        if (removed is null)
         {
             return;
         }
-
-        if (authenticator is not null)
-        {
-            mfaRepository.RemoveTotpAuthenticator(authenticator);
-        }
-
-        mfaRepository.RemoveRecoveryCodes(codes);
-        passkeyRepository.RemovePasskeys(passkeys);
         user.RotateSecurityStamp();
 
-        // Joins the transaction of the guard.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, exceptSessionId: null, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
-        auditLog.Record(entry with { Details = DescribeRemoved(authenticator, codes.Count, passkeys.Count) });
+        auditLog.Record(entry with { Details = removed });
 
         // User, authenticator and codes share the request's DbContext, so all are saved together with the audit event.
         await userRepository.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         logger.MfaReset(user.Id);
-    }
-
-    private static string DescribeRemoved(TotpAuthenticator? authenticator, int recoveryCodes, int passkeys)
-    {
-        var parts = new List<string>();
-
-        if (authenticator is not null)
-        {
-            parts.Add(authenticator.IsConfirmed ? "Authenticator app" : "Unfinished setup of an authenticator app");
-        }
-
-        parts.Add($"{recoveryCodes} recovery codes");
-        parts.Add($"{passkeys} passkeys");
-
-        return $"{string.Join(", ", parts)} removed";
     }
 }

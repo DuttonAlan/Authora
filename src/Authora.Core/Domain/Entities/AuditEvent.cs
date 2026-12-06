@@ -41,9 +41,6 @@ public sealed class AuditEvent
     /// </summary>
     public const int IpAddressMaxLength = 45;
 
-    /// <summary>
-    ///     Used by EF Core to materialize an AuditEvent from the database.
-    /// </summary>
     private AuditEvent()
     {
     }

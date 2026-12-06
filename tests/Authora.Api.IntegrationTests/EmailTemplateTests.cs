@@ -81,7 +81,9 @@ public sealed class EmailTemplateTests
     [InlineData(90, "90 minutes")]
     [InlineData(120, "2 hours")]
     [InlineData(1440, "24 hours")]
-    public void FormatDuration_UsesHoursOnlyForWholeHours(int minutes, string expected)
+    [InlineData(2160, "36 hours")]
+    [InlineData(10080, "7 days")]
+    public void FormatDuration_UsesTheLargestWholeUnit(int minutes, string expected)
     {
         Assert.Equal(expected, EmailTemplates.FormatDuration(TimeSpan.FromMinutes(minutes)));
     }

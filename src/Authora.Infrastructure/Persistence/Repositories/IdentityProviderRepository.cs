@@ -70,27 +70,10 @@ public sealed class IdentityProviderRepository(AuthoraContext context) : IIdenti
     {
         // Without the lock, a link could be saved after a change of the Issuer counted no links, and whoever controls
         // the new Issuer could sign in as the User with the subject of the old one.
-        var transaction = context.Database.CurrentTransaction is null
-            ? await context.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-
-        try
-        {
-            await context.Database.ExecuteSqlAsync(
-                $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.IdentityProviderLinks}, {LockKey(providerId)})",
-                cancellationToken);
-        }
-        catch
-        {
-            if (transaction is not null)
-            {
-                await transaction.DisposeAsync();
-            }
-
-            throw;
-        }
-
-        return transaction is null ? JoinedTransaction.Instance : new EfTransaction(transaction);
+        return await context.BeginLockedTransactionAsync(
+            AdvisoryLockKeys.IdentityProviderLinks,
+            TransactionExtensions.LockKey([providerId]),
+            cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -114,7 +97,6 @@ public sealed class IdentityProviderRepository(AuthoraContext context) : IIdenti
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
         {
-            // An identity was linked after the check of the service.
             throw new ConflictException("An account was linked through the identity provider in the meantime.", exception);
         }
     }
@@ -123,24 +105,5 @@ public sealed class IdentityProviderRepository(AuthoraContext context) : IIdenti
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         await context.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <summary>
-    ///     The second key of the links lock, derived from the provider's Id. Two providers may share a key; they then
-    ///     only wait for each other.
-    /// </summary>
-    private static int LockKey(Guid providerId)
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        providerId.TryWriteBytes(bytes);
-
-        var key = 17;
-
-        for (var offset = 0; offset < bytes.Length; offset += sizeof(int))
-        {
-            key = (key * 31) ^ BitConverter.ToInt32(bytes[offset..]);
-        }
-
-        return key;
     }
 }

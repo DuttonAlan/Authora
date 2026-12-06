@@ -124,7 +124,7 @@ public sealed class ChangeEmailModel(
     /// <returns>A Task that completes once the page is loaded.</returns>
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        HasPassword = (await getSignInMethodsService.ExecuteAsync(GetUserId(), cancellationToken)).HasPassword;
+        HasPassword = (await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken)).HasPassword;
     }
 
     /// <summary>
@@ -139,15 +139,14 @@ public sealed class ChangeEmailModel(
             return Failed(ModelState.Values.SelectMany(entry => entry.Errors).First().ErrorMessage);
         }
 
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        var sessionId = Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
+        var sessionId = User.GetSessionId();
 
         ChangeEmailResult result;
 
         try
         {
             result = await changeEmailService.ExecuteAsync(
-                GetUserId(),
+                User.GetUserId(),
                 sessionId,
                 new ChangeEmailRequest(NewEmail, CurrentPassword),
                 cancellationToken);
@@ -204,6 +203,4 @@ public sealed class ChangeEmailModel(
 
         return Page();
     }
-
-    private Guid GetUserId() => Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
 }

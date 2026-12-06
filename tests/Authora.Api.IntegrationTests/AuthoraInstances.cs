@@ -25,9 +25,6 @@ public sealed class AuthoraInstances : IAsyncLifetime
     /// </summary>
     public AuthoraApiFactory First { get; }
 
-    /// <summary>
-    ///     The second instance.
-    /// </summary>
     public AuthoraApiFactory Second { get; }
 
     /// <summary>
@@ -35,17 +32,14 @@ public sealed class AuthoraInstances : IAsyncLifetime
     /// </summary>
     public IReadOnlyList<AuthoraApiFactory> All => [First, Second];
 
-    /// <inheritdoc/>
     public async ValueTask InitializeAsync()
     {
-        // The container, the migrations and the key files.
         await First.InitializeAsync();
 
         // Starting a host runs the seeding and the startup of the hosted services, here at the same time.
         await Task.WhenAll(Task.Run(() => First.Server), Task.Run(() => Second.Server));
     }
 
-    /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
         // The second one first: the first one removes the shared database and keys.

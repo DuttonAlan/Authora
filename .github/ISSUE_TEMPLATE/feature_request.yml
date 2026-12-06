@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Authora deliberately stays small. Please describe the problem first; the solution can be discussed.
-        Check the [roadmap](https://github.com/DuttonAlan/Authora#roadmap) and [limitations](https://github.com/DuttonAlan/Authora/blob/main/docs/reference/standards.md#not-supported) before you open an issue.
+        Check the [limitations](https://github.com/DuttonAlan/Authora/blob/main/docs/reference/standards.md#not-supported) before you open an issue.
   - type: textarea
     id: problem
     attributes:

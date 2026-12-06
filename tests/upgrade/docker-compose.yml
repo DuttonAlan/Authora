@@ -1,0 +1,56 @@
+# The previous release of Authora and the one built from this repository, one after the other on the same database.
+# Start it through run.sh, which sets the images and creates the keys in .work/.
+
+name: authora-upgrade
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: upgrade
+    healthcheck:
+      # Over TCP: the temporary server that runs during the initialization only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    image: ${MIGRATOR_IMAGE:-authora-migrator:upgrade}
+    profiles: [tools]
+    environment:
+      ConnectionStrings__Database: Host=db;Database=authora;Username=authora_migrator;Password=upgrade
+
+  authora:
+    image: ${AUTHORA_IMAGE:-authora:upgrade}
+    environment:
+      # Production settings, except that Kestrel terminates TLS with the self-signed certificate from .work/secrets.
+      ASPNETCORE_URLS: https://+:9443
+      Kestrel__Certificates__Default__Path: /run/authora/tls.crt
+      Kestrel__Certificates__Default__KeyPath: /run/authora/tls.key
+      AllowedHosts: authora
+      # The restricted user of docs/how-to/deploy-to-production.md, see grants.sql.
+      ConnectionStrings__Database: Host=db;Database=authora;Username=authora_app;Password=upgrade
+      Authora__OAuth__Issuer: https://authora:9443
+      Authora__Oidc__SigningKeyPath: /run/authora/signing-key.pem
+      Authora__Bootstrap__Administrator__Email: admin@example.com
+      Authora__Bootstrap__Administrator__Password: ${ADMIN_PASSWORD:-}
+      # check.py signs in as the administrator with the password only, and often from one IP address.
+      Authora__Mfa__RequireForAdministrators: "false"
+      Authora__RateLimiting__SignInPermitsPerMinute: "1000"
+    volumes:
+      - ./.work/secrets:/run/authora:ro
+      - dataprotection-keys:/var/lib/authora/keys
+
+  runner:
+    image: python:3.13-slim
+    command: ["sleep", "infinity"]
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+    volumes:
+      - ./check.py:/check.py:ro
+
+volumes:
+  dataprotection-keys:

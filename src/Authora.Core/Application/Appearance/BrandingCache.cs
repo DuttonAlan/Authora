@@ -51,7 +51,6 @@ public sealed class BrandingCache(IServiceScopeFactory scopeFactory, TimeProvide
 
         try
         {
-            // Another request may have loaded it meanwhile.
             if (TryGetFresh(out snapshot))
             {
                 return snapshot;

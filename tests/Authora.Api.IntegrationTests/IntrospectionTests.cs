@@ -19,7 +19,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that a Confidential Client can only introspect Access Tokens issued to itself or containing a Scope it
 ///     serves, and only sees the served Scopes.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class IntrospectionTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "resource-server-secret";

@@ -26,7 +26,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Tests the <c>amr</c> and <c>acr</c> claims, <c>acr_values</c> with step-up, the Client setting "Require MFA" and
 ///     the requirement of multi-factor authentication for administrators.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
@@ -37,7 +36,6 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
 
     private const string AcrMfa = "urn:authora:acr:mfa";
 
-    // Cookies are sent explicitly per request, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -658,7 +656,6 @@ public sealed class MfaRequirementTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.Equal(error, QueryHelpers.ParseQuery(response.Headers.Location.Query)["error"].ToString());
     }
 
-    // The value of a cookie the response sets, or null if it sets none or deletes it.
     private static string? ReadCookie(HttpResponseMessage response, string name)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))

@@ -5,7 +5,7 @@ This guide shows how to build and run Authora directly with the .NET SDK, e.g. t
 ## Prerequisites
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
-- PostgreSQL 17, e.g. `docker run -d --name authora-db -p 5432:5432 -e POSTGRES_PASSWORD=12345 postgres:17-alpine`
+- PostgreSQL 18, e.g. `docker run -d --name authora-db -p 5432:5432 -e POSTGRES_PASSWORD=12345 postgres:18-alpine`
 - OpenSSL
 - Docker, only to run the tests
 

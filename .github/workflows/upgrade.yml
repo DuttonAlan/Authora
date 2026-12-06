@@ -1,0 +1,38 @@
+name: Upgrade
+
+# Upgrades the previous release to this commit and restores backups of both, with the published and the newly built
+# container images (tests/upgrade/run.sh).
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  pull_request:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+  # Called by release.yml before it publishes the images.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Not github.workflow: in a called workflow that is the caller, so the called workflows would cancel each other.
+  group: upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade-and-restore:
+    name: Upgrade & restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All tags and their history, to find the previous release.
+          fetch-depth: 0
+
+      - name: Upgrade from the previous release and restore backups
+        run: bash tests/upgrade/run.sh

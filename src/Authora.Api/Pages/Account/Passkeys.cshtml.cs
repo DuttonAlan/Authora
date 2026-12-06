@@ -8,6 +8,7 @@ using Authora.Api.Authentication;
 using Authora.Api.Authorization;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.Mfa;
 using Authora.Core.Application.Mfa.GetStatus;
 using Authora.Core.Application.Passkeys;
 using Authora.Core.Application.Passkeys.Register;
@@ -30,7 +31,7 @@ namespace Authora.Api.Pages.Account;
 /// <remarks>
 ///     <para>
 ///         Requires a recent authentication, and, if the User has a second factor, a Session in which they completed
-///         one (otherwise they step up first, see <see cref="PasskeyChangeGuard"/>). It shares the rate limit of the
+///         one (otherwise they step up first, see <see cref="SecondFactorChangeGuard"/>). It shares the rate limit of the
 ///         sign-in page.
 ///     </para>
 ///     <para>
@@ -50,7 +51,7 @@ namespace Authora.Api.Pages.Account;
 [EnableRateLimiting(RateLimitPolicies.SignIn)]
 [AllowScripts]
 public sealed class PasskeysModel(
-    PasskeyChangeGuard guard,
+    SecondFactorChangeGuard guard,
     GetMfaStatusService getMfaStatusService,
     StartPasskeyRegistrationService startPasskeyRegistrationService,
     RegisterPasskeyService registerPasskeyService,
@@ -157,6 +158,11 @@ public sealed class PasskeysModel(
     public string? ErrorMessage { get; private set; }
 
     /// <summary>
+    ///     Recovery codes the User got with a new passkey, shown once. Empty if they still have some.
+    /// </summary>
+    public IReadOnlyList<string> NewRecoveryCodes { get; private set; } = [];
+
+    /// <summary>
     ///     Shows the passkeys and the form for a new one.
     /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -176,7 +182,7 @@ public sealed class PasskeysModel(
     /// </returns>
     public async Task<IActionResult> OnPostRegistrationOptionsAsync(CancellationToken cancellationToken)
     {
-        var result = await startPasskeyRegistrationService.ExecuteAsync(GetUserId(), GetSessionId(), cancellationToken);
+        var result = await startPasskeyRegistrationService.ExecuteAsync(User.GetUserId(), User.GetSessionId(), cancellationToken);
 
         return result.Status switch
         {
@@ -203,7 +209,7 @@ public sealed class PasskeysModel(
         try
         {
             result = await registerPasskeyService.ExecuteAsync(
-                new RegisterPasskeyRequest(GetUserId(), GetSessionId(), Name, Credential),
+                new RegisterPasskeyRequest(User.GetUserId(), User.GetSessionId(), Name, Credential),
                 cancellationToken);
         }
         catch (DomainValidationException exception)
@@ -215,13 +221,15 @@ public sealed class PasskeysModel(
             return await FailedAsync(ConflictMessage, cancellationToken);
         }
 
-        return result switch
+        NewRecoveryCodes = result.RecoveryCodes;
+
+        return result.Status switch
         {
-            RegisterPasskeyResult.Registered => await SucceededAsync($"Passkey \"{Name?.Trim()}\" added. You can use it after your password from now on.", cancellationToken),
-            RegisterPasskeyResult.AlreadyRegistered => await FailedAsync(AlreadyRegisteredMessage, cancellationToken),
-            RegisterPasskeyResult.LimitReached => await FailedAsync(LimitReachedMessage, cancellationToken),
-            RegisterPasskeyResult.StepUpRequired => LocalRedirect(StepUpUrl),
-            RegisterPasskeyResult.SessionEnded => SessionEnded(),
+            RegisterPasskeyStatus.Registered => await SucceededAsync($"Passkey \"{Name?.Trim()}\" added. You can use it after your password from now on.", cancellationToken),
+            RegisterPasskeyStatus.AlreadyRegistered => await FailedAsync(AlreadyRegisteredMessage, cancellationToken),
+            RegisterPasskeyStatus.LimitReached => await FailedAsync(LimitReachedMessage, cancellationToken),
+            RegisterPasskeyStatus.StepUpRequired => LocalRedirect(StepUpUrl),
+            RegisterPasskeyStatus.SessionEnded => SessionEnded(),
             _ => await FailedAsync(RejectedMessage, cancellationToken)
         };
     }
@@ -242,7 +250,7 @@ public sealed class PasskeysModel(
 
         try
         {
-            result = await renamePasskeyService.ExecuteAsync(GetUserId(), GetSessionId(), PasskeyId, NewName, cancellationToken);
+            result = await renamePasskeyService.ExecuteAsync(User.GetUserId(), User.GetSessionId(), PasskeyId, NewName, cancellationToken);
         }
         catch (DomainValidationException exception)
         {
@@ -269,7 +277,7 @@ public sealed class PasskeysModel(
 
         try
         {
-            result = await removePasskeyService.ExecuteAsync(GetUserId(), GetSessionId(), PasskeyId, cancellationToken);
+            result = await removePasskeyService.ExecuteAsync(User.GetUserId(), User.GetSessionId(), PasskeyId, cancellationToken);
         }
         catch (ConflictException)
         {
@@ -287,7 +295,7 @@ public sealed class PasskeysModel(
 
     private async Task<IActionResult> ShowAsync(CancellationToken cancellationToken)
     {
-        var (user, _, needsStepUp) = await guard.CheckAsync(GetUserId(), GetSessionId(), cancellationToken);
+        var (user, _, needsStepUp) = await guard.CheckAsync(User.GetUserId(), User.GetSessionId(), cancellationToken);
 
         if (user is null)
         {
@@ -321,17 +329,6 @@ public sealed class PasskeysModel(
         SessionCookie.Delete(Response);
 
         return Redirect($"{Request.PathBase}{SessionAuthenticationHandler.SignInPath}?returnUrl={Uri.EscapeDataString($"{Request.PathBase}{PagePath}")}");
-    }
-
-    private Guid GetUserId()
-    {
-        // Always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
-    }
-
-    private Guid GetSessionId()
-    {
-        return Guid.Parse(User.FindFirst(SessionClaimTypes.SessionId)!.Value);
     }
 
     private void ClearInput()

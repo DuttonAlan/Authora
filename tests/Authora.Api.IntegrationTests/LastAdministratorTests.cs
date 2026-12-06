@@ -15,7 +15,6 @@ namespace Authora.Api.IntegrationTests;
 /// <remarks>
 ///     Uses its own database, so no other test creates administrators that would be counted.
 /// </remarks>
-/// <param name="factory">The Api under test.</param>
 public sealed class LastAdministratorTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const int Attempts = 10;

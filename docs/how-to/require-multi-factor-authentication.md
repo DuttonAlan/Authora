@@ -37,25 +37,19 @@ A passkey is the stronger second factor: it only works on Authora's own site, so
 2. Give the passkey a name, e.g. *Phone* or *Security key*, and select **Add a passkey**.
 3. Confirm in the dialog of the browser, e.g. with their fingerprint, face, screen lock or by touching the security key.
 
-From then on, the second step of the sign-in offers **Use a passkey**, next to the code of the app if they have both. Users can add up to 20 passkeys and should add at least two (e.g. the phone and a security key, or one synced by their password manager): there are no recovery codes for passkeys. They rename and remove passkeys on the same page; removing one signs them out everywhere else.
+From then on, the second step of the sign-in offers **Use a passkey**, next to the code of the app if they have both. Users can add up to 20 passkeys and should add at least two (e.g. the phone and a security key, or one synced by their password manager). With their first passkey, they get 10 recovery codes unless they already have some, and save them like those of the app. They rename and remove passkeys on the same page; removing one signs them out everywhere else.
 
 A Session signed in with a passkey records `hwk` (a device-bound passkey, e.g. on a security key) or `swk` (a passkey that may be synced to other devices), and reaches the level `phr`. The page needs JavaScript; Authora loads it only from its own origin, see [HTTP security](../reference/http-security.md#headers).
 
 ## Require it for administrators
 
-Turn on the requirement for every User who holds a Permission of the admin API (any Role with a Permission, not only `admin`):
-
-```sh
-Authora__Mfa__RequireForAdministrators=true
-```
-
-See [Configuration](../reference/configuration.md#multi-factor-authentication). After a restart:
+This is on by default (`Authora:Mfa:RequireForAdministrators`, see [Configuration](../reference/configuration.md#multi-factor-authentication)) for every User who holds a Permission of the admin API (any Role with a Permission, not only `admin`):
 
 - An administrator without a second factor is sent to set up an authenticator app (or add a passkey instead) right after entering their password, so nobody is locked out, the bootstrap administrator included. They then complete it once more to open the admin interface.
 - An administrator whose Session has the password only, e.g. because it started before they set up the app, completes a second factor before the admin interface (or any Client asking for `authora.admin`) gets a code.
 - The admin API rejects Access Tokens of these Users that were issued for a sign-in with the password only, whichever Client holds them, with `403` and `insufficient_user_authentication`. The admin interface then sends the User through the sign-in again. Scripts that call the API as an administrator need a token from a sign-in with two factors.
 
-Users without any Permission are not affected. The setting is off by default so upgrades keep working; [Deploy to production](deploy-to-production.md) recommends it.
+Users without any Permission are not affected.
 
 ## Require it for an application
 
@@ -92,7 +86,7 @@ For a phishing-resistant sign-in, ask for `acr_values=phr`: a User with a passke
 
 ## Help a User who lost their phone
 
-1. **The User still has recovery codes:** they enter one instead of the code on the second step of the sign-in. Each code works once. Afterwards they remove the old app on their account page (with another recovery code) and set up the new phone, or generate a fresh set of codes under **Recovery codes** if they keep the app (a sign-in with a recovery code counts as having the app).
+1. **The User still has recovery codes:** they enter one instead of the code or passkey on the second step of the sign-in. Each code works once. Afterwards they remove the old app on their account page (with another recovery code) and set up the new phone, or generate a fresh set of codes under **Recovery codes** if they keep the app (a sign-in with a recovery code counts as having the app).
 2. **The User has no recovery code left:** reset their multi-factor authentication (`users.reset-mfa`). Open the User → **Two-step verification** → **Reset two-step verification**, or call:
 
    ```sh
@@ -109,6 +103,20 @@ For a phishing-resistant sign-in, ask for `acr_values=phr`: a User with a passke
    Their other passkeys and the authenticator app stay; the User is signed out everywhere. If the lost passkey was their only second factor, reset as in step 2.
 
 Before you reset, make sure the request really comes from the User, e.g. by calling them back on a number you already know: a reset removes the protection the second factor gives. Only administrators can reset an administrator, and nobody can reset a User who has more rights than they do, see [Nobody grants more than they hold](../reference/admin-api.md#nobody-grants-more-than-they-hold).
+
+## Recover the only administrator
+
+If an administrator lost their second factor or password and no other administrator can help, run this on the server, with the Email of the administrator. It uses the configuration of the running container:
+
+```sh
+docker exec authora dotnet Authora.Api.dll recover-admin admin@example.com
+```
+
+With Docker Compose, it is `docker compose exec authora dotnet Authora.Api.dll recover-admin admin@example.com`; from source, `dotnet run --project src/Authora.Api --launch-profile https -- recover-admin admin@authora.de`.
+
+The command removes the authenticator app, the recovery codes and the passkeys of the administrator, ends their lockout, sessions and tokens, and prints a link to set a new password. The link works once, for 30 minutes (`Authora:PasswordReset:LinkLifetime`), and needs no email delivery. After setting the password, the administrator signs in and sets up a new second factor. The old password also works until then, so open the link right away.
+
+It only works for administrators, and is recorded in the audit log as `system.administrator-recovered`, which a [webhook](stream-audit-events.md) can report. The log of the running server does not show it: the command prints its own log (event 1015). Avoid needing it: give a second person the `admin` Role.
 
 ## Watch for warning signs
 

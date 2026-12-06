@@ -16,9 +16,6 @@ namespace Authora.Core.Domain.Entities;
 /// </remarks>
 public sealed class RefreshToken
 {
-    /// <summary>
-    ///     Used by EF Core to materialize a Refresh Token from the database.
-    /// </summary>
     private RefreshToken()
     {
     }

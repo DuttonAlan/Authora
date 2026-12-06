@@ -40,5 +40,12 @@ public static class PasswordPolicy
                 $"The password must be {MinLength} to {MaxLength} characters long.",
                 paramName);
         }
+
+        if (CommonPasswords.Contains(password))
+        {
+            throw new DomainValidationException(
+                "This password is too common and easy to guess. Choose another one, e.g. a few unrelated words.",
+                paramName);
+        }
     }
 }

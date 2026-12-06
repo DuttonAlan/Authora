@@ -56,7 +56,6 @@ public sealed class RevokeUserSessionsService(
 
         user.RotateSecurityStamp();
 
-        // Joins the transaction of the guard.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, exceptSessionId: null, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(entry);

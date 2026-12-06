@@ -13,6 +13,14 @@ namespace Authora.Core.Abstractions;
 public interface IAuditChainRepository
 {
     /// <summary>
+    ///     Begins a transaction in which every read sees the chain as it was at the first one, so a cleanup that runs at
+    ///     the same time does not look like missing links.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction. Only for reading, so it needs no commit.</returns>
+    public Task<ITransaction> BeginSnapshotAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Gets the next links of the chain with the events they seal.
     /// </summary>
     /// <param name="afterSequence">Only links with a greater Sequence.</param>

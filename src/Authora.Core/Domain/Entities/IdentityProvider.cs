@@ -96,9 +96,6 @@ public sealed partial class IdentityProvider
 
     private List<string> _allowedEmailDomains = [];
 
-    /// <summary>
-    ///     Used by EF Core to materialize an identity provider from the database.
-    /// </summary>
     private IdentityProvider()
     {
     }

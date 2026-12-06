@@ -27,7 +27,17 @@ public enum ConfirmTotpEnrollmentStatus
     /// <summary>
     ///     An authenticator app is already set up.
     /// </summary>
-    AlreadyEnrolled
+    AlreadyEnrolled,
+
+    /// <summary>
+    ///     The User has another second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
+    /// </summary>
+    StepUpRequired,
+
+    /// <summary>
+    ///     The Session ended in the meantime; the User must sign in again.
+    /// </summary>
+    SessionEnded
 }
 
 /// <summary>
@@ -51,6 +61,16 @@ public sealed record ConfirmTotpEnrollmentResult(ConfirmTotpEnrollmentStatus Sta
     ///     The result when an authenticator app is already set up.
     /// </summary>
     public static readonly ConfirmTotpEnrollmentResult AlreadyEnrolled = new(ConfirmTotpEnrollmentStatus.AlreadyEnrolled, []);
+
+    /// <summary>
+    ///     The result when the User must complete a second factor first.
+    /// </summary>
+    public static readonly ConfirmTotpEnrollmentResult StepUpRequired = new(ConfirmTotpEnrollmentStatus.StepUpRequired, []);
+
+    /// <summary>
+    ///     The result when the Session ended in the meantime.
+    /// </summary>
+    public static readonly ConfirmTotpEnrollmentResult SessionEnded = new(ConfirmTotpEnrollmentStatus.SessionEnded, []);
 
     /// <summary>
     ///     Returns a description without the recovery codes, so they are not written to logs by accident.

@@ -19,9 +19,6 @@ namespace Authora.Core.Domain.Entities;
 /// </remarks>
 public sealed class Grant
 {
-    /// <summary>
-    ///     Used by EF Core to materialize a Grant from the database.
-    /// </summary>
     private Grant()
     {
     }

@@ -28,7 +28,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that PKCE is required unless an administrator made it optional for a Confidential Client, and that a
 ///     Client for which it is optional cannot mix requests with and without PKCE.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class PkceTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "pkce-test-client-secret-0123456789";
@@ -38,7 +37,6 @@ public sealed class PkceTests(AuthoraApiFactory factory) : IClassFixture<Authora
         Converters = { new JsonStringEnumConverter() }
     };
 
-    // Cookies are sent explicitly, see IdTokenTests.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 

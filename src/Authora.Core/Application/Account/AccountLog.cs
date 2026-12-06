@@ -104,4 +104,10 @@ internal static partial class AccountLog
 
     [LoggerMessage(EventId = 5031, Level = LogLevel.Warning, Message = "The notice of the Email change of User {UserId} to the old address was not queued, because the email queue is full.")]
     public static partial void EmailChangeNotificationNotQueued(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 5032, Level = LogLevel.Information, Message = "User {UserId} accepted their invitation and chose a password.")]
+    public static partial void InvitationAccepted(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 5033, Level = LogLevel.Warning, Message = "An invitation was not accepted: {Reason}.")]
+    public static partial void InvitationRejected(this ILogger logger, string reason);
 }

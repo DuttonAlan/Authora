@@ -53,9 +53,9 @@ Tag values:
 | `endpoint` | `authora.token.errors` | `token`, `authorize`, `par`, `introspect`, `revoke` |
 | `error` | `authora.token.errors` | The OAuth error code, e.g. `invalid_grant`, `invalid_client`, `access_denied`, `login_required`, `use_dpop_nonce`; see [OAuth endpoints](oauth-endpoints.md). At `authorize`, also the errors sent to the Client for `prompt=none` and when the User denies consent. |
 | `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token`, `dpop_proof` |
-| `policy` | `authora.rate_limit.rejections` | `sign-in`, `external-sign-in`, `token`, `password-reset`, `email-verification`, see [Rate limits](configuration.md#rate-limits) |
+| `policy` | `authora.rate_limit.rejections` | `sign-in`, `external-sign-in`, `token`, `introspection`, `password-reset`, `email-verification`, `audit-export`, see [Rate limits](configuration.md#rate-limits) |
 | `result` | `authora.backchannel_logout.deliveries` | `delivered`, `failed` (retried later), `given_up` (the last attempt failed, or the notification was too old or its URI no longer allowed; recorded as `client.backchannel-logout-failed`), `dropped` (the Client no longer has a Back-Channel Logout URI) |
-| `purpose` | `authora.email.sent` | `password_reset`, `email_verification`, `password_changed`, `password_was_reset`, `email_changed` |
+| `purpose` | `authora.email.sent` | `password_reset`, `email_verification`, `invitation`, `password_changed`, `password_was_reset`, `email_changed` |
 
 ### Built-in meters
 

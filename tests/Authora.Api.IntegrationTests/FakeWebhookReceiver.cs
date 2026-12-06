@@ -35,7 +35,6 @@ public sealed class FakeWebhookReceiver : HttpMessageHandler
     /// <param name="statusCode">The status code of the responses.</param>
     public void Respond(string url, HttpStatusCode statusCode) => _statusCodes[url] = statusCode;
 
-    /// <inheritdoc/>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

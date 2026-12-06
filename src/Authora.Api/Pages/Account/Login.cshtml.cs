@@ -130,7 +130,7 @@ public sealed class LoginModel(
         // Only the page for a signed-in User without a ReturnUrl shows the notice, see Login.cshtml.
         if (IsSignedIn && ReturnUrl is null)
         {
-            var userId = Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
+            var userId = User.GetUserId();
 
             CanRequestEmailVerification = await requestEmailVerificationService.CanRequestAsync(userId, cancellationToken);
         }

@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Mfa;
 using Authora.Core.Application.Passkeys.StartRegistration;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -27,15 +28,17 @@ namespace Authora.Core.Application.Passkeys.Register;
 /// <param name="passkeyRepository">An Instance of a IPasskeyRepository to store the passkey.</param>
 /// <param name="challengeIssuer">Consumes the challenge.</param>
 /// <param name="relyingParty">Verifies the response.</param>
+/// <param name="secretHasher">The hasher of new recovery codes.</param>
 /// <param name="timeProvider">The TimeProvider for the creation time.</param>
 /// <param name="auditLog">The audit log to record the registration.</param>
 /// <param name="logger">The Logger to record the registration.</param>
 public sealed class RegisterPasskeyService(
-    PasskeyChangeGuard guard,
+    SecondFactorChangeGuard guard,
     IMfaRepository mfaRepository,
     IPasskeyRepository passkeyRepository,
     PasskeyChallengeIssuer challengeIssuer,
     IPasskeyRelyingParty relyingParty,
+    ISecretHasher secretHasher,
     TimeProvider timeProvider,
     IAuditLog auditLog,
     ILogger<RegisterPasskeyService> logger)
@@ -125,6 +128,7 @@ public sealed class RegisterPasskeyService(
             return await RejectAsync(user.Id, "The passkey is already registered", cancellationToken, RegisterPasskeyResult.AlreadyRegistered);
         }
 
+        var now = timeProvider.GetUtcNow().UtcDateTime;
         var passkey = Passkey.Create(
             user.Id,
             name,
@@ -135,35 +139,40 @@ public sealed class RegisterPasskeyService(
             credential.Transports,
             credential.IsBackupEligible,
             credential.IsBackedUp,
-            timeProvider.GetUtcNow().UtcDateTime);
+            now);
 
         passkeyRepository.AddPasskey(passkey);
+
+        // A User without recovery codes gets them now, or losing the passkey would lock them out.
+        var recoveryCodes = await mfaRepository.CountUnusedRecoveryCodes(user.Id, cancellationToken) == 0
+            ? await RecoveryCodeIssuer.ReplaceAsync(mfaRepository, secretHasher, user.Id, now, cancellationToken)
+            : [];
 
         auditLog.Record(AuditEntry.ForUser(
             AuditEventTypes.Passkeys.Registered,
             user.Id,
-            $"Passkey {passkey.Id} ({passkey.AuthenticationMethod}), AAGUID {passkey.AaGuid}"));
+            $"Passkey {passkey.Id} ({passkey.AuthenticationMethod}), AAGUID {passkey.AaGuid}, {recoveryCodes.Count} new recovery codes"));
 
         await passkeyRepository.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         logger.PasskeyRegistered(user.Id, passkey.Id);
 
-        return RegisterPasskeyResult.Registered;
+        return new RegisterPasskeyResult(RegisterPasskeyStatus.Registered, recoveryCodes);
     }
 
     private async Task<RegisterPasskeyResult> RejectAsync(
         Guid userId,
         string reason,
         CancellationToken cancellationToken,
-        RegisterPasskeyResult result = RegisterPasskeyResult.Rejected)
+        RegisterPasskeyResult? result = null)
     {
         logger.PasskeyRegistrationFailed(userId, reason);
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Passkeys.Registered, userId, reason);
         await auditLog.RecordNowAsync(entry with { Outcome = AuditOutcome.Failed }, cancellationToken);
 
-        return result;
+        return result ?? RegisterPasskeyResult.Rejected;
     }
 }
 
@@ -186,7 +195,7 @@ public sealed record RegisterPasskeyRequest(Guid UserId, Guid SessionId, string?
 /// <summary>
 ///     The outcome of <see cref="RegisterPasskeyService"/>.
 /// </summary>
-public enum RegisterPasskeyResult
+public enum RegisterPasskeyStatus
 {
     /// <summary>
     ///     The passkey is registered.
@@ -209,7 +218,7 @@ public enum RegisterPasskeyResult
     LimitReached,
 
     /// <summary>
-    ///     The User has a second factor but did not complete one in the Session, see <see cref="PasskeyChangeGuard"/>.
+    ///     The User has a second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
     /// </summary>
     StepUpRequired,
 
@@ -217,4 +226,33 @@ public enum RegisterPasskeyResult
     ///     The Session ended in the meantime; the User must sign in again.
     /// </summary>
     SessionEnded
+}
+
+/// <summary>
+///     The outcome of registering a passkey.
+/// </summary>
+/// <param name="Status">What happened.</param>
+/// <param name="RecoveryCodes">New recovery codes in plain text to show once, or none if the User still has some.</param>
+public sealed record RegisterPasskeyResult(RegisterPasskeyStatus Status, IReadOnlyList<string> RecoveryCodes)
+{
+    /// <summary>The response was rejected.</summary>
+    public static readonly RegisterPasskeyResult Rejected = new(RegisterPasskeyStatus.Rejected, []);
+
+    /// <summary>The passkey is already registered.</summary>
+    public static readonly RegisterPasskeyResult AlreadyRegistered = new(RegisterPasskeyStatus.AlreadyRegistered, []);
+
+    /// <summary>The User has the maximum number of passkeys.</summary>
+    public static readonly RegisterPasskeyResult LimitReached = new(RegisterPasskeyStatus.LimitReached, []);
+
+    /// <summary>The User must complete their second factor first.</summary>
+    public static readonly RegisterPasskeyResult StepUpRequired = new(RegisterPasskeyStatus.StepUpRequired, []);
+
+    /// <summary>The Session ended.</summary>
+    public static readonly RegisterPasskeyResult SessionEnded = new(RegisterPasskeyStatus.SessionEnded, []);
+
+    /// <summary>
+    ///     Leaves out the recovery codes, so they cannot end up in a log.
+    /// </summary>
+    /// <returns>The status only.</returns>
+    public override string ToString() => $"RegisterPasskeyResult({Status})";
 }

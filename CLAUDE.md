@@ -12,7 +12,7 @@ Never run `git commit`, `git pull` or `git push`. Leave all changes uncommitted 
 
 ```sh
 dotnet build Authora.slnx                      # warnings are errors (TreatWarningsAsErrors + EnforceCodeStyleInBuild)
-dotnet test --solution Authora.slnx            # all tests; needs Docker (Testcontainers starts postgres:17-alpine)
+dotnet test --solution Authora.slnx            # all tests; needs Docker (Testcontainers starts postgres:18-alpine)
 
 # Single test class / method (xunit v3 on Microsoft.Testing.Platform, see global.json)
 dotnet test --project tests/Authora.Api.IntegrationTests --filter-class "*IdTokenTests"
@@ -32,6 +32,9 @@ dotnet ef migrations has-pending-model-changes --project src/Authora.Infrastruct
 docker build --target runtime -t authora .
 docker build --target migrator -t authora-migrator .
 docker compose up --build   # local stack on https://localhost:8443; needs .env and secrets/, see docs/tutorials/getting-started.md
+
+# Upgrade from the previous release (published images) to the working tree, and restored backups (bash; Git, Docker, OpenSSL). Same as .github/workflows/upgrade.yml
+bash tests/upgrade/run.sh
 
 # OpenID conformance suite, Basic OP and RP-Initiated Logout OP plans, against the container (bash; Docker, curl, OpenSSL). Same as .github/workflows/conformance.yml
 bash tests/conformance/run.sh                  # KEEP_RUNNING=1 keeps the suite's UI at https://localhost.emobix.co.uk:8443
@@ -53,7 +56,7 @@ Three projects with a strict dependency direction: `Authora.Api` → `Authora.Co
   - `Domain/` – rich entities (`User`, `Client`, `Role`, `Grant`, tokens, …) created through static `Create(...)` factories and changed through methods (`client.Enable()`, `user.AssignRole(...)`). Invalid input throws `DomainValidationException`. Timestamps are UTC (`UtcGuard`).
   - `Application/<Area>/<UseCase>/` – one service class per use case (`EnableClientService`, `IssueTokenService`, …) with a single `ExecuteAsync`, plus its `*Request`/`*Response` records. Each new service must be registered in `Core/ServiceCollectionExtensions.cs`.
   - `Abstractions/` – repository and security interfaces (`I*Repository`, `ISecretHasher`, `ISigningKeyProvider`, `ITransaction`) implemented in Infrastructure.
-- **Authora.Infrastructure** – `AuthoraContext` with `IEntityTypeConfiguration`s, repositories, migrations, hashing/key loading (`PemSigningKeyProvider`, reloaded by `SigningKeyReloadService`), `IdentitySeeder`, `AuditLog`, and the `ExpiredDataCleanupService` hosted service. Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens) and `audit` (audit events). Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` (`AdvisoryLockKeys`).
+- **Authora.Infrastructure** – `AuthoraContext` with `IEntityTypeConfiguration`s, repositories, migrations, hashing/key loading (`PemSigningKeyProvider`, reloaded by `SigningKeyReloadService`), `IdentitySeeder`, `AuditLog`, and the `ExpiredDataCleanupService` hosted service. Three PostgreSQL schemas: `identity` (users, groups, clients, roles, permissions, scopes), `auth` (sessions, codes, grants, tokens, webhooks) and `audit` (audit events; the production database user has no `UPDATE` there, so tables with changing rows go elsewhere, see `RestrictedDatabaseUserTests`). Concurrency-sensitive rules use transactions with `pg_advisory_xact_lock` (`AdvisoryLockKeys`).
 - **Authora.Api** – thin controllers that call Core services, Razor Pages for the browser flows (`/account/login`, `/account/logout`, `/oauth/authorize` consent), the backend for frontend of the admin interface, `SecurityHeadersMiddleware`, and `Program.cs` for wiring.
 - **Authora.AdminUi** – the admin interface as static files in `wwwroot` (plain JavaScript modules, no build step), packaged as static web assets with the base path `admin`. A publish copies them to `wwwroot/admin` of the API; from the build output (Development, tests) `UseStaticWebAssets()` in `Program.cs` serves them from the project.
 
@@ -75,7 +78,7 @@ Admin controllers carry `[Authorize(AuthorizationPolicies.AdminApi)]` (token mus
 
 ### Errors
 
-- Admin API: services throw `NotFoundException` (404), `ConflictException` (409) or `DomainValidationException` (400); `ProblemDetailsExceptionHandler` maps them, plus unique-violation and concurrency `DbUpdateException`s, to 409. `InvalidOperationException`/`ArgumentException` are intentionally **not** mapped and stay 500 — don't throw them for business-rule violations.
+- Admin API: services throw `NotFoundException` (404), `ConflictException` (409) or `DomainValidationException` (400); `ProblemDetailsExceptionHandler` maps them, plus unique-violation and concurrency `DbUpdateException`s, to 409, and text PostgreSQL rejects (U+0000) to 400. `InvalidOperationException`/`ArgumentException` are intentionally **not** mapped and stay 500 — don't throw them for business-rule violations.
 - OAuth endpoints (`/oauth/*`): throw `OAuthException` with codes from `OAuthErrors`; responses use the RFC `{"error", "error_description"}` shape, not ProblemDetails.
 
 ### Conventions

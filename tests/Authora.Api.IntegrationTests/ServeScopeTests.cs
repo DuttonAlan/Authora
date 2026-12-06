@@ -20,7 +20,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that a Client cannot serve a System Scope. Serving e.g. <c>openid</c> would make every sign-in of every
 ///     Client an active token for it at introspection.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ServeScopeTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();

@@ -44,9 +44,6 @@ public sealed class ManagedSigningKey
     /// </summary>
     public const int ProtectedPrivateKeyMaxLength = 8192;
 
-    /// <summary>
-    ///     Used by EF Core to materialize a key from the database.
-    /// </summary>
     private ManagedSigningKey()
     {
     }

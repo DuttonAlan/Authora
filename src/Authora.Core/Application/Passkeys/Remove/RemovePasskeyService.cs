@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Application.Mfa;
 
 using Microsoft.Extensions.Logging;
 
@@ -26,7 +27,7 @@ namespace Authora.Core.Application.Passkeys.Remove;
 /// <param name="auditLog">The audit log to record the removal.</param>
 /// <param name="logger">The Logger to record the removal.</param>
 public sealed class RemovePasskeyService(
-    PasskeyChangeGuard guard,
+    SecondFactorChangeGuard guard,
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
     IPasskeyRepository passkeyRepository,
@@ -71,12 +72,12 @@ public sealed class RemovePasskeyService(
             return RemovePasskeyResult.NotFound;
         }
 
+        await SecondFactorRemover.RemoveCodesWithLastPasskeyAsync(mfaRepository, passkeyRepository, user.Id, cancellationToken);
         passkeyRepository.RemovePasskeys([passkey]);
 
         user.RotateSecurityStamp();
         session.RenewSecurityStamp(user);
 
-        // In the transaction of the lock above.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, session.Id, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.Passkeys.Removed, user.Id, $"Passkey {passkey.Id}, Session {session.Id}"));
@@ -108,7 +109,7 @@ public enum RemovePasskeyResult
     NotFound,
 
     /// <summary>
-    ///     The User has a second factor but did not complete one in the Session, see <see cref="PasskeyChangeGuard"/>.
+    ///     The User has a second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
     /// </summary>
     StepUpRequired,
 

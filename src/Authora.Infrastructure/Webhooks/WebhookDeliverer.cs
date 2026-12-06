@@ -154,7 +154,7 @@ public sealed class WebhookDeliverer(
             HandleResult(delivery, webhook, result.Result, now, settings);
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        await context.SaveChangesOfExistingRowsAsync(cancellationToken);
 
         return claimed.Count;
     }
@@ -186,7 +186,11 @@ public sealed class WebhookDeliverer(
             metrics.WebhookDelivery(AuthoraMetrics.WebhookDeliveryResults.GivenUp);
             logger.GivenUp(delivery.AuditEventId, webhook.Id, delivery.Attempts, error);
 
-            DisableWebhook(webhook, WebhookDisableReason.Gone, now);
+            // Another delivery of this batch may have disabled it already.
+            if (webhook.IsEnabled)
+            {
+                DisableWebhook(webhook, WebhookDisableReason.Gone, now);
+            }
 
             return;
         }

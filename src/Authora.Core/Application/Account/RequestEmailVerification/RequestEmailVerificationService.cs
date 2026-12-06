@@ -125,7 +125,6 @@ public sealed class RequestEmailVerificationService(
             return RequestEmailVerificationResult.DeliveryFailed;
         }
 
-        // Recorded once the mail server accepted the email.
         var sent = AuditEntry.ForUser(
             AuditEventTypes.Account.EmailVerificationRequested,
             user.Id,

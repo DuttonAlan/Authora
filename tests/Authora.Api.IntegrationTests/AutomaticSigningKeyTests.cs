@@ -69,7 +69,6 @@ public sealed class AutomaticSigningKeyTests(AutomaticKeysInstances instances) :
         var first = Assert.Single(await GetKeysAsync());
         var rotationDue = start + Schedule.RotationInterval;
 
-        // Not yet within the lead.
         await RunAsync(rotationDue - Schedule.PublishLead - TimeSpan.FromMinutes(1));
         Assert.Single(await GetKeysAsync());
 
@@ -250,7 +249,6 @@ public sealed class AutomaticSigningKeyTests(AutomaticKeysInstances instances) :
 
         Assert.Equal(replacement.KeyId, GetProvider(instances.First).SigningKey.KeyId);
 
-        // A removed key cannot be revoked again.
         using (var again = await SendAsync(HttpMethod.Post, $"/api/signing-keys/{active.Id}/revoke", token))
         {
             Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);

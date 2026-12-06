@@ -454,7 +454,6 @@ strong {
     white-space: nowrap;
 }
 
-/* The first letter of the email, in a circle. */
 .avatar {
     display: grid;
     flex: none;
@@ -522,7 +521,6 @@ strong {
     margin-top: 16px;
 }
 
-/* The outline icons of _Icon.cshtml. */
 .icon {
     flex: none;
     width: 20px;

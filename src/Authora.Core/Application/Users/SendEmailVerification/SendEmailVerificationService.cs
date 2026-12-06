@@ -93,7 +93,6 @@ public sealed class SendEmailVerificationService(
             throw;
         }
 
-        // Recorded once the mail server accepted the email.
         await auditLog.RecordNowAsync(entry, cancellationToken);
 
         logger.EmailVerificationSent(user.Id);

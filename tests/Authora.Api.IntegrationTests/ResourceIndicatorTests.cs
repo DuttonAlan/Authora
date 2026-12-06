@@ -29,7 +29,6 @@ namespace Authora.Api.IntegrationTests;
 ///     audience, the audience of tokens requested without <c>resource</c>, and Authora checking that it is in the
 ///     audience of tokens for the admin API and UserInfo.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ResourceIndicatorTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Secret = "resource-indicator-test-secret-0123456789";
@@ -368,7 +367,6 @@ public sealed class ResourceIndicatorTests(AuthoraApiFactory factory) : IClassFi
         var details = await GetAuditDetailsAsync(clientId, AuditEventTypes.Clients.Updated);
         Assert.Contains($"resource parameter required, Access Token format Opaque, maximum JWT Access Token lifetime 900 s, Resource Identifier '{identifier}'", details, StringComparison.Ordinal);
 
-        // Unique among all Clients.
         var otherId = await CreateServiceAsync();
 
         using (var duplicate = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{otherId}", adminToken, new { resourceIdentifier = identifier }))
@@ -376,7 +374,6 @@ public sealed class ResourceIndicatorTests(AuthoraApiFactory factory) : IClassFi
             Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         }
 
-        // An empty string removes it, and the setting with it.
         using (var cleared = await SendAdminAsync(HttpMethod.Put, $"/api/clients/{clientId}", adminToken, new { resourceIdentifier = string.Empty }))
         {
             Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);

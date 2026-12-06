@@ -42,7 +42,7 @@ public sealed class ResetPasswordModel(
     /// <summary>
     ///     The message when the User was changed at the same time.
     /// </summary>
-    public const string ConflictMessage = "Your account was changed at the same time, so the password was not set. Please request a new link.";
+    public const string ConflictMessage = "Your account was changed at the same time, so the password was not set. Please try again.";
 
     /// <summary>
     ///     The one-time token from the link. Kept in the form, so it is sent again with the new password.
@@ -136,7 +136,10 @@ public sealed class ResetPasswordModel(
         }
         catch (ConflictException)
         {
-            return Failed(ConflictMessage);
+            // The link is not used up, but the other change may have ended it.
+            IsValidLink = await resetPasswordService.IsValidLinkAsync(Token, cancellationToken);
+
+            return Failed(IsValidLink ? ConflictMessage : InvalidLinkMessage);
         }
 
         if (result != ResetPasswordResult.Reset)

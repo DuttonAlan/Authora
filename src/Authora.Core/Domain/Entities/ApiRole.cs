@@ -45,9 +45,6 @@ public sealed class ApiRole
     /// </summary>
     public const string NamePattern = Scope.NamePattern;
 
-    /// <summary>
-    ///     Used by EF Core to materialize an API Role from the database.
-    /// </summary>
     private ApiRole()
     {
     }

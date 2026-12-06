@@ -42,9 +42,6 @@ public sealed class Role
 
     private readonly List<Permission> _permissions = [];
 
-    /// <summary>
-    ///     Used by EF Core to materialize a Role from the database.
-    /// </summary>
     private Role()
     {
     }

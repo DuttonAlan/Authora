@@ -16,7 +16,8 @@ namespace Authora.Core.Application.Users.GetCurrent;
 ///     Only for display: every endpoint still checks its Permission itself, see <see cref="PermissionEvaluator"/>.
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to load the User with their Permissions.</param>
-public sealed class GetCurrentUserService(IUserRepository userRepository)
+/// <param name="emailSender">Tells whether email delivery is configured.</param>
+public sealed class GetCurrentUserService(IUserRepository userRepository, IEmailSender emailSender)
 {
     /// <summary>
     ///     Gets the User and the Names of their effective Permissions.
@@ -45,6 +46,7 @@ public sealed class GetCurrentUserService(IUserRepository userRepository)
             user.Email,
             user.FirstName,
             user.LastName,
-            permissions.Distinct().Order(StringComparer.Ordinal).ToList());
+            permissions.Distinct().Order(StringComparer.Ordinal).ToList(),
+            emailSender.IsEnabled);
     }
 }

@@ -22,9 +22,6 @@ public sealed class AuditChainLink
     /// </summary>
     public const int HashLength = 64;
 
-    /// <summary>
-    ///     Used by EF Core to materialize an AuditChainLink from the database.
-    /// </summary>
     private AuditChainLink()
     {
     }

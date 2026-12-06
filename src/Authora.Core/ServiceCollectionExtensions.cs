@@ -3,10 +3,12 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.AcceptInvitation;
 using Authora.Core.Application.Account.AddPassword;
 using Authora.Core.Application.Account.ChangeEmail;
 using Authora.Core.Application.Account.ChangePassword;
 using Authora.Core.Application.Account.CompleteSignIn;
+using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.PendingSignIn;
 using Authora.Core.Application.Account.Profile;
 using Authora.Core.Application.Account.RequestEmailVerification;
@@ -38,6 +40,7 @@ using Authora.Core.Application.Audit.Chain;
 using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
+using Authora.Core.Application.Users.RecoverAdministrator;
 using Authora.Core.Application.Webhooks;
 using Authora.Core.Application.Webhooks.Create;
 using Authora.Core.Application.Webhooks.Delete;
@@ -175,6 +178,7 @@ using Authora.Core.Application.Users.RemoveRole;
 using Authora.Core.Application.Users.ResetMfa;
 using Authora.Core.Application.Users.RevokeSessions;
 using Authora.Core.Application.Users.SendEmailVerification;
+using Authora.Core.Application.Users.SendInvitation;
 using Authora.Core.Application.Users.SendPasswordReset;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Application.Users.Unlock;
@@ -202,6 +206,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<SignInOptions>, SignInOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<PasswordResetOptions>, PasswordResetOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>());
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<InvitationOptions>, InvitationOptionsValidator>());
         serviceCollection.AddTransient<AddPasswordService>();
         serviceCollection.AddTransient<ChangeEmailService>();
         serviceCollection.AddTransient<ChangePasswordService>();
@@ -217,17 +222,17 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ProcessPasswordResetRequestService>();
         serviceCollection.AddTransient<ResetPasswordService>();
         serviceCollection.AddTransient<RevokeOwnConsentService>();
+        serviceCollection.AddTransient<SignInLockout>();
         serviceCollection.AddTransient<SignInService>();
         serviceCollection.AddTransient<SessionRevoker>();
         serviceCollection.AddTransient<SignOutService>();
         serviceCollection.AddTransient<StartStepUpService>();
         serviceCollection.AddTransient<ValidateSessionService>();
         serviceCollection.AddTransient<VerifyEmailService>();
+        serviceCollection.AddTransient<AcceptInvitationService>();
 
-        // The instruments of the Meter "Authora"; exported only if Authora:Telemetry is enabled.
         serviceCollection.AddSingleton<AuthoraMetrics>();
 
-        // The appearance of the sign-in and account pages, cached for every page.
         serviceCollection.AddSingleton<BrandingCache>();
         serviceCollection.AddTransient<GetBrandingService>();
         serviceCollection.AddTransient<UpdateBrandingService>();
@@ -240,7 +245,6 @@ public static class ServiceCollectionExtensions
         // Second factors register themselves as ISecondFactor; without any, signing in needs the password only.
         serviceCollection.AddScoped<SecondFactorRegistry>();
 
-        // The authenticator app (TOTP) with recovery codes.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<MfaOptions>, MfaOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Scoped<ISecondFactor, TotpSecondFactor>());
         serviceCollection.AddTransient<MfaVerifier>();
@@ -254,7 +258,7 @@ public static class ServiceCollectionExtensions
         // Passkeys (WebAuthn), registered after the authenticator app so the pages list the factors in this order.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Scoped<ISecondFactor, PasskeySecondFactor>());
         serviceCollection.AddTransient<PasskeyChallengeIssuer>();
-        serviceCollection.AddTransient<PasskeyChangeGuard>();
+        serviceCollection.AddTransient<SecondFactorChangeGuard>();
         serviceCollection.AddTransient<PasskeyVerifier>();
         serviceCollection.AddTransient<RegisterPasskeyService>();
         serviceCollection.AddTransient<RemovePasskeyService>();
@@ -262,7 +266,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<StartPasskeyAuthenticationService>();
         serviceCollection.AddTransient<StartPasskeyRegistrationService>();
 
-        // Sign-in through external OpenID Connect identity providers, and their administration.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<ExternalSignInOptions>, ExternalSignInOptionsValidator>());
         serviceCollection.AddTransient<CompleteExternalSignInService>();
         serviceCollection.AddTransient<CompletePendingLinkService>();
@@ -288,7 +291,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<VerifyAuditChainService>();
         serviceCollection.AddTransient<AuditExportService>();
 
-        // Webhooks that receive audit events: the outbox is written with the events and delivered from Infrastructure.
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<WebhookOptions>, WebhookOptionsValidator>());
         serviceCollection.AddTransient<CreateWebhookService>();
         serviceCollection.AddTransient<UpdateWebhookService>();
@@ -329,7 +331,6 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<GetUserInfoService>();
         serviceCollection.AddTransient<IdTokenIssuer>();
 
-        // Signing keys Authora manages itself (Authora:Oidc:KeyManagement Automatic), and their administration.
         serviceCollection.AddTransient<SigningKeyGenerator>();
         serviceCollection.AddTransient<MaintainSigningKeysService>();
         serviceCollection.AddTransient<GetSigningKeysService>();
@@ -412,6 +413,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<DeactivateUserService>();
         serviceCollection.AddTransient<DeleteUserService>();
         serviceCollection.AddTransient<EmailVerificationSender>();
+        serviceCollection.AddTransient<InvitationSender>();
         serviceCollection.AddTransient<GetEffectivePermissionsService>();
         serviceCollection.AddTransient<GetCurrentUserService>();
         serviceCollection.AddTransient<GetUserService>();
@@ -422,12 +424,14 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<MarkEmailVerifiedService>();
         serviceCollection.AddTransient<RemoveUserApiRoleService>();
         serviceCollection.AddTransient<RemoveRoleService>();
+        serviceCollection.AddTransient<RecoverAdministratorService>();
         serviceCollection.AddTransient<ResetMfaService>();
         serviceCollection.AddTransient<RemoveUserPasskeyService>();
         serviceCollection.AddTransient<RemoveUserExternalIdentityService>();
         serviceCollection.AddTransient<GetUserExternalIdentitiesService>();
         serviceCollection.AddTransient<RevokeUserSessionsService>();
         serviceCollection.AddTransient<SendEmailVerificationService>();
+        serviceCollection.AddTransient<SendInvitationService>();
         serviceCollection.AddTransient<SendPasswordResetService>();
         serviceCollection.AddTransient<SetPasswordService>();
         serviceCollection.AddTransient<UnlockUserService>();

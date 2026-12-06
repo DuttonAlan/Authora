@@ -24,14 +24,14 @@ public sealed class WebhookOutboxConfiguration : IEntityTypeConfiguration<Webhoo
     ///     Entries another instance has claimed are skipped (<c>FOR UPDATE SKIP LOCKED</c>).
     /// </summary>
     internal const string ClaimSql =
-        "SELECT * FROM " + Schemas.Audit + "." + TableName
+        "SELECT * FROM " + Schemas.Auth + "." + TableName
         + " ORDER BY \"" + nameof(WebhookOutboxEntry.OccurredAt) + "\""
         + " LIMIT {0} FOR UPDATE SKIP LOCKED";
 
     /// <inheritdoc/>
     public void Configure(EntityTypeBuilder<WebhookOutboxEntry> builder)
     {
-        builder.ToTable(TableName, Schemas.Audit);
+        builder.ToTable(TableName, Schemas.Auth);
 
         builder.HasKey(x => x.AuditEventId);
 
@@ -42,7 +42,6 @@ public sealed class WebhookOutboxConfiguration : IEntityTypeConfiguration<Webhoo
             .IsRequired()
             .HasMaxLength(AuditEvent.TypeMaxLength);
 
-        // The entries are fanned out oldest first.
         builder.HasIndex(x => x.OccurredAt);
     }
 }

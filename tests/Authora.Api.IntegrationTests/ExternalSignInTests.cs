@@ -28,12 +28,10 @@ namespace Authora.Api.IntegrationTests;
 ///     state, nonce and PKCE, the verification of the ID Token, the second factor, linking and unlinking at the account
 ///     pages, and the admin API.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class ExternalSignInTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the cookies of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -389,7 +387,6 @@ public sealed class ExternalSignInTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.Contains(ExternalAccountsModel.LinkedMessage, page, StringComparison.Ordinal);
         Assert.Contains("user@idp.example", page, StringComparison.Ordinal);
 
-        // The linked account now signs in.
         var (signInUrl, signInCookie, _) = await StartAsync(slug, SecurityModel.PagePath);
         using var signIn = await CallbackAsync(slug, provider.Authorize(signInUrl, "subject-link"), signInCookie);
 
@@ -479,7 +476,6 @@ public sealed class ExternalSignInTests(AuthoraApiFactory factory) : IClassFixtu
         Assert.Empty(await GetIdentitiesAsync(userId));
         Assert.Single(await GetEventsAsync(AuditEventTypes.ExternalIdentities.Unlinked, userId.ToString()));
 
-        // The account no longer signs in.
         var (authorizationUrl, flowCookie, _) = await StartAsync(slug, SecurityModel.PagePath);
         using var callback = await CallbackAsync(slug, provider.Authorize(authorizationUrl, "subject-unlink"), flowCookie);
 
@@ -787,7 +783,6 @@ public sealed class ExternalSignInTests(AuthoraApiFactory factory) : IClassFixtu
             [AuditOutcome.Failed, AuditOutcome.Failed, AuditOutcome.Succeeded],
             (await GetEventsAsync(AuditEventTypes.IdentityProviders.Updated, providerId.ToString())).Select(auditEvent => auditEvent.Outcome));
 
-        // An administrator may. Groups that already are default Groups are not checked again, like existing members.
         var administratorToken = await factory.IssueAccessTokenAsync(await factory.CreateAdministratorAsync(), [AdminApiScope.Name]);
 
         using (var updated = await SendAdminAsync(HttpMethod.Put, $"/api/identity-providers/{providerId}", administratorToken, new { defaultGroupIds = new[] { privilegedGroupId, apiRoleGroupId, plainGroupId } }))
@@ -1034,7 +1029,6 @@ public sealed class ExternalSignInTests(AuthoraApiFactory factory) : IClassFixtu
         return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
     }
 
-    // The value of a cookie the response sets, or null if it sets none or deletes it.
     private static string? ReadCookie(HttpResponseMessage response, string name)
     {
         if (!response.Headers.TryGetValues("Set-Cookie", out var cookies))

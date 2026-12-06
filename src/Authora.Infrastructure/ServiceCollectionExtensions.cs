@@ -141,13 +141,13 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<IClientLogoRepository, ClientLogoRepository>();
         serviceCollection.AddTransient<ISessionRepository, SessionRepository>();
         serviceCollection.AddTransient<ISignInChallengeRepository, SignInChallengeRepository>();
+        serviceCollection.AddTransient<IKnownDeviceRepository, KnownDeviceRepository>();
         serviceCollection.AddTransient<ITokenRepository, TokenRepository>();
         serviceCollection.AddTransient<IUserRepository, UserRepository>();
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BootstrapOptions>, BootstrapOptionsValidator>());
         serviceCollection.AddTransient<IdentitySeeder>();
 
-        // OpenID Connect Back-Channel Logout 1.0: the outbox is written by SessionRevoker and sent from here.
         serviceCollection.AddTransient<IBackchannelLogoutRepository, BackchannelLogoutRepository>();
         serviceCollection.AddTransient<BackchannelLogoutDeliverer>();
         serviceCollection.AddHostedService<BackchannelLogoutDeliveryService>();
@@ -174,7 +174,6 @@ public static class ServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
                 serviceProvider.GetRequiredService<IOptions<ExternalSignInOptions>>().Value.AllowPrivateNetworks));
 
-        // Webhooks: the outbox is written with each audit event, matched and delivered from here, see WebhookDeliveryService.
         serviceCollection.AddTransient<IWebhookRepository, WebhookRepository>();
         serviceCollection.AddTransient<WebhookFanOut>();
         serviceCollection.AddTransient<WebhookDeliverer>();

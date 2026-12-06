@@ -21,12 +21,10 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks the account page, where a signed-in User changes their name, and the page where they change their Email
 ///     after entering their password.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class AccountProfileTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct-horse-battery-staple";
 
-    // Cookies are sent explicitly, so each request uses exactly the Session of the test.
     private readonly HttpClient _client = factory.CreateClient(
         new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
 
@@ -264,7 +262,6 @@ public sealed class AccountProfileTests(AuthoraApiFactory factory) : IClassFixtu
         return (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    // Opens the page like a browser for its antiforgery token, then submits the form.
     private async Task<(HttpStatusCode Status, string Html)> PostAsync(
         string path,
         string sessionToken,

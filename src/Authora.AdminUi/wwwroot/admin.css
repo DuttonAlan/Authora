@@ -960,6 +960,41 @@ select {
     display: none;
 }
 
+.advanced summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+}
+
+.advanced summary::-webkit-details-marker {
+    display: none;
+}
+
+.advanced summary:hover {
+    color: var(--text);
+}
+
+.advanced summary .icon {
+    width: 16px;
+    height: 16px;
+}
+
+.advanced[open] summary .icon {
+    transform: rotate(90deg);
+}
+
+.advanced > .advanced-fields {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+}
+
 .form-actions {
     justify-content: flex-end;
     padding-top: 4px;
@@ -1151,7 +1186,7 @@ button .icon, a.button .icon {
 }
 
 /* The display of buttons would otherwise win over the hidden attribute. */
-button[hidden], a.button[hidden] {
+button[hidden], a.button[hidden], .field[hidden] {
     display: none;
 }
 
@@ -1745,7 +1780,6 @@ code.token {
     box-shadow: 0 0 0 1px var(--line), var(--shadow);
 }
 
-/* The tiles share their borders, so the strip reads as one instrument. */
 /*
  * The tiles are parted by 1 px gaps that show the line color, so an empty cell would show as a grey block. The
  * strip therefore has one column per tile (--tiles, set by js/views/home.js), two when that is too tight, one on

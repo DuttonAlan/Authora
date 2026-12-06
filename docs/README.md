@@ -22,30 +22,34 @@ Running Authora:
 
 - [Deploy to production](how-to/deploy-to-production.md)
 - [Configure a reverse proxy](how-to/configure-a-reverse-proxy.md)
-- [Run several instances](how-to/run-several-instances.md)
 - [Monitor Authora](how-to/monitor-authora.md)
 - [Apply database migrations and upgrade](how-to/upgrade-authora.md)
 - [Persist Data Protection keys](how-to/persist-data-protection-keys.md)
 - [Rotate signing keys](how-to/rotate-signing-keys.md)
 - [Back up and restore](how-to/back-up-and-restore.md)
 - [Run Authora from source](how-to/run-from-source.md)
-- [Run the conformance tests](how-to/run-the-conformance-tests.md)
 
 Using Authora:
 
 - [Connect an application](how-to/connect-an-application.md)
-- [Receive back-channel logout](how-to/receive-back-channel-logout.md)
 - [Protect an API with introspection](how-to/protect-an-api.md)
-- [Validate JWT Access Tokens](how-to/validate-jwt-access-tokens.md)
-- [Bind tokens with DPoP](how-to/bind-tokens-with-dpop.md)
 - [Manage users and access](how-to/manage-users-and-access.md)
 - [Require multi-factor authentication](how-to/require-multi-factor-authentication.md)
 - [Sign in with Google](how-to/sign-in-with-google.md)
 - [Add an external identity provider](how-to/add-an-external-identity-provider.md)
 - [Call the admin API](how-to/call-the-admin-api.md)
-- [Check the integrity of the audit log](how-to/verify-the-audit-log.md)
-- [Stream audit events to your systems](how-to/stream-audit-events.md)
 - [Customize the sign-in pages](how-to/customize-the-sign-in-pages.md)
+
+Advanced, for special requirements. A typical installation needs none of these:
+
+- [Receive back-channel logout](how-to/receive-back-channel-logout.md)
+- [Validate JWT Access Tokens](how-to/validate-jwt-access-tokens.md)
+- [Use pushed authorization requests](how-to/use-pushed-authorization-requests.md)
+- [Bind tokens with DPoP](how-to/bind-tokens-with-dpop.md)
+- [Run several instances](how-to/run-several-instances.md)
+- [Stream audit events to your systems](how-to/stream-audit-events.md)
+- [Check the integrity of the audit log](how-to/verify-the-audit-log.md)
+- [Run the conformance tests](how-to/run-the-conformance-tests.md)
 
 ## Reference
 

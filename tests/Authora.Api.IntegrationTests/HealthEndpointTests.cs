@@ -18,7 +18,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that the public health endpoints only return the overall status, and the details need a Permission
 ///    .
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class HealthEndpointTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();

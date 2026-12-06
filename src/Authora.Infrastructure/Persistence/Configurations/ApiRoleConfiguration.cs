@@ -38,7 +38,6 @@ public sealed class ApiRoleConfiguration : IEntityTypeConfiguration<ApiRole>
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 
-        // Deleted with its API; the assignments to Users and Groups are deleted with the API Role.
         builder.HasOne(x => x.Client)
             .WithMany()
             .HasForeignKey(x => x.ClientId)

@@ -12,6 +12,10 @@ Authora never changes the database schema at startup. Every new version may brin
 
 Authora does not promise that a running server version keeps working with the schema of a newer version. Stop all instances before step 3, unless the changelog says that a release can be applied while the previous version runs. Then you can replace the instances one at a time, see [Run several instances](run-several-instances.md#_5-upgrade-one-instance-at-a-time).
 
+To go back to the old version, [restore the backup](back-up-and-restore.md#restore) from step 2 and start the old server version. Migrations cannot be undone.
+
+Every change to Authora is tested with an upgrade from the previous release (`tests/upgrade/run.sh`): Users stay signed in, and passwords, authenticator apps, Client Secrets, Refresh Tokens and rights keep working. If you skip releases, read the changelog of each one.
+
 ## Option 1: the migrator image
 
 The image `authora-migrator` contains a migration bundle for its version. Run it with the connection string of the user that owns the schema:

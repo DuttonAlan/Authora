@@ -24,7 +24,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that nobody grants more than they hold: a caller who is not an administrator can neither give out
 ///     Permissions they lack nor act on a User with more rights, and the attempt is recorded in the audit log.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class PrivilegeEscalationTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private const string Password = "correct horse battery staple";

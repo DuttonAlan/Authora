@@ -33,6 +33,7 @@ using Authora.Core.Application.Users.RemoveRole;
 using Authora.Core.Application.Users.ResetMfa;
 using Authora.Core.Application.Users.RevokeSessions;
 using Authora.Core.Application.Users.SendEmailVerification;
+using Authora.Core.Application.Users.SendInvitation;
 using Authora.Core.Application.Users.SendPasswordReset;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Application.Users.Unlock;
@@ -71,6 +72,7 @@ namespace Authora.Api.Controllers;
 /// <param name="resetMfaService">The Service to reset the multi-factor authentication of the User.</param>
 /// <param name="revokeUserSessionsService">The Service to revoke all Sessions of the User.</param>
 /// <param name="sendEmailVerificationService">The Service to send the User an email verification link.</param>
+/// <param name="sendInvitationService">The Service to send the invitation of a User again.</param>
 /// <param name="sendPasswordResetService">The Service to send the User a password reset link.</param>
 /// <param name="setPasswordService">The Service to set the password of the User.</param>
 /// <param name="unlockUserService">The Service to unlock the User.</param>
@@ -104,6 +106,7 @@ public sealed class UsersController(
     ResetMfaService resetMfaService,
     RevokeUserSessionsService revokeUserSessionsService,
     SendEmailVerificationService sendEmailVerificationService,
+    SendInvitationService sendInvitationService,
     SendPasswordResetService sendPasswordResetService,
     SetPasswordService setPasswordService,
     UnlockUserService unlockUserService,
@@ -114,14 +117,18 @@ public sealed class UsersController(
     /// </summary>
     /// <remarks>
     ///     Leading and trailing whitespace is trimmed from all fields before the User is saved.
-    ///     New Users are created in the active state, with an Email that is not verified yet. A verification link is sent
-    ///     to it in the background (see <c>Authora:EmailVerification:SendAutomatically</c>).
+    ///     New Users are created in the active state, with an Email that is not verified yet.
+    ///     Without a <c>password</c>, the User is invited: they get a link by email to choose it, which also verifies the
+    ///     Email. Needs email delivery (<c>Authora:Email:Host</c>). The User is created even if the mail server does not
+    ///     accept the invitation (<c>invitationSent</c> is false).
+    ///     With a <c>password</c>, a verification link is sent in the background
+    ///     (see <c>Authora:EmailVerification:SendAutomatically</c>).
     /// </remarks>
     /// <param name="request">The request to create the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>201 Created with the Id of the created User.</returns>
+    /// <returns>201 Created with the Id of the created User and whether the invitation was sent.</returns>
     /// <response code="201">Responds with the Id of the created User and its location in the Location header.</response>
-    /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
+    /// <response code="400">Responds with validation problem details if the request body is invalid, or the password is missing and email delivery is not configured.</response>
     /// <response code="409">Responds with problem details if the Email is already used by another User.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost]
@@ -135,13 +142,11 @@ public sealed class UsersController(
         CreateUserRequest request,
         CancellationToken cancellationToken)
     {
-        var userId = await createUserService.ExecuteAsync(
+        var response = await createUserService.ExecuteAsync(
             request,
             cancellationToken);
 
-        var response = new CreateUserResponse(userId);
-
-        return CreatedAtAction(nameof(Get), new { id = userId }, response);
+        return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
     }
 
     /// <summary>
@@ -248,11 +253,13 @@ public sealed class UsersController(
     ///     Leading and trailing whitespace is trimmed from all set fields.
     ///     A different Email is no longer verified, and a verification link is sent to it in the background (see
     ///     <c>Authora:EmailVerification:SendAutomatically</c>); a change of upper and lower case only keeps the verification.
+    ///     A User who is still invited gets a new invitation at the different Email instead.
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="request">The request to update the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>204 No Content if the User was updated.</returns>
+    /// <returns>204 No Content if the User was updated, or 200 OK if that needed a new invitation.</returns>
+    /// <response code="200">Responds with whether the new invitation was sent, if the Email of an invited User was changed.</response>
     /// <response code="204">Responds with no content once the User was updated.</response>
     /// <response code="400">Responds with validation problem details if the request body is invalid.</response>
     /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
@@ -261,6 +268,7 @@ public sealed class UsersController(
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPut("{id:guid}")]
     [Consumes("application/json")]
+    [ProducesResponseType<UpdateUserResponse>(StatusCodes.Status200OK, "application/json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
@@ -273,12 +281,9 @@ public sealed class UsersController(
         UpdateUserRequest request,
         CancellationToken cancellationToken)
     {
-        await updateUserService.ExecuteAsync(
-            id,
-            request,
-            cancellationToken);
+        var response = await updateUserService.ExecuteAsync(id, request, cancellationToken);
 
-        return NoContent();
+        return response is null ? NoContent() : Ok(response);
     }
 
     /// <summary>
@@ -434,6 +439,39 @@ public sealed class UsersController(
         CancellationToken cancellationToken)
     {
         await setPasswordService.ExecuteAsync(id, request, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Sends the invitation of a User again, e.g. after it expired.
+    /// </summary>
+    /// <remarks>
+    ///     Only for Users whose <c>invitationPending</c> is true. The link works for <c>Authora:Invitations:LinkLifetime</c>
+    ///     (7 days by default), and earlier invitations stop working. Needs email delivery (<c>Authora:Email:Host</c>).
+    /// </remarks>
+    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the mail server accepted the email.</returns>
+    /// <response code="204">Responds with no content once the mail server accepted the email.</response>
+    /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
+    /// <response code="409">Responds with problem details if email delivery is not configured, the User is deleted or deactivated, or already has a password or signed in.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    /// <response code="502">Responds with problem details if the mail server could not be reached or rejected the email.</response>
+    [HttpPost("{id:guid}/invitation")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status502BadGateway, "application/problem+json")]
+    [Authorize(PermissionNames.Users.Create)]
+    public async Task<IActionResult> SendInvitation(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        await sendInvitationService.ExecuteAsync(id, cancellationToken);
 
         return NoContent();
     }

@@ -26,6 +26,7 @@ internal static partial class EmailTokenLog
     {
         EmailTokenPurpose.PasswordReset => "password-reset",
         EmailTokenPurpose.EmailVerification => "email-verification",
+        EmailTokenPurpose.Invitation => "invitation",
         _ => "unknown"
     };
 

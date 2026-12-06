@@ -62,6 +62,8 @@ public sealed class VerifyAuditChainService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var batchSize = options.Value.BatchSize;
 
+        await using var snapshot = await auditChainRepository.BeginSnapshotAsync(cancellationToken);
+
         AuditChainLink? first = null;
         AuditChainLink? previous = null;
         long checkedLinks = 0;

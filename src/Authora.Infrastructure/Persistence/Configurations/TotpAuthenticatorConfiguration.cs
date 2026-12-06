@@ -24,7 +24,6 @@ public sealed class TotpAuthenticatorConfiguration : IEntityTypeConfiguration<To
         builder.Property(x => x.Id)
             .ValueGeneratedNever();
 
-        // At most one per User, confirmed or not.
         builder.HasIndex(x => x.UserId)
             .IsUnique();
 

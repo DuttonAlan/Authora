@@ -27,6 +27,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET /account/external/{slug}/callback` | Provider (browser) | Redirect URI of Authora at the provider: completes the sign-in, the sign-up or the link. |
 | `GET/POST /account/logout` | Browser | Sign-out page. Ends the Session at Authora. |
 | `GET/POST /account/password` | Browser | A signed-in User changes their own password. See [Password change](#password-change). |
+| `GET/POST /account/invitation` | Browser | The page of an invitation, where a new User chooses their password. See [Invitations](#invitations). |
 | `GET/POST /account/forgot-password` | Browser | A User who forgot their password asks for a reset link by email. See [Password reset](#password-reset). |
 | `GET/POST /account/reset-password` | Browser | The page of a reset link, where the User chooses a new password. See [Password reset](#password-reset). |
 | `GET/POST /account/consents` | Browser | *Connected applications*: a signed-in User sees and withdraws their Consents. See [Consent](#consent). |
@@ -37,7 +38,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 - `/oauth/token`, `/oauth/par`, `/oauth/revoke` and `/oauth/introspect` take `application/x-www-form-urlencoded` bodies.
 - Errors are JSON: `{"error": "…", "error_description": "…"}`. A failed Client authentication returns `401` with `WWW-Authenticate: Basic`; all other errors return `400`.
 - Responses carry `Cache-Control: no-store`.
-- **Rate limit:** `/oauth/token`, `/oauth/par`, `/oauth/revoke` and `/oauth/introspect` (and the start of the admin interface's sign-in, `/admin/signin`) share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute); requests over it get `429 Too Many Requests`. A resource server that introspects tokens should cache the result for a short time.
+- **Rate limit:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` (and the sign-in of the admin interface) share one limit per IP address (`Authora:RateLimiting:TokenPermitsPerMinute`, 300 per minute). `/oauth/introspect` has its own (`Authora:RateLimiting:IntrospectionPermitsPerMinute`, 6000 per minute). Requests over a limit get `429 Too Many Requests`.
 - **CORS:** `/oauth/token`, `/oauth/par` and `/oauth/revoke` allow the origins (scheme, host and port) of the Redirect URIs of enabled Clients, method `POST`, the headers `Content-Type` and `DPoP`, and no credentials; the page may read the response header `DPoP-Nonce`. `/oauth/introspect`, `/oauth/authorize`, `/oauth/logout` and `/account/*` send no CORS headers.
 
 ## Client authentication
@@ -270,6 +271,7 @@ A token is active only if:
 
 - Every failure shows the same message. Unknown Emails still verify a password, so the response time does not reveal whether an account exists.
 - After `Authora:SignIn:MaxFailedAttempts` (5) failures in a row, the User is locked out for `Authora:SignIn:LockoutDuration` (15 minutes).
+- A browser in which the User completed a sign-in within the last 180 days (cookie `__Host-authora_device`) counts its failures on its own. Someone who enters wrong passwords elsewhere therefore locks out only browsers the User has not used yet. The cookie never replaces the password or the second factor.
 - Sign-in attempts are rate-limited per IP address (10 per minute).
 - Every sign-in starts a new Session and ends the previous Session of the browser. The Session records its authentication methods (RFC 8176, `pwd` for the password) and when the User last authenticated, which every Authorization Code issued in it carries on (`auth_time` in the ID Token).
 
@@ -288,10 +290,10 @@ Account changes that need a recent authentication (setting up or removing the au
 
 The second factor is an authenticator app with time-based one-time passwords (TOTP, [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238): HMAC-SHA-1, 6 digits, 30-second steps). Users without one sign in with the password alone.
 
-- **Setup** at `/account/security/authenticator`: the page shows the secret as a QR code of an `otpauth://totp/{IssuerName}:{Email}?secret=…&issuer=…` URI, drawn on the server as inline SVG, and as Base32 text to type in. The setup counts only once the User enters a first valid code, within 15 minutes; reloading the page keeps the same secret meanwhile. A wrong first code does not count towards the lockout. `{IssuerName}` is `Authora:Mfa:IssuerName`.
-- **Recovery codes**: confirming the setup shows 10 single-use codes once, of 16 characters in groups of four (`7KQM-2WXF-HN4P-9TRB`; case, spaces and dashes do not matter). Only their SHA-256 hashes are stored. `/account/security/recovery-codes` shows how many are left and generates a new set, which replaces the previous one. Generating needs a Session in which the User completed the app (`otp`, e.g. with a recovery code); a Session signed in with the password alone, e.g. one from before the setup, is sent to `/account/step-up` first, so it cannot get codes and use one to remove the app.
+- **Setup** at `/account/security/authenticator`: the page shows the secret as a QR code of an `otpauth://totp/{IssuerName}:{Email}?secret=…&issuer=…` URI, drawn on the server as inline SVG, and as Base32 text to type in. The setup counts only once the User enters a first valid code, within 15 minutes; reloading the page keeps the same secret meanwhile. A wrong first code does not count towards the lockout. A User who already has another second factor, e.g. a passkey, must have completed one in the Session, and is sent to the step-up otherwise. `{IssuerName}` is `Authora:Mfa:IssuerName`.
+- **Recovery codes**: confirming the setup shows 10 single-use codes once, of 16 characters in groups of four (`7KQM-2WXF-HN4P-9TRB`; case, spaces and dashes do not matter). Only their SHA-256 hashes are stored. `/account/security/recovery-codes` shows how many are left and generates a new set, which replaces the previous one. Generating needs a Session in which the User completed a second factor; a Session signed in with the password alone, e.g. one from before the setup, is sent to `/account/step-up` first, so it cannot get codes and use one to remove the app. Users who have only passkeys get recovery codes too, see [Passkeys](#passkeys).
 - **Sign-in**: `/account/second-factor` accepts a code of the app for the current time step and one step before and after, or a recovery code instead. Either way the Session records `otp`. A code is used up when it is accepted: the same code, or any code of an earlier time step, is rejected afterwards (replay). Wrong and replayed codes count towards the lockout like a wrong password and share the sign-in rate limit.
-- **Removal** at `/account/security/authenticator/remove` needs a current code or a recovery code; a wrong one counts towards the lockout. It deletes the app and the recovery codes and ends every other Session and every Grant of the User; the Session it was removed in stays valid.
+- **Removal** at `/account/security/authenticator/remove` needs a current code or a recovery code; a wrong one counts towards the lockout. It deletes the app, and the recovery codes unless the User has a passkey, and ends every other Session and every Grant of the User; the Session it was removed in stays valid.
 - Administrators see the state and reset it through the [admin API](admin-api.md#users) (`users.reset-mfa`).
 - The secret is stored encrypted with ASP.NET Core Data Protection, so the key ring must be kept and backed up, see [Persist Data Protection keys](../how-to/persist-data-protection-keys.md).
 
@@ -304,7 +306,8 @@ Passkeys ([WebAuthn Level 2](https://www.w3.org/TR/webauthn-2/)) are a second fa
 - **Sign-in**: `/account/second-factor` offers *Use a passkey* when the User has one; the script fetches the options for the pending sign-in (`POST ?handler=PasskeyOptions`, only the User's passkeys allowed) and posts the response as the second factor (`Method=hwk`). The Session records `hwk` for a device-bound passkey and `swk` for one that may be synced (the backup-eligible flag), both reaching `acr` `phr`. A rejected response counts towards the lockout like a wrong code.
 - **Signature counter**: a response whose counter did not increase is rejected, since it may come from a cloned authenticator (log event 17007); authenticators that do not count report 0, which is accepted.
 - **Changes**: renaming, and removing (which ends every other Session and every Grant of the User) happen on the same page. If the User has a second factor, the Session must have completed one, otherwise the User steps up first; a Session signed in with the password alone, e.g. from before the first passkey, therefore cannot add or remove passkeys.
-- Administrators see the passkeys and remove one or all through the [admin API](admin-api.md#users) (`users.reset-mfa`). There are no recovery codes for passkeys: Users register more than one.
+- Administrators see the passkeys and remove one or all through the [admin API](admin-api.md#users) (`users.reset-mfa`). 
+- **Recovery codes**: a User without any unused recovery code gets 10 when they register a passkey, shown once. The second step then also accepts a recovery code, which records `otp` and does not reach `phr`. Users who registered their passkeys before this existed generate codes at `/account/security/recovery-codes`. Removing the last second factor deletes the codes.
 
 `/account/logout` revokes the Session on the server and deletes the cookie. Applications sign Users out through the end-session endpoint `/oauth/logout` instead, see [Logout](openid-connect.md#logout).
 
@@ -325,12 +328,26 @@ Enabled providers (see [Add an external identity provider](../how-to/add-an-exte
 
 A User without a password, e.g. one who signed up through an external identity provider, *sets* one on the same page instead: there is no current password to enter, so it needs a recent authentication (`Authora:SignIn:RecentAuthenticationWindow`), otherwise it redirects to the sign-in page. Like a change, it ends every other Session and is recorded as `account.password-changed` (Details `First password set, …`). Until then the password sign-in fails for such a User exactly like a wrong password.
 
-- The User enters the current password and the new one twice. The new password follows the same policy as the admin API: 12 to 128 characters.
+- The User enters the current password and the new one twice. The new password follows the same policy as the admin API: 12 to 128 characters, and not one of the 10,000 most common passwords of that length, which come with Authora.
 - A wrong current password counts as a failed sign-in: after `Authora:SignIn:MaxFailedAttempts` (5) in a row, the User is locked out for `Authora:SignIn:LockoutDuration`, here and at sign-in.
 - Attempts share the sign-in rate limit per IP address (`Authora:RateLimiting:SignInPermitsPerMinute`).
 - The new password rotates the User's security stamp: every other Session and every Grant of the User, with its Access and Refresh Tokens, ends at once. The Session the password was changed in stays valid.
 - If email delivery is configured, the User gets an email about the change. A failed delivery does not undo the change (log event 5011).
 - Recorded as audit event `account.password-changed`.
+
+## Invitations
+
+A User created without a password gets an email with a link to `/account/invitation?token=…`, where they choose it. They then sign in as usual.
+
+- Needs email delivery. The email is sent before the admin API answers, so the administrator sees if it failed.
+- Choosing the password also verifies the Email, because the link only goes to that address. No separate verification link is sent.
+- The link works for `Authora:Invitations:LinkLifetime` (7 days) and only once. A newer invitation replaces older ones, and a link stops working if the User's Email or security stamp changes (password set, deactivation, "sign out everywhere"). Assigning Roles or Groups does not affect it. Opening the link does not use it up, so mail scanners that follow links do not break it.
+- If an administrator changes the Email of an invited User, a new invitation goes to the new address.
+- An invited User can also choose a password with **Forgot password?**. The Email then stays unverified until they confirm it.
+- An account at an identity provider can be linked only after the first sign-in with the password.
+- An invited administrator counts as an administrator only once they have a password, so the last one who can sign in cannot be removed before that.
+- Submissions share the rate limit of the password reset pages.
+- Recorded as audit events `user.invitation-sent` and `account.invitation-accepted`.
 
 ## Password reset
 
@@ -340,7 +357,7 @@ A User who forgot their password follows **Forgot password?** on the sign-in pag
 - Every address gets the same answer, whether or not an account has it. The page only queues the request; the address is looked up and the email sent in the background, so neither the page nor the response time reveals whether an account exists. Deactivated Users get no link. While the queue is full (1,000 requests), requests are dropped without counting towards the limit per address (log event 14024).
 - At most `Authora:PasswordReset:MaxEmailsPerHour` (3) links per address and hour. Submissions of both pages share a rate limit per IP address (`Authora:RateLimiting:PasswordResetPermitsPerMinute`, 5).
 - The link works for `Authora:PasswordReset:LinkLifetime` (30 minutes) and only once. A newer link replaces older ones, and a link stops working if the User's Email or security stamp changes (password changed or set by an administrator, deactivation, "sign out everywhere"). Opening the link does not use it up, so mail scanners that follow links do not break it; setting the password does. An invalid new password does not use it up either.
-- The new password follows the usual policy (12 to 128 characters). It rotates the User's security stamp: every Session and every Grant of the User, with its Access and Refresh Tokens, ends. A lockout ends too. The User then signs in with the new password.
+- The new password follows the usual policy (12 to 128 characters, not a common one). It rotates the User's security stamp: every Session and every Grant of the User, with its Access and Refresh Tokens, ends. A lockout ends too. The User then signs in with the new password.
 - The User gets an email that the password was reset.
 - Recorded as audit events `account.password-reset-requested` and `account.password-reset` (and `user.password-reset-sent` for links sent by an administrator).
 
@@ -358,7 +375,7 @@ A signed-in User manages their own name and Email at `/account`.
 
 A User confirms that they receive email at their address with a link to `/account/verify-email?token=…`. Once confirmed, `email_verified` is `true` in ID Tokens and at UserInfo, see [OpenID Connect](openid-connect.md#scopes-and-claims). Settings: [Email verification](configuration.md#email-verification).
 
-- With email delivery configured, the link is sent in the background when an administrator creates a User and when they change a User's Email to a different address, unless `Authora:EmailVerification:SendAutomatically` is `false` or the User is deactivated. A delivery failure does not fail the change; it is only logged (log event 14004). Administrators can send another link with `POST /api/users/{id}/email-verification`, or mark the address as verified without a link with `POST /api/users/{id}/email-verified`, see [Admin API](admin-api.md#users).
+- With email delivery configured, the link is sent in the background when an administrator creates a User with a password and when they change a User's Email to a different address, unless `Authora:EmailVerification:SendAutomatically` is `false` or the User is deactivated. A delivery failure does not fail the change; it is only logged (log event 14004). Administrators can send another link with `POST /api/users/{id}/email-verification`, or mark the address as verified without a link with `POST /api/users/{id}/email-verified`, see [Admin API](admin-api.md#users).
 - A signed-in User whose Email is not verified requests a new link at `/account/email-verification`. `/account` and the page after a sign-in without a return URL (`/account/login`) show a notice with a **Send a new link** button that submits to it. The email is sent before the page answers, so a delivery failure is shown; earlier links stop working. Offered only with email delivery configured; otherwise there is no notice and the page returns `404`.
 - At most `Authora:EmailVerification:MaxEmailsPerHour` (3) links per User and hour, counting links sent automatically or by an administrator; further requests send nothing and say so. Requests also have their own rate limit per IP address (`Authora:RateLimiting:EmailVerificationPermitsPerMinute`, 5).
 - Changing the Email to a different address, by an administrator or by the User at `/account/email`, makes it unverified again; a change of upper and lower case only keeps the verification. Deleting a User removes it.

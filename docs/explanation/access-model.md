@@ -11,7 +11,7 @@ Keeping the two apart is the most important thing to understand about Authora's 
 
 A *User* is a person who signs in with an Email and a password, or through an account at an external identity provider linked to the User. A User has a fixed Id (`sub` in tokens), which never changes, even if the Email does. Applications should recognize users by this Id.
 
-A User can come into existence in two ways: an administrator creates them (with an initial password), or they sign up on their first sign-in through an identity provider that allows it (just-in-time provisioning). Signed-up Users have no password until they set one, a verified Email from the provider, and the provider's default Groups. An account at a provider is never attached to an existing User just because the Emails match: the person must sign in to that User with its existing methods first, see [Security model](security-model.md#an-email-never-links-an-account). A User without a password always keeps at least one linked account, so they cannot lock themselves out.
+A User can come into existence in two ways: an administrator creates them (by inviting them by email, or with an initial password), or they sign up on their first sign-in through an identity provider that allows it (just-in-time provisioning). Signed-up Users have no password until they set one, a verified Email from the provider, and the provider's default Groups. An account at a provider is never attached to an existing User just because the Emails match: the person must sign in to that User with its existing methods first, see [Security model](security-model.md#an-email-never-links-an-account). A User who signs in without a password always keeps at least one linked account, so they cannot lock themselves out.
 
 A User is active, inactive (has not signed in for a while, but still can), deactivated (cannot sign in until an administrator activates them again) or deleted. Deleting cannot be undone: the User can never sign in again and their Email is free for a new User. The record itself is kept, so the audit log still makes sense.
 
@@ -76,7 +76,7 @@ Permissions can be delegated, e.g. a help desk Role with `users.set-password` an
 
 A help desk User can therefore reset the passwords of ordinary Users, but not of an administrator or of a colleague with more Permissions. A denied change returns `403` with the reason and is recorded in the audit log. The exact rules are in [Admin API](../reference/admin-api.md#nobody-grants-more-than-they-hold).
 
-One Permission is equivalent to `admin` anyway: `clients.manage-first-party` lets its holder skip the consent screen for a Client they control, and so collect the codes of any signed-in User. Give it only to administrators.
+One Permission is equivalent to `admin` anyway: `clients.manage-first-party` lets its holder skip the consent screen for a Client they control, and so collect the codes of any signed-in User. Only an administrator can give it out, and should give it only to administrators.
 
 `webhooks.manage` is held to the same rule. A webhook sends audit events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can give it out, and its holder can read every event that their webhooks match. See [Stream audit events](../how-to/stream-audit-events.md).
 

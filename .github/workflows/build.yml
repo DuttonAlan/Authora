@@ -6,12 +6,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Called by release.yml before it publishes the images.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Not github.workflow: in a called workflow that is the caller, so build and conformance would cancel each other.
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -41,7 +44,7 @@ jobs:
         run: dotnet test --solution Authora.slnx --configuration Release --no-build
 
       - name: Install dotnet-ef
-        run: dotnet tool install --global dotnet-ef --version 10.0.12
+        run: dotnet tool install --global dotnet-ef --version 10.0.15
 
       - name: Check for missing migrations
         env:

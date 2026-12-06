@@ -9,6 +9,7 @@ using Authora.Api.Appearance;
 using Authora.Api.Auditing;
 using Authora.Api.Authentication;
 using Authora.Api.Authorization;
+using Authora.Api.Commands;
 using Authora.Api.ExceptionHandling;
 using Authora.Api.HealthChecks;
 using Authora.Api.OAuth;
@@ -56,7 +57,6 @@ builder.WebHost.UseStaticWebAssets();
 builder.Services.AddOpenApi();
 builder.Services.AddSwaggerGen(options =>
 {
-    // Include the XML comments of the Api and of Core, which contains the request and response types.
     foreach (var xmlFile in Directory.EnumerateFiles(AppContext.BaseDirectory, "Authora.*.xml"))
     {
         options.IncludeXmlComments(xmlFile);
@@ -168,6 +168,9 @@ builder.Services.AddOptions<PasswordResetOptions>()
 builder.Services.AddOptions<EmailVerificationOptions>()
     .Bind(builder.Configuration.GetSection(EmailVerificationOptions.SectionName))
     .ValidateOnStart();
+builder.Services.AddOptions<InvitationOptions>()
+    .Bind(builder.Configuration.GetSection(InvitationOptions.SectionName))
+    .ValidateOnStart();
 builder.Services.AddOptions<BootstrapOptions>()
     .Bind(builder.Configuration.GetSection(BootstrapOptions.SectionName))
     .ValidateOnStart();
@@ -188,9 +191,9 @@ builder.Services.AddOptions<RateLimitOptions>()
     .ValidateOnStart();
 builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RateLimitOptions>, RateLimitOptionsValidator>());
 
-// The actor of audit events is taken from the current request.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IAuditActorAccessor, HttpContextAuditActorAccessor>();
+builder.Services.AddSingleton<ISignInDeviceAccessor, SignInDeviceCookie>();
 
 // The Session cookie is only used by the sign-in and authorization pages. The admin API only accepts Access Tokens,
 // see AuthorizationPolicies.
@@ -203,7 +206,6 @@ builder.Services.AddSingleton<IAuthorizationHandler, RecentAuthenticationHandler
 builder.Services.AddScoped<IAuthorizationHandler, AdministratorMfaHandler>();
 builder.Services.AddRateLimiter(options => options.AddAuthoraPolicies());
 
-// The sign-in pages name the application the User signs in to.
 builder.Services.AddScoped<SignInTargetReader>();
 
 // CORS only for the endpoints Clients call from a browser, see OAuthCorsPolicyProvider. Replaces the default provider,
@@ -214,10 +216,26 @@ builder.Services.Replace(ServiceDescriptor.Singleton<ICorsPolicyProvider, OAuthC
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Metrics, traces and logs through OpenTelemetry (OTLP), off unless Authora:Telemetry:Enabled is set.
 builder.Services.AddAuthoraTelemetry(builder.Configuration);
 
+var isRecovery = args is [RecoverAdministratorCommand.Name, ..];
+
+if (isRecovery)
+{
+    // The SQL statements would bury the link the command prints.
+    builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+}
+
 var app = builder.Build();
+
+// Run on the server with the configuration of Authora, next to a running instance: does its work and exits.
+if (isRecovery)
+{
+    Environment.ExitCode = await RecoverAdministratorCommand.RunAsync(app.Services, args, Console.Out, Console.Error);
+    await app.DisposeAsync();
+
+    return;
+}
 
 // Creates the instruments of the Meter "Authora" now, so the gauges exist before the first request.
 app.Services.GetRequiredService<AuthoraMetrics>();
@@ -230,7 +248,6 @@ if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(dataProtection
         .DataProtectionKeysNotShared();
 }
 
-// Seeds the Permissions, the administrator Role and the first administrator before any request is served.
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync();

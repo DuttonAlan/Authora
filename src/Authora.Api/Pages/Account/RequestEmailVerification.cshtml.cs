@@ -104,7 +104,7 @@ public sealed class RequestEmailVerificationModel(
             return NotFound();
         }
 
-        CanRequest = await requestEmailVerificationService.CanRequestAsync(GetUserId(), cancellationToken);
+        CanRequest = await requestEmailVerificationService.CanRequestAsync(User.GetUserId(), cancellationToken);
 
         if (!CanRequest)
         {
@@ -126,7 +126,7 @@ public sealed class RequestEmailVerificationModel(
             return NotFound();
         }
 
-        var result = await requestEmailVerificationService.ExecuteAsync(GetUserId(), cancellationToken);
+        var result = await requestEmailVerificationService.ExecuteAsync(User.GetUserId(), cancellationToken);
 
         switch (result)
         {
@@ -150,7 +150,4 @@ public sealed class RequestEmailVerificationModel(
 
         return Page();
     }
-
-    // The claim is always set by SessionAuthenticationHandler, the only scheme that signs Users in here.
-    private Guid GetUserId() => Guid.Parse(User.FindFirst(SessionClaimTypes.Subject)!.Value);
 }

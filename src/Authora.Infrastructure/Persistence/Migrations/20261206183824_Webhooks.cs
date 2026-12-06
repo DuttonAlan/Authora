@@ -6,14 +6,14 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Authora.Infrastructure.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class WebhooksAndAuditExport : Migration
+    public partial class Webhooks : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
                 name: "webhook_outbox",
-                schema: "audit",
+                schema: "auth",
                 columns: table => new
                 {
                     AuditEventId = table.Column<Guid>(type: "uuid", nullable: false),
@@ -28,7 +28,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "webhooks",
-                schema: "audit",
+                schema: "auth",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -43,7 +43,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     DisabledReason = table.Column<int>(type: "integer", nullable: true),
                     ConsecutiveGivenUp = table.Column<int>(type: "integer", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    EventsFrom = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -52,7 +54,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "webhook_deliveries",
-                schema: "audit",
+                schema: "auth",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -73,7 +75,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_webhook_deliveries_webhooks_WebhookId",
                         column: x => x.WebhookId,
-                        principalSchema: "audit",
+                        principalSchema: "auth",
                         principalTable: "webhooks",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -81,20 +83,20 @@ namespace Authora.Infrastructure.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_webhook_deliveries_NextAttemptAt",
-                schema: "audit",
+                schema: "auth",
                 table: "webhook_deliveries",
                 column: "NextAttemptAt",
                 filter: "\"DeliveredAt\" IS NULL AND \"GivenUpAt\" IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_webhook_deliveries_WebhookId_CreatedAt",
-                schema: "audit",
+                schema: "auth",
                 table: "webhook_deliveries",
                 columns: new[] { "WebhookId", "CreatedAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_webhook_outbox_OccurredAt",
-                schema: "audit",
+                schema: "auth",
                 table: "webhook_outbox",
                 column: "OccurredAt");
         }
@@ -104,15 +106,15 @@ namespace Authora.Infrastructure.Persistence.Migrations
         {
             migrationBuilder.DropTable(
                 name: "webhook_deliveries",
-                schema: "audit");
+                schema: "auth");
 
             migrationBuilder.DropTable(
                 name: "webhook_outbox",
-                schema: "audit");
+                schema: "auth");
 
             migrationBuilder.DropTable(
                 name: "webhooks",
-                schema: "audit");
+                schema: "auth");
         }
     }
 }

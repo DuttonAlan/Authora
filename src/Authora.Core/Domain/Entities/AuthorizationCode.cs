@@ -27,9 +27,6 @@ public sealed class AuthorizationCode
     /// </summary>
     public const int NonceMaxLength = 512;
 
-    /// <summary>
-    ///     Used by EF Core to materialize an Authorization Code from the database.
-    /// </summary>
     private AuthorizationCode()
     {
     }

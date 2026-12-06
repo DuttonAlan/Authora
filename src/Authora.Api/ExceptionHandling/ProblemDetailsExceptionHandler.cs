@@ -50,6 +50,11 @@ public sealed class ProblemDetailsExceptionHandler(IProblemDetailsService proble
             // Domain and services throw DomainValidationException for invalid input.
             DomainValidationException => (StatusCodes.Status400BadRequest, exception.Message),
 
+            // PostgreSQL cannot store or compare text with U+0000, wherever the request contains it.
+            PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire }
+                or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.CharacterNotInRepertoire } }
+                => (StatusCodes.Status400BadRequest, "The request contains a character that is not allowed, e.g. U+0000."),
+
             // Without the message: it names the SMTP server and can quote its reply. The server log has the reason.
             EmailDeliveryException
                 => (StatusCodes.Status502BadGateway, "The email could not be sent. The server log has the reason."),

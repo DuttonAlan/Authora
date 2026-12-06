@@ -70,7 +70,6 @@ public sealed class SetPasswordService(
 
         user.SetPasswordHash(passwordHasher.Hash(request.Password));
 
-        // Joins the transaction of the guard.
         await sessionRevoker.RevokeSessionsOfUserAsync(user.Id, exceptSessionId: null, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
 
         auditLog.Record(entry);

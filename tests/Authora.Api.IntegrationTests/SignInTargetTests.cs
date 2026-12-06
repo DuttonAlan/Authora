@@ -8,7 +8,6 @@ namespace Authora.Api.IntegrationTests;
 ///     Checks that the sign-in page names the application the User signs in to, and only from what an administrator
 ///     configured, so a crafted link cannot name another application.
 /// </summary>
-/// <param name="factory">The Api under test.</param>
 public sealed class SignInTargetTests(AuthoraApiFactory factory) : IClassFixture<AuthoraApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();

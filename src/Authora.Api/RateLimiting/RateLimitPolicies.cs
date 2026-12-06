@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.RateLimiting;
 
 using Authora.Core.Telemetry;
@@ -30,9 +32,14 @@ internal static class RateLimitPolicies
     public const string ExternalSignIn = "external-sign-in";
 
     /// <summary>
-    ///     Limits requests to the token, revocation and introspection endpoints per client IP address.
+    ///     Limits requests to the token, pushed authorization request and revocation endpoints per client IP address.
     /// </summary>
     public const string Token = "token";
+
+    /// <summary>
+    ///     Limits requests to the introspection endpoint per client IP address.
+    /// </summary>
+    public const string Introspection = "introspection";
 
     /// <summary>
     ///     Limits submissions of the "Forgot password?", the reset and the email verification form per client IP
@@ -71,7 +78,7 @@ internal static class RateLimitPolicies
             var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
             context.HttpContext.RequestServices.GetRequiredService<AuthoraMetrics>()
-                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or PasswordReset or EmailVerification or AuditExport ? policy : "other");
+                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or Introspection or PasswordReset or EmailVerification or AuditExport ? policy : "other");
 
             return ValueTask.CompletedTask;
         };
@@ -86,6 +93,8 @@ internal static class RateLimitPolicies
 
         options.AddPolicy(Token, context => PerIpAddress(context, Token, GetOptions(context).TokenPermitsPerMinute));
 
+        options.AddPolicy(Introspection, context => PerIpAddress(context, Introspection, GetOptions(context).IntrospectionPermitsPerMinute));
+
         // Like sign-in, only POST is limited: opening a link or the form sends nothing.
         options.AddPolicy(PasswordReset, context => HttpMethods.IsPost(context.Request.Method)
             ? PerIpAddress(context, PasswordReset, GetOptions(context).PasswordResetPermitsPerMinute)
@@ -99,6 +108,35 @@ internal static class RateLimitPolicies
         options.AddPolicy(AuditExport, context => PerIpAddress(context, AuditExport, GetOptions(context).AuditExportPermitsPerMinute));
     }
 
+    /// <summary>
+    ///     The address or network whose requests are counted together. An IPv6 connection usually has a whole /64
+    ///     network, so its sender could otherwise avoid every limit by changing the address.
+    /// </summary>
+    /// <param name="address">The IP address of the client, or null if unknown.</param>
+    /// <returns>The IPv4 address, also for an IPv4-mapped IPv6 address, or the /64 network of an IPv6 address.</returns>
+    internal static string GetClientNetwork(IPAddress? address)
+    {
+        if (address is null)
+        {
+            return "unknown";
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            return address.MapToIPv4().ToString();
+        }
+
+        if (address.AddressFamily != AddressFamily.InterNetworkV6)
+        {
+            return address.ToString();
+        }
+
+        var bytes = address.GetAddressBytes();
+        Array.Clear(bytes, 8, 8);
+
+        return $"{new IPAddress(bytes)}/64";
+    }
+
     private static RateLimitOptions GetOptions(HttpContext context)
     {
         return context.RequestServices.GetRequiredService<IOptions<RateLimitOptions>>().Value;
@@ -107,7 +145,7 @@ internal static class RateLimitPolicies
     private static RateLimitPartition<string> PerIpAddress(HttpContext context, string policy, int permitsPerMinute)
     {
         return RateLimitPartition.GetFixedWindowLimiter(
-            $"{policy}:{context.Connection.RemoteIpAddress?.ToString() ?? "unknown"}",
+            $"{policy}:{GetClientNetwork(context.Connection.RemoteIpAddress)}",
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = permitsPerMinute,

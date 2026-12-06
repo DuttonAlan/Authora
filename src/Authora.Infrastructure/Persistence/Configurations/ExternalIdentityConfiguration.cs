@@ -34,11 +34,9 @@ public sealed class ExternalIdentityConfiguration : IEntityTypeConfiguration<Ext
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 
-        // An account at a provider signs in as exactly one User.
         builder.HasIndex(x => new { x.ProviderId, x.Subject })
             .IsUnique();
 
-        // A User links at most one account per provider.
         builder.HasIndex(x => new { x.UserId, x.ProviderId })
             .IsUnique();
 

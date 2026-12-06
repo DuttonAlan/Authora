@@ -6,13 +6,21 @@ This guide covers the everyday tasks in the admin interface: adding users, givin
 
 ## Add a User
 
-**Users** → **New User** (`users.create`). Enter the Email, first and last name, and an initial password of 12 to 128 characters. Give the password to the person through a secure channel.
+**Users** → **New User** (`users.create`). Enter the Email and the first and last name, and leave **Invite by email** on. The person gets a link that works for 7 days, chooses their own password and signs in. You never learn the password, and using the link also verifies their address.
+
+Until then, the User shows as **Invited**. You can already assign Roles and Groups.
+
+- **The invitation expired or got lost:** open the User and choose **Send invitation again** (`users.create`). Older invitations stop working. The person can also use **Forgot password?** on the sign-in page.
+- **You mistyped the address:** correct the Email in the **Profile** panel. A new invitation goes to the new address, and the old one stops working.
+- **You deactivated the User or used Sign out everywhere:** this ends the invitation. Send it again, after activating the User.
+
+Without [email delivery](../reference/configuration.md#email), or with **Invite by email** turned off, enter an initial password of 12 to 128 characters that is not a common one. Give it to the person through a secure channel.
 
 ## Verify a User's Email
 
 Applications read `email_verified` to decide whether to trust a User's Email, e.g. before linking accounts. It is `true` only once the address is verified; the User page shows the state under **Account** → **Email**.
 
-When [email delivery](../reference/configuration.md#email) is configured, a new User gets a link to confirm their address, valid for 24 hours. Changing a User's Email to a different address makes it unverified again and sends a link to the new address.
+When [email delivery](../reference/configuration.md#email) is configured, accepting an [invitation](#add-a-user) verifies the address. A User created with a password gets a link to confirm it instead, valid for 24 hours. Changing a User's Email to a different address makes it unverified again and sends a link to the new address.
 
 Users change their own name at `/account` and their own Email at `/account/email` (e.g. `https://auth.example.com/account`), no Permission needed. An Email change needs their current password; the new address is unverified until they open the link, and the old address gets a notice of the change. See [Profile and email change](../reference/oauth-endpoints.md#profile-and-email-change). See [Email verification](../reference/configuration.md#email-verification) for the settings.
 
@@ -94,7 +102,7 @@ The application then gets the claim `groups` with the Names of the User's releas
 | Cut off one application | **Revoke** in the **Consents** panel (`users.manage-access`) | Revokes the User's Consent for the Client and its tokens for the User. The User is asked again on the next sign-in to it. |
 | Stop sign-in through a provider | **Remove** in the **Linked accounts** panel (`users.manage-access`) | The User can no longer sign in through that account; Sessions stay. Not for the last linked account at an enabled provider of a User without a password. |
 | Remove for good | **Delete** (`users.delete`) | Deletes the User and all their Sessions, tokens and Consents. Their Email can be used again. |
-| Undo a lockout | **Unlock** (`users.manage-access`) | After 5 failed sign-ins in a row, a User is locked out for 15 minutes; this ends it early. A password reset by email ends it too. |
+| Undo a lockout | **Unlock** (`users.manage-access`) | After 5 failed sign-ins in a row, a User is locked out for 15 minutes, in the browser they normally use only if the failures happened there; this ends it early. A password reset by email ends it too. |
 
 ## Find out what happened
 

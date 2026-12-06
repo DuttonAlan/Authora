@@ -23,9 +23,6 @@ public sealed class Consent
 {
     private readonly List<Scope> _scopes = [];
 
-    /// <summary>
-    ///     Used by EF Core to materialize a Consent from the database.
-    /// </summary>
     private Consent()
     {
     }

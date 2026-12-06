@@ -9,7 +9,7 @@ using Npgsql;
 namespace Authora.Infrastructure.Persistence;
 
 /// <summary>
-///     Helpers to tell apart the causes of a failed save.
+///     Helpers to tell apart and handle the causes of a failed save.
 /// </summary>
 internal static class DbUpdateExceptionExtensions
 {
@@ -27,5 +27,45 @@ internal static class DbUpdateExceptionExtensions
     public static bool IsUniqueViolation(this DbUpdateException exception)
     {
         return exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+    }
+
+    /// <summary>
+    ///     Saves the changes, leaving out rows that another request deleted in the meantime, e.g. the deliveries of a
+    ///     webhook that was deleted while they were sent.
+    /// </summary>
+    /// <param name="context">The DbContext with the changes.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A Task that completes once the changes of the remaining rows are saved.</returns>
+    /// <exception cref="DbUpdateConcurrencyException">Thrown when a row was changed, not deleted, by another request.</exception>
+    public static async Task SaveChangesOfExistingRowsAsync(this AuthoraContext context, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+
+                return;
+            }
+            catch (DbUpdateConcurrencyException exception)
+            {
+                var foundDeleted = false;
+
+                foreach (var entry in exception.Entries)
+                {
+                    if (await entry.GetDatabaseValuesAsync(cancellationToken) is null)
+                    {
+                        entry.State = EntityState.Detached;
+                        foundDeleted = true;
+                    }
+                }
+
+                // Every further attempt has fewer rows, so this ends.
+                if (!foundDeleted)
+                {
+                    throw;
+                }
+            }
+        }
     }
 }

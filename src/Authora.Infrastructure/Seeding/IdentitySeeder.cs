@@ -8,6 +8,7 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Exceptions;
@@ -186,6 +187,9 @@ public sealed class IdentitySeeder(
                 $"'{BootstrapOptions.SectionName}:{nameof(BootstrapOptions.Administrator)}:"
                 + $"{nameof(BootstrapAdministratorOptions.Password)}' must be set to create the first administrator.");
         }
+
+        // Here, not when the settings are validated: a password left over after the first start must not stop later ones.
+        PasswordPolicy.ThrowIfInvalid(settings.Administrator.Password);
 
         var normalizedEmail = User.Normalize(settings.Administrator.Email);
 

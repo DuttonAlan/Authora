@@ -215,7 +215,6 @@ public sealed class MultipleInstancesTests(AuthoraInstances instances) : IClassF
         Assert.Contains(true, results);
         Assert.False(await HasSessionAsync(userId));
 
-        // The lock is released after a run.
         Assert.True(await CleanAsync(instances.Second));
     }
 

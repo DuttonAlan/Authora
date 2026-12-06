@@ -24,7 +24,6 @@ public sealed class ConsentConfiguration : IEntityTypeConfiguration<Consent>
         builder.Property(x => x.Id)
             .ValueGeneratedNever();
 
-        // At most one Consent per User and Client; also used to look it up.
         builder.HasIndex(x => new { x.UserId, x.ClientId })
             .IsUnique();
 

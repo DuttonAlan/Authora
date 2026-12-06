@@ -15,7 +15,7 @@ This guide shows how to run Authora for real users: with its own database users,
 - [ ] Migrations ran before the server started.
 - [ ] After the first sign-in of the bootstrap administrator: a new password is set and `Authora__Bootstrap__Administrator__Password` is removed.
 - [ ] Health checks are wired to the orchestrator, and the logs are shipped to a separate log system.
-- [ ] Multi-factor authentication is required for administrators (`Authora__Mfa__RequireForAdministrators=true`, see [Require multi-factor authentication](require-multi-factor-authentication.md#require-it-for-administrators)); the bootstrap administrator sets up an authenticator app at the first sign-in.
+- [ ] Multi-factor authentication is still required for administrators (the default, see [Require multi-factor authentication](require-multi-factor-authentication.md#require-it-for-administrators)), and a second person has the `admin` Role. If the only administrator is locked out, [recover them on the server](require-multi-factor-authentication.md#recover-the-only-administrator).
 - [ ] Data Protection keys are persisted, encrypted and backed up ([Persist Data Protection keys](persist-data-protection-keys.md)): they encrypt the secrets of authenticator apps, so losing them breaks every User's second factor.
 - [ ] Database backups run and a restore was tested ([Back up and restore](back-up-and-restore.md)).
 - [ ] If Authora sends email: the SMTP server is reached over TLS (`StartTls` or `Implicit`), its password comes from a secret store, and the sender domain has SPF and DKIM records, so the emails are not marked as spam. With email, the sign-in page offers a password reset by email and Users get links to verify their address; set `Authora__PasswordReset__SelfServiceEnabled=false` if Users' mailboxes are less protected than their passwords.
@@ -38,7 +38,7 @@ docker build --target migrator -t authora-migrator .
 
 ## 2. Prepare the database
 
-Authora needs PostgreSQL (it is tested with 17). Use two database users: one that owns the schema and runs migrations, and one with fewer rights for the server. As a superuser:
+Authora needs PostgreSQL (it is tested with 18). Use two database users: one that owns the schema and runs migrations, and one with fewer rights for the server. As a superuser:
 
 ```sql
 CREATE ROLE authora_migrator LOGIN PASSWORD '…';
@@ -161,7 +161,7 @@ To run more than one instance, for availability or upgrades without downtime, fo
 
 On the first start, Authora creates the administrator from `Authora:Bootstrap:Administrator` (and logs event 7004). Then:
 
-1. Sign in at `https://auth.example.com/admin/`.
+1. Sign in at `https://auth.example.com/admin/`. Authora asks you to set up an authenticator app or a passkey first. Save the recovery codes it shows.
 2. Open **Users** → your User → **Set password**, and set a new password.
 3. Remove `Authora__Bootstrap__Administrator__Password` from the configuration and restart. Until you do, Authora logs event 7007 on every start.
 
