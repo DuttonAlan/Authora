@@ -10,7 +10,7 @@ Metric tags and span attributes never contain User Ids, Emails, names, IP addres
 
 - **Metric tags** only take values from small fixed sets, listed below. Client Ids are not metric tags either, because every Client would add series.
 - **Span attributes** may contain Client Ids (`oauth.client_id`), which name an application, not a person. OAuth errors appear as their code (`invalid_grant`), never with their `error_description`.
-- **Requests**: the spans of incoming and outgoing HTTP requests carry the route template (`http.route`, e.g. `api/users/{id}`) but not the path, which can contain a User Id, nor the query string or the address of the caller. Requests to `/health`, `/health/live` and `/health/details` are not traced.
+- **Requests**: the spans of incoming and outgoing HTTP requests carry the route template (`http.route`, e.g. `api/users/{id}`) but not the path, which can contain a User Id, nor the full URL of an outgoing request, the query string or the address of the caller; they are removed from every span when it ends, also from one of a request that failed. Requests to `/health`, `/health/live` and `/health/details` are not traced.
 - **Database**: the spans of Npgsql carry the SQL text with parameter placeholders; Authora's queries pass every value as a parameter, and parameter values are not recorded.
 - **Logs**, if exported, contain the same messages as the console logs, see [Log events](log-events.md): Ids of Users, Sessions and Clients, but no secrets.
 

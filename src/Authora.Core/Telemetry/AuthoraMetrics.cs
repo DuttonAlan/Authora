@@ -506,7 +506,7 @@ public sealed class AuthoraMetrics
     ///     The value of a gauge, read from the database at most once per <see cref="GaugeRefreshInterval"/> and in the
     ///     background, because the callbacks of observable instruments are synchronous.
     /// </summary>
-    private sealed class CachedGauge(
+    internal sealed class CachedGauge(
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
         ILogger logger,

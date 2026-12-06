@@ -39,10 +39,12 @@ internal static class TelemetryServiceCollectionExtensions
     ];
 
     // Attributes of the ASP.NET Core and HttpClient spans that can contain personal data: the path can contain a User
-    // Id (e.g. /api/users/{id}), and the address is the IP address of the caller. The route template (http.route)
-    // stays. The query string is redacted by the instrumentation and removed here too.
-    private static readonly string[] RemovedRequestAttributes =
+    // Id (e.g. /api/users/{id}), the full URL of an outgoing request (e.g. a Back-Channel Logout URI) its path, and the
+    // address is the IP address of the caller. The route template (http.route) stays. The query string is redacted by
+    // the instrumentation and removed here too.
+    internal static readonly string[] RemovedRequestAttributes =
     [
+        "url.full",
         "url.path",
         "url.query",
         "client.address",
@@ -117,13 +119,12 @@ internal static class TelemetryServiceCollectionExtensions
                 {
                     // Load balancers poll the health endpoints all the time.
                     options.Filter = context => !context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase);
-                    options.EnrichWithHttpResponse = (activity, _) => RemovePersonalAttributes(activity);
                 })
-                .AddHttpClientInstrumentation(options =>
-                {
-                    options.EnrichWithHttpResponseMessage = (activity, _) => RemovePersonalAttributes(activity);
-                })
+                .AddHttpClientInstrumentation()
                 .AddNpgsql()
+
+                // Before the exporter, so every span is scrubbed when it ends, also one of a failed or cancelled request.
+                .AddProcessor(new PersonalAttributeRemover())
                 .AddOtlpExporter());
         }
 
@@ -137,11 +138,18 @@ internal static class TelemetryServiceCollectionExtensions
         return services;
     }
 
-    private static void RemovePersonalAttributes(Activity activity)
+    /// <summary>
+    ///     Removes the <see cref="RemovedRequestAttributes"/> from every span when it ends, whether the request got a
+    ///     response, failed or was cancelled.
+    /// </summary>
+    internal sealed class PersonalAttributeRemover : BaseProcessor<Activity>
     {
-        foreach (var attribute in RemovedRequestAttributes)
+        public override void OnEnd(Activity data)
         {
-            activity.SetTag(attribute, null);
+            foreach (var attribute in RemovedRequestAttributes)
+            {
+                data.SetTag(attribute, null);
+            }
         }
     }
 

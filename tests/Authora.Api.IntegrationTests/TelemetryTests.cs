@@ -276,6 +276,31 @@ public sealed class TelemetryTests(AuthoraApiFactory factory) : IClassFixture<Au
     }
 
     [Fact]
+    public void RequestSpans_LoseUrlAndAddress_WhenTheyEnd()
+    {
+        using var activity = new Activity("POST");
+        activity.SetTag("url.full", "https://rp.example/logout/3f2b8c1e");
+        activity.SetTag("url.path", "/api/users/3f2b8c1e");
+        activity.SetTag("url.query", "?id=3f2b8c1e");
+        activity.SetTag("client.address", "203.0.113.7");
+        activity.SetTag("network.peer.address", "203.0.113.7");
+        activity.SetTag("http.route", "api/users/{id}");
+        activity.SetTag("server.address", "rp.example");
+
+        // Called for every span, also one of a request that failed without a response.
+        using var remover = new Telemetry.TelemetryServiceCollectionExtensions.PersonalAttributeRemover();
+        remover.OnEnd(activity);
+
+        foreach (var attribute in Telemetry.TelemetryServiceCollectionExtensions.RemovedRequestAttributes)
+        {
+            Assert.Null(activity.GetTagItem(attribute));
+        }
+
+        Assert.Equal("api/users/{id}", activity.GetTagItem("http.route"));
+        Assert.Equal("rp.example", activity.GetTagItem("server.address"));
+    }
+
+    [Fact]
     public void Startup_WithInvalidSampleRatio_DoesNotStart()
     {
         using var misconfigured = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:Telemetry:TraceSampleRatio", "1.5"));
