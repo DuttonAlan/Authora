@@ -4,6 +4,8 @@
 
 using System.Threading.RateLimiting;
 
+using Authora.Core.Telemetry;
+
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -45,6 +47,11 @@ internal static class RateLimitPolicies
     public const string EmailVerification = "email-verification";
 
     /// <summary>
+    ///     Limits requests to export the audit log per client IP address. An export reads many events.
+    /// </summary>
+    public const string AuditExport = "audit-export";
+
+    /// <summary>
     ///     Registers the policies.
     /// </summary>
     /// <param name="options">The rate limiter options.</param>
@@ -57,6 +64,17 @@ internal static class RateLimitPolicies
         ArgumentNullException.ThrowIfNull(options);
 
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+        // Counted by policy, never by IP address.
+        options.OnRejected = (context, _) =>
+        {
+            var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+
+            context.HttpContext.RequestServices.GetRequiredService<AuthoraMetrics>()
+                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or PasswordReset or EmailVerification or AuditExport ? policy : "other");
+
+            return ValueTask.CompletedTask;
+        };
 
         // Only POST submits credentials, so showing the page is not limited.
         options.AddPolicy(SignIn, context => HttpMethods.IsPost(context.Request.Method)
@@ -77,6 +95,8 @@ internal static class RateLimitPolicies
         options.AddPolicy(EmailVerification, context => HttpMethods.IsPost(context.Request.Method)
             ? PerIpAddress(context, EmailVerification, GetOptions(context).EmailVerificationPermitsPerMinute)
             : RateLimitPartition.GetNoLimiter(string.Empty));
+
+        options.AddPolicy(AuditExport, context => PerIpAddress(context, AuditExport, GetOptions(context).AuditExportPermitsPerMinute));
     }
 
     private static RateLimitOptions GetOptions(HttpContext context)

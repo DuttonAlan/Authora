@@ -62,6 +62,12 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         Assert.Contains("color-scheme: dark;", css, StringComparison.Ordinal);
         Assert.Contains("--radius: 2px;", css, StringComparison.Ordinal);
 
+        // The admin interface gets the greys of the tone too, under its own names, light and dark as the system is.
+        Assert.Contains("--bg: #f5f7fa;", css, StringComparison.Ordinal);
+        Assert.Contains("--bg: #0f1217;", css, StringComparison.Ordinal);
+        Assert.Contains("--text-2: #5a6270;", css, StringComparison.Ordinal);
+        Assert.Contains("--line: #b9bfc9;", css, StringComparison.Ordinal);
+
         var audit = await GetLatestEventAsync(AuditEventTypes.Branding.Updated);
         Assert.Equal(AuditTargetTypes.Branding, audit.TargetType);
         Assert.Contains("Product name 'Acme Login', accent #1d4ed8", audit.Details, StringComparison.Ordinal);
@@ -104,6 +110,54 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         using var remove = await SendAsync(HttpMethod.Delete, "/api/branding/background", null, PermissionNames.Branding.Update);
         Assert.Equal(HttpStatusCode.NoContent, remove.StatusCode);
         Assert.Contains("--background-image: none;", await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OrganizationName_ReplacesAuthoraAtTheTop_ButPoweredByAuthoraStays()
+    {
+        using var update = await UpdateAsync("Acme Corporation", showSignInTarget: true);
+        Assert.Equal(HttpStatusCode.NoContent, update.StatusCode);
+
+        var login = await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken);
+        Assert.Contains("<title>Sign in – Acme Corporation</title>", login, StringComparison.Ordinal);
+        Assert.Contains("<span>Acme Corporation</span>", login, StringComparison.Ordinal);
+        Assert.DoesNotContain("<span>Authora</span>", login, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"powered-by\">Powered by <a href=\"https://authora.alandutton.de/\" target=\"_blank\" rel=\"noopener noreferrer\">Authora</a></p>", login, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ShowSignInTarget_HidesApplication_ButNotOnConsentScreen()
+    {
+        var (clientId, redirectUri) = await factory.CreatePublicClientAsync("openid");
+        var parameters = AuthorizationCodeFlow.Parameters(clientId, redirectUri, "openid");
+        var returnUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("/oauth/authorize", parameters);
+        var signInUrl = $"/account/login?returnUrl={Uri.EscapeDataString(returnUrl)}";
+
+        using var hide = await UpdateAsync("Authora", showSignInTarget: false);
+        Assert.Equal(HttpStatusCode.NoContent, hide.StatusCode);
+
+        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, PermissionNames.Branding.Read);
+        var branding = await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.False(branding.GetProperty("showSignInTarget").GetBoolean());
+
+        var hidden = await _client.GetStringAsync(signInUrl, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("sign-in-target", hidden, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"powered-by\">", hidden, StringComparison.Ordinal);
+
+        // The consent screen still names the application: the User decides there whom to give access.
+        var userId = await factory.CreateUserAsync();
+        var sessionToken = await factory.CreateSessionAsync(userId);
+        using var consent = await AuthorizationCodeFlow.GetAsync(_client, parameters, sessionToken);
+        Assert.Contains("<strong>Test Client</strong> wants to access your account", await consent.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
+        var audit = await GetLatestEventAsync(AuditEventTypes.Branding.Updated);
+        Assert.Contains("application hidden", audit.Details, StringComparison.Ordinal);
+
+        using var show = await UpdateAsync("Authora", showSignInTarget: true);
+        Assert.Equal(HttpStatusCode.NoContent, show.StatusCode);
+
+        var shown = await _client.GetStringAsync(signInUrl, TestContext.Current.CancellationToken);
+        Assert.Contains("<div class=\"sign-in-target\">", shown, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -208,6 +262,19 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
         using var second = await _client.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.NotModified, second.StatusCode);
+    }
+
+    private Task<HttpResponseMessage> UpdateAsync(string productName, bool showSignInTarget)
+    {
+        return SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName,
+            accentColor = "#3451b2",
+            neutralTone = "Cool",
+            cornerStyle = "Rounded",
+            colorScheme = "System",
+            showSignInTarget
+        }, PermissionNames.Branding.Update);
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body, string permission)

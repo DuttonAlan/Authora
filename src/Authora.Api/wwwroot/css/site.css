@@ -1,6 +1,7 @@
 /*
- * The pages of the sign-in flows and the account settings. Deliberately plain: cool neutrals, thin lines, no
- * shadows or decoration, and one accent for what you can act on. Teal, red and amber only ever mean a state.
+ * The pages of the sign-in flows and the account settings. Deliberately plain: cool neutrals, thin lines, little
+ * decoration (the account pages lift their cards with a faint shadow), and one accent for what you can act on.
+ * Teal, red and amber only ever mean a state.
  * The values here are the defaults; /branding.css, loaded after this file, replaces them with the Branding that an
  * administrator chose (Settings > Appearance). The Content Security Policy loads no fonts, so the type is the
  * system's. The page follows the system appearance unless the Branding fixes it.
@@ -26,6 +27,8 @@
     --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
     --mono: ui-monospace, "SF Mono", "Cascadia Code", "Cascadia Mono", Menlo, Consolas, monospace;
     --radius: 8px;
+    /* Not part of the Branding: black at low opacity lifts the cards of the account pages on light and dark. */
+    --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.04);
     color-scheme: light dark;
 }
 
@@ -48,6 +51,7 @@
         --bad-soft: #3a1c1c;
         --warn: #f3bd6a;
         --warn-soft: #352812;
+        --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
     }
 }
 
@@ -177,43 +181,79 @@ strong {
 }
 
 /* The application the User signs in to, see _SignInTarget.cshtml. */
+/* A filled tile with the mark of the application and its name, the address below it. No border, so it reads as
+   part of the heading, not as another field of the form. */
 .sign-in-target {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin: 0 0 12px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
+    align-items: center;
+    gap: 14px;
+    margin: 4px 0 18px;
+    padding: 14px 16px;
+    border-radius: calc(var(--radius) * 1.25);
+    background: var(--surface-2);
+}
+
+.sign-in-target-logo,
+.sign-in-target-monogram {
+    flex: none;
+    width: 48px;
+    height: 48px;
     border-radius: var(--radius);
-    background: var(--surface);
 }
 
 .sign-in-target-logo {
-    flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius);
+    padding: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface);
     object-fit: contain;
 }
 
-.sign-in-target-text {
+.sign-in-target-monogram {
+    display: grid;
+    place-items: center;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 1.3rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.sign-in-target-body {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 2px 8px;
+    flex-direction: column;
+    gap: 1px;
     min-width: 0;
+}
+
+.sign-in-target-body p {
     margin: 0;
 }
 
-.sign-in-target-origin,
-.sign-in-target-links {
-    flex-basis: 100%;
+.sign-in-target-label {
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.01em;
+}
+
+.sign-in-target-name {
+    font-size: 1.05rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.sign-in-target-name a {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.sign-in-target-name a:hover {
+    color: var(--accent);
+    text-decoration: underline;
 }
 
 .sign-in-target-origin {
     color: var(--muted);
-    font-family: var(--mono);
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     overflow-wrap: anywhere;
 }
 
@@ -221,7 +261,8 @@ strong {
     display: flex;
     flex-wrap: wrap;
     gap: 2px 14px;
-    font-size: 0.85rem;
+    margin-top: 4px;
+    font-size: 0.82rem;
 }
 
 .consent-logo {
@@ -233,10 +274,34 @@ strong {
     object-fit: contain;
 }
 
-/* The links of the Branding at the bottom of every page, see _Footer.cshtml. */
+/* The links of the Branding and "Powered by Authora" at the bottom of every page, see _Footer.cshtml. */
 .site-footer {
     padding: 20px;
     font-size: 0.85rem;
+}
+
+.site-footer-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.powered-by {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.site-footer .powered-by a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.site-footer .powered-by a:hover {
+    color: var(--text);
+    text-decoration: underline;
 }
 
 .site-footer nav {
@@ -255,7 +320,8 @@ strong {
 }
 
 .account-shell .site-footer {
-    max-width: 720px;
+    width: 100%;
+    max-width: 1080px;
     margin: 0 auto;
     border-top: 1px solid var(--border);
 }
@@ -291,7 +357,7 @@ strong {
 }
 
 /* The links must stay readable on the image. */
-.layout-card .site-footer nav {
+.layout-card .site-footer-inner {
     width: fit-content;
     margin: 0 auto;
     padding: 6px 16px;
@@ -341,55 +407,194 @@ strong {
     }
 }
 
-.topbar {
+/* The account pages: a top bar with the brand and the signed-in User, a sidebar with the account navigation, and
+   the content in cards on the background. On narrow screens the sidebar becomes a row of tabs. */
+.account-shell {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+}
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+.topbar-inner {
+    display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 24px;
-    max-width: 720px;
+    gap: 16px;
+    max-width: 1080px;
     margin: 0 auto;
-    padding: 20px;
-    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
 }
 
 .topbar .brand {
     margin: 0;
 }
 
-.account-nav {
+.user-chip {
     display: flex;
-    gap: 20px;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.user-email {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The first letter of the email, in a circle. */
+.avatar {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.avatar-lg {
+    width: 64px;
+    height: 64px;
+    font-size: 1.6rem;
+}
+
+.account-layout {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: 232px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+}
+
+.account-nav {
+    position: sticky;
+    top: 88px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
 }
 
 .account-nav a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+    border-radius: var(--radius);
     color: var(--muted);
-    font-size: 0.92rem;
+    font-size: 0.94rem;
+    font-weight: 500;
     text-decoration: none;
+    transition: background-color 120ms ease, color 120ms ease;
 }
 
-.account-nav a:hover,
-.account-nav a[aria-current="page"] {
+.account-nav a:hover {
+    background: var(--surface-2);
     color: var(--text);
 }
 
 .account-nav a[aria-current="page"] {
-    text-decoration: underline;
-    text-decoration-color: var(--accent);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 8px;
+    background: var(--accent-soft);
+    color: var(--accent);
+}
+
+.account-nav .account-nav-out {
+    margin-top: 16px;
+}
+
+/* The outline icons of _Icon.cshtml. */
+.icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
 }
 
 .account-main {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 48px 20px 80px;
+    min-width: 0;
+    max-width: 760px;
 }
 
-/* Forms on the account pages stay as narrow as on the flows. */
-.account-main > form,
-.account-main > .actions {
-    max-width: 400px;
+/* Every account page but the overview and the connected apps is one panel; its forms stay narrow. */
+.account-panel {
+    padding: 32px;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.5);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+}
+
+.account-panel > form,
+.account-panel > .actions {
+    max-width: 420px;
+}
+
+.account-panel > :last-child {
+    margin-bottom: 0;
+}
+
+@media (max-width: 860px) {
+    .account-layout {
+        display: block;
+        padding: 16px 16px 48px;
+    }
+
+    .account-nav {
+        position: static;
+        flex-direction: row;
+        gap: 4px;
+        margin: 0 -16px 20px;
+        padding: 0 16px 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .account-nav a {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .account-nav .account-nav-out {
+        margin-top: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .topbar-inner {
+        padding: 10px 16px;
+    }
+
+    .user-email {
+        display: none;
+    }
+
+    .account-panel {
+        padding: 24px 18px;
+    }
 }
 
 /* Forms */
@@ -686,83 +891,221 @@ a.provider:hover {
     background: var(--surface-2);
 }
 
-/* The security overview: the session, then one section per area, separated by lines. */
+/* The account overview and the connected apps: the profile, then cards with a row per setting or application:
+   an icon, the text, and the state and actions on the right. */
 
-.session {
-    margin-bottom: 8px;
-    color: var(--muted);
-    font-size: 0.92rem;
+.profile {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 28px;
 }
 
-.session p {
-    margin: 0 0 24px;
+.profile h1 {
+    margin-bottom: 2px;
 }
 
-.session strong {
-    display: block;
-    color: var(--text);
+.profile .lede {
+    margin: 0;
+    overflow-wrap: anywhere;
 }
 
-.tile {
-    display: grid;
-    gap: 6px;
-    padding: 24px 0;
-    border-top: 1px solid var(--border);
+.card {
+    margin-bottom: 20px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.5);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
 }
 
-.tile p {
+.card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 22px 24px 6px;
+}
+
+.card-head h2 {
+    margin-bottom: 4px;
+    font-size: 1.05rem;
+}
+
+.card-head p {
     margin: 0;
     color: var(--muted);
     font-size: 0.92rem;
 }
 
-.tile-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.tile-actions {
-    margin-top: 4px;
-    font-size: 0.92rem;
-}
-
-.methods {
-    margin: 8px 0 0;
+.rows {
+    margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.method {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
+.row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
     gap: 16px;
-    padding: 12px 0;
+    padding: 18px 24px;
 }
 
-.method + .method {
+.row + .row {
     border-top: 1px solid var(--border);
 }
 
-.method-text {
+.row-icon,
+.monogram {
     display: grid;
-    gap: 2px;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius);
 }
 
-.method-text strong {
+.row-icon {
+    background: var(--surface-2);
+    color: var(--muted);
+}
+
+.monogram {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 1.05rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.row-text {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.row-text strong {
     font-weight: 500;
 }
 
-.method-text .description {
+.row-text .description {
     color: var(--muted);
     font-size: 0.9rem;
 }
 
-.method-text .links {
-    margin-top: 2px;
-    font-size: 0.9rem;
+.row-aside {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin: 0;
+}
+
+/* What a connected application may access. */
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chips li {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+/* A form inside a card, e.g. the name on the account page: fields side by side, the button on the right. */
+.card-body {
+    padding: 16px 24px 22px;
+}
+
+.field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+}
+
+.card-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+    .card-body {
+        padding: 14px 16px 18px;
+    }
+
+    .field-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.empty-state {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 40px 24px;
+    text-align: center;
+}
+
+.empty-state p {
+    margin: 0;
+}
+
+/* Compact buttons in rows; subtle ones for what takes something away. */
+button.small,
+a.button.small {
+    flex: 0 0 auto;
+    padding: 6px 12px;
+    font-size: 0.88rem;
+    white-space: nowrap;
+}
+
+button.subtle,
+a.button.subtle {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+}
+
+button.subtle:hover,
+a.button.subtle:hover {
+    background: var(--bad-soft);
+    color: var(--bad);
+}
+
+@media (max-width: 640px) {
+    .row {
+        grid-template-columns: auto minmax(0, 1fr);
+        padding: 16px;
+    }
+
+    .row-aside {
+        grid-column: 2;
+        justify-content: flex-start;
+    }
+
+    .card-head {
+        padding: 18px 16px 4px;
+    }
+
+    .profile {
+        gap: 14px;
+    }
+
+    .avatar-lg {
+        width: 52px;
+        height: 52px;
+        font-size: 1.3rem;
+    }
 }
 
 /* A state. The word says it; the color only repeats it. */

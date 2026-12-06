@@ -254,6 +254,23 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions for the keys that sign ID Tokens, Logout Tokens and JWT Access Tokens.
+    /// </summary>
+    public static class SigningKeys
+    {
+        /// <summary>
+        ///     Read the signing keys and their schedule. Private keys are never returned.
+        /// </summary>
+        public const string Read = "signing-keys.read";
+
+        /// <summary>
+        ///     Start a rotation and revoke keys. Revoking the active key makes every token it signed invalid once
+        ///     Clients fetch the JWKS again.
+        /// </summary>
+        public const string Rotate = "signing-keys.rotate";
+    }
+
+    /// <summary>
     ///     Permissions to monitor Authora.
     /// </summary>
     public static class Health
@@ -262,6 +279,23 @@ public static class PermissionNames
         ///     Read the detailed health report at <c>/health/details</c>, including the database schema version.
         /// </summary>
         public const string Read = "health.read";
+    }
+
+    /// <summary>
+    ///     Permissions to manage the webhooks that receive audit events.
+    /// </summary>
+    public static class Webhooks
+    {
+        /// <summary>
+        ///     Read the webhooks, their filters, their state and their delivery history. Never their secrets.
+        /// </summary>
+        public const string Read = "webhooks.read";
+
+        /// <summary>
+        ///     Create, change, enable, disable, rotate the secret of, test and delete webhooks. A webhook sends audit events,
+        ///     which contain e-mail addresses and IP addresses, to any URL, so only an administrator can grant this Permission.
+        /// </summary>
+        public const string Manage = "webhooks.manage";
     }
 
     /// <summary>
@@ -278,6 +312,11 @@ public static class PermissionNames
         ///     Verify the hash chain of the audit log. Reads every event, so it is a Permission of its own.
         /// </summary>
         public const string Verify = "audit.verify";
+
+        /// <summary>
+        ///     Export audit events in bulk, as NDJSON for archiving. Reads every event of a range, so it is a Permission of its own.
+        /// </summary>
+        public const string Export = "audit.export";
     }
 
     /// <summary>
@@ -321,8 +360,13 @@ public static class PermissionNames
         IdentityProviders.Manage,
         Branding.Read,
         Branding.Update,
+        SigningKeys.Read,
+        SigningKeys.Rotate,
         Health.Read,
+        Webhooks.Read,
+        Webhooks.Manage,
         Audit.Read,
-        Audit.Verify
+        Audit.Verify,
+        Audit.Export
     ];
 }

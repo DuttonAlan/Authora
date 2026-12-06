@@ -23,7 +23,7 @@ Alternatively, let Authora create such a Client at startup with `Authora__Bootst
 
 ## 2. Get an Access Token
 
-Run the Authorization Code flow with PKCE, with `scope=authora.admin`. A command-line tool or library that supports it works; by hand, follow steps 2 to 5 of [Your first application](../tutorials/first-application.md#2-create-a-pkce-pair), with your new Client Id and `scope=authora.admin`.
+Run the Authorization Code flow with PKCE, with `scope=authora.admin`. A command-line tool or library that supports it works; by hand, follow steps 2 to 5 of [Your first application](../tutorials/first-application.md#_2-create-a-pkce-pair), with your new Client Id and `scope=authora.admin`.
 
 The token response contains an `access_token`, valid for one hour by default, and a `refresh_token` to get a new one.
 

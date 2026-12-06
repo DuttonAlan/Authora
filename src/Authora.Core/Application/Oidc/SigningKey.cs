@@ -48,7 +48,23 @@ public sealed class SigningKey : IDisposable
 
         _rsa = rsa;
         CanSign = HasPrivateKey(rsa);
-        KeyId = ComputeThumbprint(rsa.ExportParameters(includePrivateParameters: false));
+        KeyId = ComputeKeyId(rsa.ExportParameters(includePrivateParameters: false));
+    }
+
+    /// <summary>
+    ///     Computes the <c>kid</c> of an RSA key, see <see cref="KeyId"/>.
+    /// </summary>
+    /// <param name="parameters">The public parameters of the key.</param>
+    /// <returns>The JWK Thumbprint (RFC 7638) of the key.</returns>
+    public static string ComputeKeyId(RSAParameters parameters)
+    {
+        ArgumentNullException.ThrowIfNull(parameters.Modulus);
+        ArgumentNullException.ThrowIfNull(parameters.Exponent);
+
+        // RFC 7638, Section 3.2: the required members in lexicographic order, without whitespace.
+        var json = $"{{\"e\":\"{Base64Url.EncodeToString(parameters.Exponent)}\",\"kty\":\"RSA\",\"n\":\"{Base64Url.EncodeToString(parameters.Modulus)}\"}}";
+
+        return Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
     }
 
     /// <summary>
@@ -133,13 +149,5 @@ public sealed class SigningKey : IDisposable
         {
             return false;
         }
-    }
-
-    // RFC 7638, Section 3.2: the required members in lexicographic order, without whitespace.
-    private static string ComputeThumbprint(RSAParameters parameters)
-    {
-        var json = $"{{\"e\":\"{Base64Url.EncodeToString(parameters.Exponent)}\",\"kty\":\"RSA\",\"n\":\"{Base64Url.EncodeToString(parameters.Modulus)}\"}}";
-
-        return Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
     }
 }

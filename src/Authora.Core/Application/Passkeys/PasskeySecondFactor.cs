@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Domain;
+using Authora.Core.Telemetry;
 
 namespace Authora.Core.Application.Passkeys;
 
@@ -15,7 +16,8 @@ namespace Authora.Core.Application.Passkeys;
 /// </summary>
 /// <param name="passkeyRepository">An Instance of a IPasskeyRepository to check whether the User registered a passkey.</param>
 /// <param name="verifier">Checks the response.</param>
-public sealed class PasskeySecondFactor(IPasskeyRepository passkeyRepository, PasskeyVerifier verifier) : ISecondFactor
+/// <param name="metrics">Counts the verifications.</param>
+public sealed class PasskeySecondFactor(IPasskeyRepository passkeyRepository, PasskeyVerifier verifier, AuthoraMetrics metrics) : ISecondFactor
 {
     /// <summary>
     ///     The name of the factor shown to Users.
@@ -36,6 +38,12 @@ public sealed class PasskeySecondFactor(IPasskeyRepository passkeyRepository, Pa
         => passkeyRepository.HasPasskeys(userId, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<string?> VerifyAsync(Guid userId, string response, CancellationToken cancellationToken = default)
-        => verifier.VerifyAsync(userId, response, cancellationToken);
+    public async Task<string?> VerifyAsync(Guid userId, string response, CancellationToken cancellationToken = default)
+    {
+        var method = await verifier.VerifyAsync(userId, response, cancellationToken);
+
+        metrics.SecondFactor(AuthoraMetrics.SecondFactorMethods.Passkey, method is not null);
+
+        return method;
+    }
 }

@@ -22,6 +22,8 @@ Running Authora:
 
 - [Deploy to production](how-to/deploy-to-production.md)
 - [Configure a reverse proxy](how-to/configure-a-reverse-proxy.md)
+- [Run several instances](how-to/run-several-instances.md)
+- [Monitor Authora](how-to/monitor-authora.md)
 - [Apply database migrations and upgrade](how-to/upgrade-authora.md)
 - [Persist Data Protection keys](how-to/persist-data-protection-keys.md)
 - [Rotate signing keys](how-to/rotate-signing-keys.md)
@@ -42,6 +44,7 @@ Using Authora:
 - [Add an external identity provider](how-to/add-an-external-identity-provider.md)
 - [Call the admin API](how-to/call-the-admin-api.md)
 - [Check the integrity of the audit log](how-to/verify-the-audit-log.md)
+- [Stream audit events to your systems](how-to/stream-audit-events.md)
 - [Customize the sign-in pages](how-to/customize-the-sign-in-pages.md)
 
 ## Reference
@@ -54,6 +57,7 @@ Using Authora:
 - [HTTP security headers and cookies](reference/http-security.md)
 - [Health checks](reference/health-checks.md)
 - [Log events](reference/log-events.md)
+- [Metrics and traces](reference/telemetry.md): every instrument, span and attribute, and what is never recorded
 - [Standards and limitations](reference/standards.md)
 
 ## Explanation

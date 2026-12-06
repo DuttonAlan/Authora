@@ -28,7 +28,7 @@ namespace Authora.Infrastructure.Security;
 ///         Rotations are rare, so they use little memory.
 ///     </para>
 /// </remarks>
-public sealed class PemSigningKeyProvider : ISigningKeyProvider, IDisposable
+public sealed class PemSigningKeyProvider : ISigningKeyProvider, ISigningKeyReloader, IDisposable
 {
     private readonly IOptionsMonitor<OidcOptions> _options;
     private readonly string _contentRootPath;
@@ -118,6 +118,13 @@ public sealed class PemSigningKeyProvider : ISigningKeyProvider, IDisposable
             }
         }
     }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    ///     Key files are only reloaded on schedule, see <see cref="SigningKeyReloadService"/>: nothing in Authora changes
+    ///     them.
+    /// </remarks>
+    public Task ReloadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     /// <summary>
     ///     Disposes all keys, including replaced ones.

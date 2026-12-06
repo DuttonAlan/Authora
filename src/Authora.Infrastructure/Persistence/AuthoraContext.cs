@@ -139,6 +139,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<BackchannelLogoutNotification> BackchannelLogoutNotifications => Set<BackchannelLogoutNotification>();
 
     /// <summary>
+    ///     The signing keys Authora manages itself, with their encrypted private keys, in the <c>auth</c> schema.
+    /// </summary>
+    public DbSet<ManagedSigningKey> SigningKeys => Set<ManagedSigningKey>();
+
+    /// <summary>
     ///     The one-time tokens of email links in the <c>auth</c> schema.
     /// </summary>
     public DbSet<EmailToken> EmailTokens => Set<EmailToken>();
@@ -152,6 +157,21 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     ///     The hash chain of the audit events in the <c>audit</c> schema.
     /// </summary>
     public DbSet<AuditChainLink> AuditChainLinks => Set<AuditChainLink>();
+
+    /// <summary>
+    ///     The webhooks that receive audit events, in the <c>audit</c> schema.
+    /// </summary>
+    public DbSet<Webhook> Webhooks => Set<Webhook>();
+
+    /// <summary>
+    ///     The deliveries of audit events to webhooks, in the <c>audit</c> schema.
+    /// </summary>
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+
+    /// <summary>
+    ///     The audit events that still have to be matched against the webhooks, in the <c>audit</c> schema.
+    /// </summary>
+    public DbSet<WebhookOutboxEntry> WebhookOutboxEntries => Set<WebhookOutboxEntry>();
 
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)

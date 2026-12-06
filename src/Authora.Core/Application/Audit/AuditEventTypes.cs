@@ -80,6 +80,18 @@ public static class AuditEventTypes
         public const string EmailVerified = "account.email-verified";
 
         /// <summary>
+        ///     A User changed their own First or Last Name; the Details name the changed fields.
+        /// </summary>
+        public const string ProfileUpdated = "account.profile-updated";
+
+        /// <summary>
+        ///     A User changed their own Email after entering their password (<see cref="Domain.Enums.AuditOutcome.Succeeded"/>;
+        ///     a new address is not verified), or the change failed (<see cref="Domain.Enums.AuditOutcome.Failed"/>, with
+        ///     the reason in the Details). The addresses are not recorded.
+        /// </summary>
+        public const string EmailChanged = "account.email-changed";
+
+        /// <summary>
         ///     A signed-in User asked for a new link to confirm their Email. Succeeded: a link was sent, with its expiry
         ///     in the Details. Failed: no link was sent, with the reason in the Details, e.g. too many links in the last
         ///     hour or the email could not be sent. The confirmation itself is <see cref="EmailVerified"/>.
@@ -522,6 +534,80 @@ public static class AuditEventTypes
     }
 
     /// <summary>
+    ///     The lifecycle of the signing keys Authora manages itself (<c>Authora:Oidc:KeyManagement</c> set to
+    ///     <c>Automatic</c>). The Target is the key by its <c>kid</c>; the Details name the reason: <c>Scheduled</c>,
+    ///     <c>Manual</c> (an administrator started a rotation), <c>Revoked</c> or <c>Recovery</c> (the active key could not
+    ///     be decrypted). Scheduled changes have no actor.
+    /// </summary>
+    public static class SigningKeys
+    {
+        /// <summary>A key was generated and published; the Details name when it starts to sign.</summary>
+        public const string Created = "signing-key.created";
+
+        /// <summary>A key started to sign ID Tokens, Logout Tokens and JWT Access Tokens.</summary>
+        public const string Activated = "signing-key.activated";
+
+        /// <summary>A key stopped signing because a newer one took over; it stays published for a while.</summary>
+        public const string Retired = "signing-key.retired";
+
+        /// <summary>A retired key was removed from the JWKS after its retention, and its private key deleted.</summary>
+        public const string Removed = "signing-key.removed";
+
+        /// <summary>An administrator revoked a key: it was removed from the JWKS at once.</summary>
+        public const string Revoked = "signing-key.revoked";
+    }
+
+    /// <summary>
+    ///     Webhooks that receive audit events. The Target is the webhook; the Details never contain its URL or secret.
+    ///     Deliveries themselves are not audited (they would be audited again); see the metric and the logs.
+    /// </summary>
+    public static class Webhooks
+    {
+        /// <summary>
+        ///     A webhook was created. Its secret was shown once, in the response.
+        /// </summary>
+        public const string Created = "webhook.created";
+
+        /// <summary>
+        ///     A webhook was changed: its Name, URL or filters.
+        /// </summary>
+        public const string Updated = "webhook.updated";
+
+        /// <summary>
+        ///     A webhook was enabled again.
+        /// </summary>
+        public const string Enabled = "webhook.enabled";
+
+        /// <summary>
+        ///     A webhook was disabled. The Details name the reason: <c>Manual</c>, <c>Gone</c> (the receiver answered
+        ///     410 Gone) or <c>TooManyFailures</c> (too many consecutive deliveries were given up).
+        /// </summary>
+        public const string Disabled = "webhook.disabled";
+
+        /// <summary>
+        ///     The secret of a webhook was rotated. The previous secret stays valid for 24 hours.
+        /// </summary>
+        public const string SecretRotated = "webhook.secret-rotated";
+
+        /// <summary>
+        ///     A webhook was deleted, with its pending deliveries.
+        /// </summary>
+        public const string Deleted = "webhook.deleted";
+    }
+
+    /// <summary>
+    ///     The audit log itself: exports of it.
+    /// </summary>
+    public static class Audit
+    {
+        /// <summary>
+        ///     An export of the audit log was requested and written, or was cut off (<see cref="Domain.Enums.AuditOutcome.Failed"/>).
+        ///     The Details name the range, the Type filter and the number of events written, never their content.
+        /// </summary>
+        public const string Exported = "audit.exported";
+    }
+
+    /// <summary>
     ///     Events of Authora itself.
     /// </summary>
     public static class System
@@ -534,7 +620,7 @@ public static class AuditEventTypes
 
         /// <summary>
         ///     The signing key or the published keys changed. The Target is the new signing key, the Details
-        ///     list all published keys.
+        ///     list all published keys. Only recorded for key files; automatic keys record <see cref="SigningKeys"/>.
         /// </summary>
         public const string SigningKeysChanged = "system.signing-keys-changed";
 

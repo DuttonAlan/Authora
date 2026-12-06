@@ -5,7 +5,6 @@
 using System.Globalization;
 
 using Authora.Api.Authentication;
-using Authora.Core.Application.Account.RequestEmailVerification;
 using Authora.Core.Application.Account.Security;
 using Authora.Core.Application.Account.SignInMethods;
 using Authora.Core.Application.ExternalSignIn.GetIdentities;
@@ -17,19 +16,18 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace Authora.Api.Pages.Account;
 
 /// <summary>
-///     The account overview of a signed-in User: how they signed in, a new email verification link while their Email is
-///     not verified, and links to change the password, the connected applications and the second factors. Users who are not signed in are sent to the sign-in page first.
+///     The security overview of a signed-in User: how they signed in, and links to change the password, the connected
+///     applications, the linked accounts and the second factors. The name and Email are on <see cref="AccountModel"/>.
+///     Users who are not signed in are sent to the sign-in page first.
 /// </summary>
 /// <param name="getAccountSecurityService">The Service to list the second factors of the User.</param>
 /// <param name="getMfaStatusService">The Service to get the authenticator app, the recovery codes and the passkeys of the User.</param>
-/// <param name="requestEmailVerificationService">Tells whether the page offers a new email verification link.</param>
 /// <param name="getExternalIdentitiesService">The Service to list the linked accounts at identity providers.</param>
 /// <param name="getSignInMethodsService">The Service to tell whether the User has a password.</param>
 [Authorize]
 public sealed class SecurityModel(
     GetAccountSecurityService getAccountSecurityService,
     GetMfaStatusService getMfaStatusService,
-    RequestEmailVerificationService requestEmailVerificationService,
     GetExternalIdentitiesService getExternalIdentitiesService,
     GetSignInMethodsService getSignInMethodsService) : PageModel
 {
@@ -64,11 +62,6 @@ public sealed class SecurityModel(
     public MfaStatusResponse Mfa { get; private set; } = new(false, null, null, []);
 
     /// <summary>
-    ///     Whether the Email of the User is not verified and a new link can be requested, so the page offers one.
-    /// </summary>
-    public bool CanRequestEmailVerification { get; private set; }
-
-    /// <summary>
     ///     The linked accounts at identity providers and the providers the User can still link.
     /// </summary>
     public ExternalIdentitiesResponse ExternalAccounts { get; private set; } = new([], []);
@@ -92,7 +85,6 @@ public sealed class SecurityModel(
         AuthenticatedAt = DateTimeOffset.FromUnixTimeSeconds(authenticationTime).UtcDateTime;
         SecondFactors = await getAccountSecurityService.ExecuteAsync(userId, cancellationToken);
         Mfa = await getMfaStatusService.ExecuteAsync(userId, cancellationToken);
-        CanRequestEmailVerification = await requestEmailVerificationService.CanRequestAsync(userId, cancellationToken);
         ExternalAccounts = await getExternalIdentitiesService.ExecuteAsync(userId, cancellationToken);
         SignInMethods = await getSignInMethodsService.ExecuteAsync(userId, cancellationToken);
 

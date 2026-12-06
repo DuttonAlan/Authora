@@ -4,9 +4,11 @@
 
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Account.AddPassword;
+using Authora.Core.Application.Account.ChangeEmail;
 using Authora.Core.Application.Account.ChangePassword;
 using Authora.Core.Application.Account.CompleteSignIn;
 using Authora.Core.Application.Account.PendingSignIn;
+using Authora.Core.Application.Account.Profile;
 using Authora.Core.Application.Account.RequestEmailVerification;
 using Authora.Core.Application.Account.RequestPasswordReset;
 using Authora.Core.Application.Account.ResetPassword;
@@ -31,9 +33,21 @@ using Authora.Core.Application.ApiRoles.Create;
 using Authora.Core.Application.ApiRoles.Delete;
 using Authora.Core.Application.ApiRoles.GetAll;
 using Authora.Core.Application.ApiRoles.Update;
+using Authora.Core.Application.Audit.Activity;
 using Authora.Core.Application.Audit.Chain;
+using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Audit.Verify;
+using Authora.Core.Application.Webhooks;
+using Authora.Core.Application.Webhooks.Create;
+using Authora.Core.Application.Webhooks.Delete;
+using Authora.Core.Application.Webhooks.Deliveries;
+using Authora.Core.Application.Webhooks.Get;
+using Authora.Core.Application.Webhooks.List;
+using Authora.Core.Application.Webhooks.RotateSecret;
+using Authora.Core.Application.Webhooks.SetEnabled;
+using Authora.Core.Application.Webhooks.Test;
+using Authora.Core.Application.Webhooks.Update;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Clients;
@@ -133,6 +147,11 @@ using Authora.Core.Application.Scopes.Delete;
 using Authora.Core.Application.Scopes.Get;
 using Authora.Core.Application.Scopes.GetAll;
 using Authora.Core.Application.Scopes.Update;
+using Authora.Core.Application.SigningKeys;
+using Authora.Core.Application.SigningKeys.Get;
+using Authora.Core.Application.SigningKeys.Maintain;
+using Authora.Core.Application.SigningKeys.Revoke;
+using Authora.Core.Application.SigningKeys.Rotate;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.Activate;
 using Authora.Core.Application.Users.AssignApiRole;
@@ -160,6 +179,7 @@ using Authora.Core.Application.Users.SendPasswordReset;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Application.Users.Unlock;
 using Authora.Core.Application.Users.Update;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -183,7 +203,10 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<PasswordResetOptions>, PasswordResetOptionsValidator>());
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailVerificationOptions>, EmailVerificationOptionsValidator>());
         serviceCollection.AddTransient<AddPasswordService>();
+        serviceCollection.AddTransient<ChangeEmailService>();
         serviceCollection.AddTransient<ChangePasswordService>();
+        serviceCollection.AddTransient<GetProfileService>();
+        serviceCollection.AddTransient<UpdateProfileService>();
         serviceCollection.AddTransient<CompleteSignInService>();
         serviceCollection.AddTransient<GetAccountSecurityService>();
         serviceCollection.AddTransient<GetSignInMethodsService>();
@@ -200,6 +223,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<StartStepUpService>();
         serviceCollection.AddTransient<ValidateSessionService>();
         serviceCollection.AddTransient<VerifyEmailService>();
+
+        // The instruments of the Meter "Authora"; exported only if Authora:Telemetry is enabled.
+        serviceCollection.AddSingleton<AuthoraMetrics>();
 
         // The appearance of the sign-in and account pages, cached for every page.
         serviceCollection.AddSingleton<BrandingCache>();
@@ -258,7 +284,21 @@ public static class ServiceCollectionExtensions
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<AuditChainOptions>, AuditChainOptionsValidator>());
         serviceCollection.AddTransient<SearchAuditEventsService>();
+        serviceCollection.AddTransient<GetAuditActivityService>();
         serviceCollection.AddTransient<VerifyAuditChainService>();
+        serviceCollection.AddTransient<AuditExportService>();
+
+        // Webhooks that receive audit events: the outbox is written with the events and delivered from Infrastructure.
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<WebhookOptions>, WebhookOptionsValidator>());
+        serviceCollection.AddTransient<CreateWebhookService>();
+        serviceCollection.AddTransient<UpdateWebhookService>();
+        serviceCollection.AddTransient<SetWebhookEnabledService>();
+        serviceCollection.AddTransient<RotateWebhookSecretService>();
+        serviceCollection.AddTransient<DeleteWebhookService>();
+        serviceCollection.AddTransient<ListWebhooksService>();
+        serviceCollection.AddTransient<GetWebhookService>();
+        serviceCollection.AddTransient<GetWebhookDeliveriesService>();
+        serviceCollection.AddTransient<TestWebhookService>();
 
         serviceCollection.AddTransient<GetAdminUiSettingsService>();
 
@@ -288,6 +328,13 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcOptionsValidator>());
         serviceCollection.AddTransient<GetUserInfoService>();
         serviceCollection.AddTransient<IdTokenIssuer>();
+
+        // Signing keys Authora manages itself (Authora:Oidc:KeyManagement Automatic), and their administration.
+        serviceCollection.AddTransient<SigningKeyGenerator>();
+        serviceCollection.AddTransient<MaintainSigningKeysService>();
+        serviceCollection.AddTransient<GetSigningKeysService>();
+        serviceCollection.AddTransient<RotateSigningKeyService>();
+        serviceCollection.AddTransient<RevokeSigningKeyService>();
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<BackchannelLogoutOptions>, BackchannelLogoutOptionsValidator>());
         serviceCollection.AddTransient<LogoutTokenIssuer>();

@@ -96,7 +96,7 @@ There is one exception. When Users change their own password at `/account/passwo
 
 **Refresh Tokens** rotate: each use returns a new Refresh Token and uses up the old one.
 
-If a used code or a used Refresh Token is presented again, Authora cannot tell whether the legitimate application or an attacker sent it. It therefore revokes the **whole Grant**, so neither party keeps access, logs a warning and records an audit event. The legitimate application notices on its next request and sends the user to sign in again. You can watch this happen in [Your first application](../tutorials/first-application.md#9-watch-authora-catch-a-replayed-token).
+If a used code or a used Refresh Token is presented again, Authora cannot tell whether the legitimate application or an attacker sent it. It therefore revokes the **whole Grant**, so neither party keeps access, logs a warning and records an audit event. The legitimate application notices on its next request and sends the user to sign in again. You can watch this happen in [Your first application](../tutorials/first-application.md#_9-watch-authora-catch-a-replayed-token).
 
 Reuse can only be detected while the used row still exists; the cleanup keeps rows for 7 days after they expire (`Authora:Cleanup:Retention`).
 
@@ -113,6 +113,21 @@ Reuse can only be detected while the used row still exists; the cleanup keeps ro
 | ID Token | 5 minutes | at most 1 hour |
 
 The Grant's lifetime is absolute. Refreshing does not extend it, so a stolen Refresh Token cannot keep access alive forever. After it ends, the application has to send the user through Authora again; the consent screen only appears if the Consent was revoked or the application asks for more Scopes.
+
+## Signing keys
+
+ID Tokens, Logout Tokens and JWT Access Tokens are signed; an application checks them with the public keys of the JWKS, which it may cache for an hour. A rotation must therefore never sign with a key an application cannot know yet, and never drop a key while tokens it signed are still valid.
+
+With [automatic key management](../how-to/rotate-signing-keys.md#let-authora-rotate-keys), every key goes through four states that follow from its timestamps:
+
+| State | Published in the JWKS | Signs | How long |
+|---|---|---|---|
+| Next | Yes | No | At least `PublishLead` (2 days): longer than any JWKS cache. |
+| Active | Yes | Yes, the only one | `RotationInterval` (90 days). |
+| Retired | Yes | No | `RetainFor` (2 days): longer than the longest token it signed (a JWT Access Token, up to a day) plus the JWKS cache. |
+| Removed | No | No | Its private key is deleted; the public key stays for the audit trail. |
+
+Which key is active is decided by the time alone: of the published keys whose activation has passed, the newest. Every instance reads the keys every `KeyReloadInterval` and decides the same way, so all instances switch together without a leader; one that switches a little later signs with a key that is still published. Revoking a key skips the waiting: it leaves the JWKS at once, so tokens it signed stop validating, and the replacement signs without a lead time.
 
 ## Sessions
 

@@ -34,12 +34,21 @@ internal static partial class CleanupLog
     [LoggerMessage(EventId = 8008, Level = LogLevel.Information, Message = "Deleted {DpopProofs} records of used DPoP proofs that expired before {Now:O}.")]
     public static partial void DpopProofsDeleted(this ILogger logger, int dpopProofs, DateTime now);
 
+    [LoggerMessage(EventId = 8011, Level = LogLevel.Information, Message = "Deleted {WebhookDeliveries} delivered or given up webhook deliveries that finished before {Cutoff:O}.")]
+    public static partial void WebhookDeliveriesDeleted(this ILogger logger, int webhookDeliveries, DateTime cutoff);
+
     [LoggerMessage(EventId = 8003, Level = LogLevel.Information, Message = "Deleted {AuditEvents} audit events that occurred before {Cutoff:O}.")]
     public static partial void AuditEventsDeleted(this ILogger logger, int auditEvents, DateTime cutoff);
 
     [LoggerMessage(EventId = 8004, Level = LogLevel.Information, Message = "The hash chain of the audit log starts at Sequence {FirstSequence} after deleting the events before {Cutoff:O}.")]
     public static partial void AuditChainTruncated(this ILogger logger, long firstSequence, DateTime cutoff);
 
-    [LoggerMessage(EventId = 8002, Level = LogLevel.Error, Message = "The cleanup of expired data failed. It is retried with the next run.")]
+    [LoggerMessage(EventId = 8010, Level = LogLevel.Information, Message = "Deleted {SigningKeys} signing keys that were removed from the JWKS before {Cutoff:O}.")]
+    public static partial void SigningKeysDeleted(this ILogger logger, int signingKeys, DateTime cutoff);
+
+    [LoggerMessage(EventId = 8009,Level = LogLevel.Information, Message = "The cleanup of expired data was skipped, because another instance is running it.")]
+    public static partial void CleanupSkipped(this ILogger logger);
+
+    [LoggerMessage(EventId = 8002,Level = LogLevel.Error, Message = "The cleanup of expired data failed. It is retried with the next run.")]
     public static partial void CleanupFailed(this ILogger logger, Exception exception);
 }

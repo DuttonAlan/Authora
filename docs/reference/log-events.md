@@ -10,16 +10,16 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 2001 – 2005 | Roles |
 | 3001 – 3003 | Scopes |
 | 4001 – 4025 | Clients |
-| 5001 – 5027 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027) |
+| 5001 – 5031 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8008 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events |
-| 9001 – 9005 | Signing keys |
+| 8001 – 8011 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention |
+| 9001 – 9005 | Signing keys from key files |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
 | 12001 – 12002 | Admin interface sign-in and refresh |
 | 13001 | Admin API changes denied because they exceed the caller's rights |
-| 14001 – 14006, 14011 – 14014, 14021 – 14026 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests |
+| 14001 – 14006, 14011 – 14014, 14021 – 14030 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests, also while the server stops |
 | 15001 – 15002 | Consents granted on the consent screen and revoked by the User or an administrator |
 | 16001 – 16010 | Multi-factor authentication: authenticator app and recovery codes, see below |
 | 17001 – 17009 | Passkeys, see below |
@@ -29,6 +29,10 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 21001 – 21007 | API Roles and their assignments to Users and Groups, see below |
 | 22001 – 22006 | DPoP: rejected and replayed proofs, key mismatches, nonces, rejected bound tokens, see below |
 | 23001 – 23005 | Branding: changed appearance, logo and background image, see below |
+| 24001 | Running several instances: Data Protection keys that are not shared, see below |
+| 25001 – 25006, 25011 – 25016 | Signing keys Authora manages itself, see below |
+| 26001 | Metrics and traces, see below |
+| 27001 – 27007, 27101, 27103 – 27106 | Webhooks: changes and test events through the admin API, and the deliveries, see below |
 
 ## Email
 
@@ -48,10 +52,14 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 14014 | Warning | Email token … of User … was rejected for …: … | Expired, already used or replaced, for another purpose, or the User's address or security stamp (e.g. after a password change) changed since it was sent. Also logged when a reset link is only opened, not used. |
 | 14021 | Error | The email queue is full (… emails). The email "…" is not sent | Emails sent in the background (notifications after a reset, verification links after a User was created or their Email changed) wait in memory; the mail server is too slow or unreachable. |
 | 14022 | Error | The queued email "…" could not be sent: … | A background email failed and is not retried. 14004 has the details. |
-| 14023 | Warning | … queued emails were not sent, because the server is stopping | Queued emails are kept only in memory. |
+| 14023 | Warning | … queued emails were not sent, because the shutdown timeout passed before the queue was empty | Queued emails are kept only in memory. A stopping server sends them first (14027), within the host's shutdown timeout (30 seconds by default). |
 | 14024 | Error | The queue of password reset requests is full (… requests). The request is dropped | Requests at `/account/forgot-password` wait in memory until the background handling looks up the address and sends the link. Nothing is stored or counted for a dropped request. |
 | 14025 | Error | A queued password reset request failed and is not retried | E.g. the database was unavailable. The exception has the details. |
-| 14026 | Warning | … queued password reset requests were not handled, because the server is stopping | Queued requests are kept only in memory. |
+| 14026 | Warning | … queued password reset requests were not handled, because the shutdown timeout passed before the queue was empty | Queued requests are kept only in memory. A stopping server handles them first (14028). |
+| 14027 | Information | The server is stopping. Sending the … queued emails first | Logged when the server stops with emails in the queue; it accepts no new ones. |
+| 14028 | Information | The server is stopping. Handling the … queued password reset requests first | Logged when the server stops with requests in the queue; it accepts no new ones. Their links are sent within the shutdown timeout. |
+| 14029 | Error | The email "…" is not sent, because the server is stopping and the email queue is closed | Queued after the server began to stop. Not expected, because the server completes its requests before it closes the queue. |
+| 14030 | Error | A password reset request is dropped, because the server is stopping and its queue is closed | As 14029, for a request at `/account/forgot-password`. |
 
 ## Password reset
 
@@ -75,8 +83,12 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 5017 | Information | User … confirmed their Email with a verification link | `email_verified` is `true` from now on. |
 | 5018 | Warning | An email verification link was not accepted: … | 14013 or 14014 has the reason. |
 | 5025 | Information | User … asked for a new email verification link, which was sent | At `/account/email-verification`; logged once the mail server accepted the email. |
-| 5026 | Warning | No email verification link was sent to User … at their request: … | Too many links in the last hour (`Authora:EmailVerification:MaxEmailsPerHour`), or the email could not be sent (14004 has the reason). |
+| 5026 | Warning | No email verification link was sent to User … at their request: … | Too many links in the last hour (`Authora:EmailVerification:MaxEmailsPerHour`), also for the link after an Email change at `/account/email`, or the email could not be sent (14004 has the reason). |
 | 5027 | Information | User …, who had no password, set one in Session … | E.g. after signing up through an identity provider; all other Sessions ended. |
+| 5028 | Information | User … changed their name | At `/account`. |
+| 5029 | Information | User … changed their Email in Session … | At `/account/email`. A new address is not verified until the User opens the link sent to it. |
+| 5030 | Warning | Email change of User … failed: … | Wrong current password, locked out, or the address is used by another User. |
+| 5031 | Warning | The notice of the Email change of User … to the old address was not queued, because the email queue is full | The Email is changed either way. |
 
 ## Second factor and step-up
 
@@ -224,6 +236,61 @@ See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Als
 | 23004 | Information | A background image (…, … bytes) was set for the Branding | `PUT /api/branding/background`. |
 | 23005 | Information | The background image of the Branding was removed | `DELETE /api/branding/background`. |
 
+## Several instances
+
+See [Run several instances](../how-to/run-several-instances.md).
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 24001 | Warning | 'Authora:DataProtection:KeysPath' is not set … | Logged at startup outside `Development`. The Data Protection keys are kept in the home directory of this instance, so other instances cannot read its antiforgery tokens, cookies and DPoP nonces. A single instance works if the directory survives restarts. |
+| 8009 | Information | The cleanup of expired data was skipped, because another instance is running it | Expected with several instances: one cleans up at a time. |
+
+## Automatic signing keys
+
+With `Authora:Oidc:KeyManagement` set to `Automatic`, see [Rotate signing keys](../how-to/rotate-signing-keys.md#let-authora-rotate-keys). The changes (25001 – 25006) are logged by the instance that made them, the others (25011 – 25016) by every instance.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 25001 | Information | Generated signing key …, which signs from … (…) | A next key, the first key, or a key that replaces a revoked or unreadable one. The reason is `Scheduled`, `Manual`, `Revoked` or `Recovery`. |
+| 25002 | Information | Signing key … signs from now on (…) | A promotion was recorded, or a key replaced a revoked or unreadable one. |
+| 25003 | Information | Signing key … was retired; it stays published until … | |
+| 25004 | Information | Signing key … was removed from the JWKS and its private key deleted | After `RetainFor`. |
+| 25005 | Warning | Signing key … was revoked and removed from the JWKS | `POST /api/signing-keys/{id}/revoke`. |
+| 25006 | Error | The active signing key … cannot be decrypted …, so a new key signs from now on | The Data Protection keys were lost, or the instances use different ones. Clients must fetch the JWKS again. |
+| 25011 | Information | Tokens are signed with key … | Logged when an instance starts using a key, or the number of published keys changes. |
+| 25012 | Error | The private key of signing key … cannot be decrypted with the Data Protection keys of this instance | The instance cannot sign tokens; health check `signing-keys` is `Unhealthy`. Logged once per key. |
+| 25013 | Error | The signing keys could not be loaded from the database | E.g. the database is unavailable; the previous keys stay in use, health check `signing-keys` is `Degraded`. |
+| 25014 | Error | The maintenance of the signing keys failed | Retried with the next run; health check `signing-keys` is `Degraded`. |
+| 25015 | Debug | The maintenance of the signing keys was skipped, because another instance holds the lock | Expected with several instances. |
+| 25016 | Error | The key files of 'Authora:Oidc:AdditionalKeyPaths' could not be loaded | The previously loaded files stay published; health check `signing-keys` is `Degraded` until a load of the files succeeds. |
+
+## Metrics and traces
+
+See [Metrics and traces](telemetry.md).
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 26001 | Warning | The value of the gauge … could not be read from the database | `authora.sessions.active` or `authora.audit.unsealed_events`, e.g. while the database is unavailable. The gauge reports nothing until a later read succeeds. Only when metrics are exported. |
+
+## Webhooks
+
+See [Stream audit events](../how-to/stream-audit-events.md). The log never contains the URL, the secret or the body of a message, only the Ids and the result. Event Id 27102 is not used.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 27001 | Information | Webhook … created. | `POST /api/webhooks`. Audited as `webhook.created`. |
+| 27002 | Information | Webhook … updated. | `PUT /api/webhooks/{id}`. |
+| 27003 | Information | Webhook … enabled. | `POST /api/webhooks/{id}/enable`. |
+| 27004 | Information | Webhook … disabled: … | `POST /api/webhooks/{id}/disable` (`Manual`) or the automatic disabling, see 27106. |
+| 27005 | Information | The secret of webhook … was rotated. | `POST /api/webhooks/{id}/rotate-secret`. |
+| 27006 | Information | Webhook … deleted. | `DELETE /api/webhooks/{id}`. |
+| 27007 | Information | Test event sent to webhook …: … | `POST /api/webhooks/{id}/test`, with the result. |
+| 27101 | Error | A run of the webhook delivery failed; it is retried with the next run. | The database was unavailable or a run threw an exception. The claimed deliveries are taken over again later. |
+| 27103 | Debug | Delivered audit event … to webhook … with HTTP … | A successful delivery. |
+| 27104 | Warning | Delivery of audit event … to webhook … failed, attempt …: … Retried at …. | An attempt failed; the delivery is retried. |
+| 27105 | Warning | Delivery of audit event … to webhook … given up after … attempts: … | Authora stops trying this delivery. |
+| 27106 | Warning | Webhook … disabled by the delivery: … | The endpoint answered `410 Gone` (`Gone`), or too many deliveries were given up in a row (`TooManyFailures`). |
+
 ## Events worth alerting on
 
 | Event Id | Level | Message (shortened) | Meaning |
@@ -234,6 +301,7 @@ See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Als
 | 16009 | Error | The authenticator secret of User … cannot be decrypted | The Data Protection key ring is missing; Users with an authenticator app cannot sign in with it. |
 | 17006 | Warning | A passkey response of User … was rejected … | The password was correct; the response was replayed, came from another site, or was signed by another key. |
 | 17007 | Warning | The signature counter of passkey … did not increase … | The authenticator may have been cloned; the sign-in was rejected. |
+| 27106 | Warning | Webhook … disabled by the delivery: … | An endpoint went away or keeps failing; its events are no longer sent until someone enables it again. |
 | 6004 | Warning | Authorization Code … was used more than once | Possible code theft; the Grant was revoked. |
 | 6005 | Warning | Refresh Token … was used more than once | Possible token theft; the Grant was revoked. |
 | 6006 | Warning | Client … presented a code or token that was issued to Client … | A Client used another Client's token. |
@@ -250,10 +318,15 @@ See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Als
 | 20021 | Warning | The discovery document or the key set of Issuer … could not be fetched | Users cannot sign in through the provider. |
 | 9003 | Error | The changed key files could not be loaded | The previous keys stay in use; health check `signing-keys` is `Degraded`. |
 | 9004 | Warning | The signing key file … can be read or written by other users | Restrict the file to the user that runs Authora. |
+| 25006, 25012 | Error | … signing key … cannot be decrypted … | The Data Protection key ring is missing or differs between instances. |
+| 25005 | Warning | Signing key … was revoked | Expected only after a key was compromised. |
+| 25013, 25014 | Error | The signing keys could not be loaded / The maintenance of the signing keys failed | Retried with the next run; a rotation may be stuck. |
 | 14004 | Error | Email … could not be sent through … | The email did not reach the User. Check the SMTP settings and the server. |
 | 14021 | Error | The email queue is full | Notifications are dropped until the mail server catches up. |
 | 14024 | Error | The queue of password reset requests is full | Requests at `/account/forgot-password` are dropped until the background handling catches up. |
 | 14025 | Error | A queued password reset request failed | E.g. the database was unavailable; the User asks again. |
+| 14023, 14026 | Warning | … queued emails / password reset requests were not sent / handled … | A server stopped before its queue was empty; give it more time to stop. |
+| 24001 | Warning | 'Authora:DataProtection:KeysPath' is not set … | With several instances, sign-in forms and admin cookies fail across instances. |
 | 13001 | Warning | User … was denied a change of … | A User tried to give out or act on more rights than they hold, see [Admin API](admin-api.md#nobody-grants-more-than-they-hold). Possibly a compromised account. |
 | 11002 | Error | Sealing the audit events failed | Retried with the next run. |
 | 11011 | Critical | The audit chain is broken at Sequence … | The audit log was changed in the database. |
@@ -265,6 +338,7 @@ See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Als
 | 11001 | Information | Sealed … audit events. Checkpoint: the audit chain ends at Sequence … with hash … | Checkpoints to verify the audit log against. Keep them outside Authora's database. |
 | 8004 | Information | The hash chain of the audit log starts at Sequence … | Written only by the cleanup; compare with `system.audit-chain-truncated` events. |
 | 9001, 9002 | Information, Warning | ID Tokens are signed with key … | Which key signs, after startup and after each change. |
+| 25001 – 25005, 25011 | Information, Warning | Generated / signs from now on / retired / removed / revoked, Tokens are signed with key … | The lifecycle of automatic signing keys. The audit log records it too. |
 | 7004, 7005, 7008 | Warning, Information | Created the first administrator / a Client | Changes made by the seeding at startup. |
 
 ## Log level

@@ -21,15 +21,28 @@ public sealed class OidcSigningKeysValidator(IHostEnvironment environment) : IVa
     {
         ArgumentNullException.ThrowIfNull(options);
 
+        var automatic = options.KeyManagement == KeyManagementMode.Automatic;
+
         // Reported by OidcOptionsValidator.
-        if (string.IsNullOrWhiteSpace(options.SigningKeyPath) || options.AdditionalKeyPaths.Any(string.IsNullOrWhiteSpace))
+        if ((!automatic && string.IsNullOrWhiteSpace(options.SigningKeyPath)) || options.AdditionalKeyPaths.Any(string.IsNullOrWhiteSpace))
         {
             return ValidateOptionsResult.Skip;
         }
 
         try
         {
-            using var _ = SigningKeySet.Parse(SigningKeySet.ReadFiles(options, environment.ContentRootPath));
+            if (automatic)
+            {
+                // Only the published key files; the signing keys are in the database.
+                foreach (var key in SigningKeySet.ParsePublishedOnly(SigningKeySet.ReadAdditionalFiles(options, environment.ContentRootPath)))
+                {
+                    key.Dispose();
+                }
+            }
+            else
+            {
+                using var _ = SigningKeySet.Parse(SigningKeySet.ReadFiles(options, environment.ContentRootPath));
+            }
         }
         catch (InvalidOperationException exception)
         {

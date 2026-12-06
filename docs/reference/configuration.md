@@ -12,7 +12,7 @@ Authora reads its settings from `appsettings.json`, `appsettings.{Environment}.j
 |---|---|
 | `ConnectionStrings:Database` | PostgreSQL connection string, e.g. `Host=db;Database=authora;Username=authora_app;Password=…`. |
 | `Authora:OAuth:Issuer` | The public URL of Authora, e.g. `https://auth.example.com`. HTTPS; HTTP only for loopback hosts in `Development`. No query, no fragment, no trailing `/`. All endpoint URLs and the `iss` claim are built from it. Use a dedicated host without a path: Authora serves its endpoints at the root, so a path prefix is not supported. Its host is the WebAuthn relying party Id: passkeys stop working when it changes. |
-| `Authora:Oidc:SigningKeyPath` | PEM file with the RSA private key (at least 2048 bits, unencrypted) that signs ID Tokens. Relative paths are resolved against the content root. |
+| `Authora:Oidc:SigningKeyPath` | PEM file with the RSA private key (at least 2048 bits, unencrypted) that signs ID Tokens. Relative paths are resolved against the content root. Not needed, and not allowed, with `Authora:Oidc:KeyManagement` set to `Automatic`. |
 | `AllowedHosts` | Host names Authora answers to, separated by `;`, e.g. `auth.example.com`. Outside `Development`, it must be set and must not contain `*`. |
 
 ## OAuth
@@ -41,10 +41,15 @@ Sender-constrained tokens with DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/r
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:Oidc:SigningKeyPath` | – (required) | | See above. Startup fails if the file is missing, unreadable, encrypted, not RSA, shorter than 2048 bits or only a public key. |
-| `Authora:Oidc:AdditionalKeyPaths` | `[]` | | PEM files with RSA keys that are only published in the JWKS, for key rotation. Public keys are enough. |
+| `Authora:Oidc:KeyManagement` | `Files` | `Files` or `Automatic` | Where the signing keys come from: PEM files you create and replace (`Files`), or keys Authora generates, rotates and retires itself and keeps in the database, encrypted with the Data Protection keys (`Automatic`), see [Let Authora rotate keys](../how-to/rotate-signing-keys.md#let-authora-rotate-keys). With `Automatic`, `Authora:DataProtection:KeysPath` must be set outside `Development`. Changing it needs a restart. |
+| `Authora:Oidc:SigningKeyPath` | – (required with `Files`) | not set with `Automatic` | See above. Startup fails if the file is missing, unreadable, encrypted, not RSA, shorter than 2048 bits or only a public key. |
+| `Authora:Oidc:AdditionalKeyPaths` | `[]` | | PEM files with RSA keys that are only published in the JWKS, for key rotation. Public keys are enough. Also allowed with `Automatic`, to keep the last key file published after switching. |
 | `Authora:Oidc:IdTokenLifetime` | `00:05:00` | at most 1 hour | Lifetime of ID Tokens. |
-| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often the key files are checked for changes. Changing it needs a restart. |
+| `Authora:Oidc:KeyReloadInterval` | `00:01:00` | 10 seconds to 1 hour | How often the key files are checked for changes. With `Automatic`, how often every instance maintains the keys and reads them again from the database, so a new active key reaches every instance within one interval. Changing it needs a restart. |
+| `Authora:Oidc:AutomaticKeys:RotationInterval` | `90.00:00:00` | 1 day to 365 days | With `Automatic`: how long a key signs before the next one takes over. |
+| `Authora:Oidc:AutomaticKeys:PublishLead` | `2.00:00:00` | at least 2 hours, less than `RotationInterval` | With `Automatic`: how long a new key is published in the JWKS before it signs, so every Client that caches the JWKS (up to one hour) knows it in time. |
+| `Authora:Oidc:AutomaticKeys:RetainFor` | `2.00:00:00` | at least 25 hours | With `Automatic`: how long a key stays published after it stopped signing: at least the longest lifetime of a signed token (JWT Access Tokens: up to 1 day) plus the hour Clients cache the JWKS. |
+| `Authora:Oidc:AutomaticKeys:KeySize` | `3072` | `2048`, `3072` or `4096` | With `Automatic`: the size in bits of new RSA keys. Existing keys keep their size. |
 
 ## Back-channel logout
 
@@ -92,14 +97,15 @@ The algorithm is fixed to what every authenticator app supports: TOTP with HMAC-
 
 ## Rate limits
 
-Per client IP address. Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
+Per client IP address and **per instance**: the counters are kept in memory, so with several instances behind a load balancer a client gets up to *number of instances × limit* requests per minute. Limit at the load balancer or reverse proxy for a global limit, see [Run several instances](../how-to/run-several-instances.md#_3-set-the-rate-limits-at-the-proxy). Behind a reverse proxy, configure `Authora:ForwardedHeaders`, or all clients share one limit.
 
 | Setting | Default | Limits | Description |
 |---|---|---|---|
-| `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, second factors at `/account/second-factor`, password changes at `/account/password` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove` and `/account/security/recovery-codes` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
+| `Authora:RateLimiting:SignInPermitsPerMinute` | `10` | 1 to 100000 | Sign-in attempts, second factors at `/account/second-factor`, password changes at `/account/password`, Email changes at `/account/email` and the submissions of `/account/security/authenticator`, `/account/security/authenticator/remove` and `/account/security/recovery-codes` per minute, together. The same number, counted separately, limits every request (also `GET`) to `/account/external/…`, `/account/security/external-accounts/link/…` and `/account/security/external-accounts/complete`, which call the identity provider or record failures. |
 | `Authora:RateLimiting:TokenPermitsPerMinute` | `300` | 1 to 100000 | Requests to `/oauth/token`, `/oauth/revoke`, `/oauth/introspect`, `/admin/callback` and `/admin/session/refresh` per minute, together. A resource server that introspects tokens for every request should cache the results or get a higher limit. |
 | `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:EmailVerificationPermitsPerMinute` | `5` | 1 to 100000 | Requests for a new email verification link at `/account/email-verification` per minute. Opening the page is not limited. Each User also gets at most `Authora:EmailVerification:MaxEmailsPerHour` links. |
+| `Authora:RateLimiting:AuditExportPermitsPerMinute` | `10` | 1 to 100000 | Requests to `GET /api/audit-events/export` per minute. Each export reads every event of its range, so the limit is low. |
 
 Requests over the limit get `429 Too Many Requests`.
 
@@ -117,7 +123,7 @@ The forwarded headers are only read when one of the lists is set. See [Configure
 
 | Setting | Default | Description |
 |---|---|---|
-| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers and the DPoP server nonces, shared by all instances. **Back it up**: without the keys, no authenticator app works any more and every identity provider needs its Client Secret set again. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory. The container image sets `/var/lib/authora/keys`. |
+| `Authora:DataProtection:KeysPath` | not set | Directory for the keys that encrypt antiforgery tokens, admin interface cookies, the cookie of a sign-in through an external identity provider, the secrets of authenticator apps, the Client Secrets of identity providers, the DPoP server nonces and, with `Authora:Oidc:KeyManagement` set to `Automatic`, the private signing keys, shared by all instances. **Back it up**: without the keys, no authenticator app works any more, every identity provider needs its Client Secret set again, and automatic signing keys are replaced by a new key that every Client has to fetch from the JWKS. Required outside `Development` with automatic signing keys. Without it, keys are kept in the home directory of the user that runs Authora, or only in memory, and outside `Development` Authora logs the warning 24001 at startup, because several instances cannot share them. The container image sets `/var/lib/authora/keys`. |
 | `Authora:DataProtection:CertificatePath` | not set | PKCS#12 file (`.pfx`) with a certificate and its private key that encrypts the keys at rest. Requires `KeysPath`. |
 | `Authora:DataProtection:CertificatePassword` | not set | Password of the certificate file. |
 
@@ -159,7 +165,7 @@ Users confirm their Email with a link to `{Issuer}/account/verify-email`, which 
 |---|---|---|---|
 | `Authora:EmailVerification:SendAutomatically` | `true` | | Whether a link is sent in the background when a User is created or their Email changes to a different address. With `false`, administrators send links with `POST /api/users/{id}/email-verification`. |
 | `Authora:EmailVerification:LinkLifetime` | `1.00:00:00` | 1 minute to 24 hours | How long a verification link works. A newer link of the same User replaces an older one right away. |
-| `Authora:EmailVerification:MaxEmailsPerHour` | `3` | 1 to 100 | How many links a signed-in User can request for themselves at `/account/email-verification` per hour. Links sent automatically or by an administrator in that hour count too, but are never held back. |
+| `Authora:EmailVerification:MaxEmailsPerHour` | `3` | 1 to 100 | How many links a signed-in User can request for themselves at `/account/email-verification` or by changing their Email at `/account/email` per hour. Links sent automatically or by an administrator in that hour count too, but are never held back. |
 
 ## Bootstrap
 
@@ -197,6 +203,46 @@ A background service deletes expired data.
 |---|---|---|---|
 | `Authora:Audit:SealInterval` | `00:00:05` | 1 second to 5 minutes | How often new audit events are sealed into the hash chain. |
 | `Authora:Audit:BatchSize` | `1000` | 1 to 10000 | Events sealed or verified per batch. |
+
+## Webhooks
+
+Settings of the webhooks that send audit events to your systems, see [Stream audit events](../how-to/stream-audit-events.md). A webhook is configured in the admin interface or the admin API, not here.
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Webhooks:AllowHttp` | `false` | | Allows `http://` endpoints. For development only: outside `Development`, Authora refuses to start with it on. |
+| `Authora:Webhooks:AllowPrivateNetworks` | `false` | | Allows endpoints in loopback, private, link-local and other non-public addresses, e.g. a SIEM in your own network. Off, such addresses are refused when a webhook is created and when they are called. |
+| `Authora:Webhooks:Timeout` | `00:00:05` | 1 to 30 seconds | How long one delivery may take. A slower endpoint counts as failed. |
+| `Authora:Webhooks:MaxAttempts` | `10` | 1 to 50 | Attempts per delivery before it is given up. |
+| `Authora:Webhooks:MaxAge` | `1.00:00:00` | 1 minute to 7 days | An event is attempted only within this time after it was recorded; afterwards it is given up, even with attempts left. |
+| `Authora:Webhooks:PollInterval` | `00:00:05` | 1 second to 5 minutes | How often each instance queues the new events and sends the due deliveries. |
+| `Authora:Webhooks:BatchSize` | `20` | 1 to 100 | Events or deliveries handled per batch. |
+| `Authora:Webhooks:MaxConsecutiveFailures` | `50` | 1 to 1000 | Deliveries given up in a row before the webhook is disabled. A delivery that succeeds starts the count again. |
+
+The retry delays start at 10 seconds, double with every failure and are capped at one hour. A delivery holds its claim for the timeout plus one minute, so another instance takes it over if the first one stops.
+
+## Metrics and traces
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Telemetry:Enabled` | `false` | | Turns on the OpenTelemetry SDK and the OTLP exporter. Off, nothing is sent anywhere. |
+| `Authora:Telemetry:Metrics` | `true` | | Export metrics, when enabled. |
+| `Authora:Telemetry:Traces` | `true` | | Export traces, when enabled. |
+| `Authora:Telemetry:Logs` | `false` | | Export logs through OTLP too, with trace and span Ids, when enabled. The console logging stays as it is. |
+| `Authora:Telemetry:TraceSampleRatio` | `1.0` | 0 to 1 | Share of the traces that start in Authora which are recorded. A span with a trusted parent follows its parent's decision. |
+| `Authora:Telemetry:TrustIncomingTraceContext` | `false` | | Continue the trace of an incoming `traceparent` header. Off, every request starts a new trace, so outside callers cannot choose trace Ids or force sampling. Also applies while `Enabled` is off, e.g. to the `TraceId` of log scopes. |
+
+Where and how the data is sent is configured with the standard environment variables of OpenTelemetry, which the SDK reads itself; Authora has no copies of them:
+
+| Variable | Default | Use |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4317` | The OTLP receiver, usually an OpenTelemetry Collector. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | `grpc` or `http/protobuf`. With `http/protobuf`, the paths `/v1/metrics`, `/v1/traces` and `/v1/logs` are added to the endpoint. |
+| `OTEL_EXPORTER_OTLP_HEADERS` | | Headers of the export requests, e.g. `Authorization=Bearer …` for a hosted backend. |
+| `OTEL_SERVICE_NAME` | `authora` | The service name. |
+| `OTEL_RESOURCE_ATTRIBUTES` | | Further resource attributes, e.g. `deployment.environment.name=production`. `service.instance.id` is a new random Id per process unless set here. |
+
+The per-signal variants (`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` etc.) and the batch and interval variables (`OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_BSP_*`) work too. See [Monitor Authora](../how-to/monitor-authora.md) and [Metrics and traces](telemetry.md).
 
 ## ASP.NET Core settings
 

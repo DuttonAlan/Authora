@@ -68,8 +68,42 @@ export function query(parameters) {
     return entries.length > 0 ? `?${new URLSearchParams(entries)}` : '';
 }
 
-async function send(method, path, body) {
-    const headers = { Accept: 'application/json', ...adminHeader };
+/**
+ * Downloads a file from the admin API, e.g. the audit export, and saves it. Errors are shown like those of api().
+ * @param {string} path The path below /api, including the query string.
+ * @param {string} filename The name the file is saved as.
+ * @returns {Promise<void>} Resolves once the download started.
+ * @throws {ApiError} If the API answers with an error.
+ */
+export async function download(path, filename) {
+    let response = await send('GET', path, undefined, 'application/x-ndjson');
+
+    if (response.status === 401 && await refresh()) {
+        response = await send('GET', path, undefined, 'application/x-ndjson');
+    }
+
+    if (response.status === 401) {
+        await signIn();
+    }
+
+    if (!response.ok) {
+        const problem = await response.json().catch(() => null);
+        throw new ApiError(response.status, describe(response.status, problem));
+    }
+
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    // Some browsers still read the blob after the click; it is released a little later.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function send(method, path, body, accept = 'application/json') {
+    const headers = { Accept: accept, ...adminHeader };
 
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';

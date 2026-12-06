@@ -10,6 +10,7 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -42,6 +43,7 @@ namespace Authora.Core.Application.OAuth.Dpop;
 /// <param name="timeProvider">The TimeProvider to check <c>iat</c>.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer, from which <c>htu</c> is built.</param>
 /// <param name="options">The DPoP settings.</param>
+/// <param name="metrics">Counts replays.</param>
 /// <param name="logger">The Logger to record rejected proofs.</param>
 public sealed class DpopProofValidator(
     IDpopProofReader proofReader,
@@ -52,6 +54,7 @@ public sealed class DpopProofValidator(
     TimeProvider timeProvider,
     IOptions<OAuthOptions> oauthOptions,
     IOptions<DpopOptions> options,
+    AuthoraMetrics metrics,
     ILogger<DpopProofValidator> logger)
 {
     /// <summary>
@@ -167,6 +170,7 @@ public sealed class DpopProofValidator(
         if (!await proofRepository.TryRecord(record, cancellationToken))
         {
             logger.DpopProofReplayed(proof.JwkThumbprint, clientId, method, path);
+            metrics.TokenReuseDetected(AuthoraMetrics.ReuseKinds.DpopProof);
 
             await auditLog.RecordNowAsync(
                 AuditEntry.ForClient(

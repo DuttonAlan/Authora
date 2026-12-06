@@ -12,7 +12,9 @@ This guide covers the everyday tasks in the admin interface: adding users, givin
 
 Applications read `email_verified` to decide whether to trust a User's Email, e.g. before linking accounts. It is `true` only once the address is verified; the User page shows the state under **Account** → **Email**.
 
-When [email delivery](../reference/configuration.md#email) is configured, a new User gets a link to confirm their address, valid for 24 hours. Changing a User's Email to a different address makes it unverified again and sends a link to the new address. See [Email verification](../reference/configuration.md#email-verification) for the settings.
+When [email delivery](../reference/configuration.md#email) is configured, a new User gets a link to confirm their address, valid for 24 hours. Changing a User's Email to a different address makes it unverified again and sends a link to the new address.
+
+Users change their own name at `/account` and their own Email at `/account/email` (e.g. `https://auth.example.com/account`), no Permission needed. An Email change needs their current password; the new address is unverified until they open the link, and the old address gets a notice of the change. See [Profile and email change](../reference/oauth-endpoints.md#profile-and-email-change). See [Email verification](../reference/configuration.md#email-verification) for the settings.
 
 If the User missed the link, open the User (`users.update`) and use the **Profile** panel:
 
@@ -36,7 +38,7 @@ Users who signed up through an [identity provider](add-an-external-identity-prov
 
 The **Linked accounts** panel of a User lists their accounts at identity providers: the provider, the Email the provider reported when the account was linked, when it was linked and last used. **Remove** (`users.manage-access`) a link, e.g. after the account at the provider was compromised or belongs to someone else: the User can no longer sign in through it. Existing Sessions stay, so use **Sign out everywhere** as well if the account was misused. A User without a password keeps their last linked account, their only way to sign in (`409`); set a password or send a reset link first.
 
-Users link and unlink accounts themselves at **Account and security → Linked accounts**, or by signing in to their User once when an account with their Email arrives. An Email alone never links an account.
+Users link and unlink accounts themselves at **Security → Linked accounts**, or by signing in to their User once when an account with their Email arrives. An Email alone never links an account.
 
 ## Reset two-step verification
 
@@ -67,7 +69,7 @@ Changes take effect with the next request: the admin API loads the User's Permis
 
 ## Give users roles in an API
 
-An API (a Client with a Resource Identifier, see [Protect an API](protect-an-api.md#4-give-the-api-a-resource-identifier)) can define its own Roles, which Authora releases as the claim `roles` in Access Tokens meant for that API. They have nothing to do with Authora's admin Roles.
+An API (a Client with a Resource Identifier, see [Protect an API](protect-an-api.md#_4-give-the-api-a-resource-identifier)) can define its own Roles, which Authora releases as the claim `roles` in Access Tokens meant for that API. They have nothing to do with Authora's admin Roles.
 
 1. Open the API's Client → **Roles** → **New Role** (`clients.update`), e.g. the Name `manager` (what the API sees, cannot be changed later) and the display name `Order manager`.
 2. Assign it on a User's page under **API Roles**: choose the API, then the Role (`users.assign-api-roles`). Or assign it to a Group on the Group's page, so every member has it (`groups.assign-api-roles`; adding members to a Group with API Roles then needs it too). Only an administrator can give API Roles to themselves, directly or through a Group they are in, and only an administrator can give them to a default Group of an identity provider.

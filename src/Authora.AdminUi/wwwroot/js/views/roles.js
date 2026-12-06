@@ -3,8 +3,8 @@
 // See the LICENSE file in the project root for license information.
 
 import { api } from '../api.js';
-import { badge, button, details, entityHeader, form, formatDate, h, hint, initials, pageHeader, panel, table } from '../dom.js';
-import { auditLink, confirmed, emptyToNull, run } from './common.js';
+import { badge, button, details, entityHeader, form, formatDate, formDialog, h, hint, initials, pageHeader, panel } from '../dom.js';
+import { auditLink, confirmed, emptyToNull, filteredTable, run } from './common.js';
 
 // Role.AdministratorName: the System Role that always has all Permissions.
 const administratorName = 'admin';
@@ -19,29 +19,47 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Roles', 'Roles bundle Permissions. Users get them directly or through Groups.',
-            context.can('roles.create') ? button('New Role', () => context.navigate('/roles?new=1'), 'primary') : null),
-        context.parameters.has('new') && context.can('roles.create') ? createPanel(context) : null,
-        h('section', { class: 'panel flush' }, table([
-            { label: 'Role', render: role => h('span', { class: 'badge-row' }, h('span', { class: 'strong', text: role.displayName }), role.isSystem ? badge('System') : null) },
-            { label: 'Name', render: role => h('code', { text: role.name }) },
-            { label: 'Description', class: 'secondary', render: role => role.description ?? '' }
-        ], roles, { href: role => `#/roles/${role.id}`, empty: 'No Roles exist yet.' })));
+            context.can('roles.create') ? button('New Role', () => openCreate(context), 'primary') : null),
+        filteredTable(context, {
+            rows: roles,
+            columns: [
+                { label: 'Role', render: role => h('span', { class: 'badge-row' }, h('span', { class: 'strong', text: role.displayName }), role.isSystem ? badge('System') : null) },
+                { label: 'Name', render: role => h('code', { text: role.name }) },
+                { label: 'Description', class: 'secondary', render: role => role.description ?? '' }
+            ],
+            href: role => `#/roles/${role.id}`,
+            empty: 'No Roles exist yet.',
+            placeholder: 'Search by name or description',
+            searchIn: role => [role.name, role.displayName, role.description],
+            filters: [{
+                name: 'kind',
+                label: 'Kind',
+                all: 'All kinds',
+                options: [{ value: 'custom', label: 'Custom' }, { value: 'system', label: 'System' }],
+                test: (role, value) => role.isSystem === (value === 'system')
+            }]
+        }));
 }
 
-function createPanel(context) {
-    return panel('New Role', form([
-        { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'Lowercase letters, digits, ".", "_" and "-", e.g. support-agent.' },
-        { name: 'displayName', label: 'Display name', required: true, maxLength: 100 },
-        { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
-    ], 'Create Role', async values => {
-        const created = await run(
-            () => api('POST', '/roles', { ...values, description: emptyToNull(values.description) }),
-            'The Role was created.');
+function openCreate(context) {
+    formDialog({
+        title: 'New Role',
+        description: 'Give it Permissions after it was created.',
+        content: close => form([
+            { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'Lowercase letters, digits, ".", "_" and "-", e.g. support-agent.' },
+            { name: 'displayName', label: 'Display name', required: true, maxLength: 100 },
+            { name: 'description', label: 'Description', type: 'textarea', maxLength: 500 }
+        ], 'Create Role', async values => {
+            const created = await run(
+                () => api('POST', '/roles', { ...values, description: emptyToNull(values.description) }),
+                'The Role was created.');
 
-        if (created) {
-            context.navigate(`/roles/${created.id}`);
-        }
-    }, { onCancel: () => context.navigate('/roles') }));
+            if (created) {
+                close();
+                context.navigate(`/roles/${created.id}`);
+            }
+        }, { onCancel: close })
+    });
 }
 
 /**

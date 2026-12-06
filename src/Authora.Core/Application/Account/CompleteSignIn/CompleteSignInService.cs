@@ -6,8 +6,10 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.PendingSignIn;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
+using Authora.Core.Telemetry;
 
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -38,6 +40,7 @@ namespace Authora.Core.Application.Account.CompleteSignIn;
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session lifetime.</param>
 /// <param name="options">The sign-in settings.</param>
 /// <param name="auditLog">The audit log to record sign-ins, step-ups and failures.</param>
+/// <param name="metrics">Counts sign-ins and lockouts.</param>
 /// <param name="logger">The Logger to record sign-ins and failures.</param>
 public sealed class CompleteSignInService(
     PendingSignInReader reader,
@@ -49,6 +52,7 @@ public sealed class CompleteSignInService(
     TimeProvider timeProvider,
     IOptions<SignInOptions> options,
     IAuditLog auditLog,
+    AuthoraMetrics metrics,
     ILogger<CompleteSignInService> logger)
 {
     /// <summary>
@@ -65,6 +69,27 @@ public sealed class CompleteSignInService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.CompleteSignIn);
+
+        var result = await CompleteAsync(request, currentSessionId, cancellationToken);
+
+        activity.SetResult(result.Status switch
+        {
+            CompleteSignInStatus.SignedIn => "signed_in",
+            CompleteSignInStatus.SteppedUp => "stepped_up",
+            CompleteSignInStatus.WrongResponse => "wrong_response",
+            CompleteSignInStatus.LockedOut => "locked_out",
+            _ => "expired"
+        });
+
+        return result;
+    }
+
+    private async Task<CompleteSignInResult> CompleteAsync(
+        CompleteSignInRequest request,
+        Guid? currentSessionId,
+        CancellationToken cancellationToken)
+    {
         var pending = await reader.ReadAsync(request.ChallengeToken, currentSessionId, cancellationToken);
 
         if (pending is null)
@@ -76,8 +101,16 @@ public sealed class CompleteSignInService(
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var eventType = session is null ? AuditEventTypes.Account.SignIn : AuditEventTypes.Account.StepUp;
 
+        // A step-up is no sign-in; a sign-in is counted by its first factor.
+        var signInMethod = session is not null
+            ? null
+            : challenge.AuthenticationMethods.Contains(AuthenticationMethods.Federated, StringComparer.Ordinal)
+                ? AuthoraMetrics.SignInMethods.External
+                : AuthoraMetrics.SignInMethods.Password;
+
         if (user.IsLockedOut(now))
         {
+            CountSignIn(signInMethod, AuthoraMetrics.SignInResults.LockedOut);
             logger.SignInFailed(user.Id, "the User is locked out");
             await RecordFailureAsync(eventType, user.Id, $"The User is locked out, pending sign-in {challenge.Id}", cancellationToken);
 
@@ -104,7 +137,13 @@ public sealed class CompleteSignInService(
 
         if (method is null || !factor.Methods.Contains(method, StringComparer.Ordinal))
         {
-            return await RecordWrongResponseAsync(eventType, challenge, user.Id, factor.Method, now, cancellationToken);
+            var wrong = await RecordWrongResponseAsync(eventType, challenge, user.Id, factor.Method, now, cancellationToken);
+
+            CountSignIn(
+                signInMethod,
+                wrong.Status == CompleteSignInStatus.LockedOut ? AuthoraMetrics.SignInResults.LockedOut : AuthoraMetrics.SignInResults.Failed);
+
+            return wrong;
         }
 
         if (!await challengeRepository.TryConsume(challenge.Id, now, cancellationToken))
@@ -116,9 +155,16 @@ public sealed class CompleteSignInService(
 
         try
         {
-            return session is null
-                ? await StartSessionAsync(challenge, user, method, now, cancellationToken)
-                : await StepUpAsync(session, user, method, now, cancellationToken);
+            if (session is not null)
+            {
+                return await StepUpAsync(session, user, method, now, cancellationToken);
+            }
+
+            var signedIn = await StartSessionAsync(challenge, user, method, now, cancellationToken);
+
+            CountSignIn(signInMethod, AuthoraMetrics.SignInResults.Succeeded);
+
+            return signedIn;
         }
         catch (ConflictException)
         {
@@ -210,6 +256,7 @@ public sealed class CompleteSignInService(
         if (lockoutEndAt > now)
         {
             logger.LockedOut(userId, lockoutEndAt.Value);
+            metrics.Lockout();
 
             await auditLog.RecordNowAsync(
                 AuditEntry.ForUser(AuditEventTypes.Account.LockedOut, userId, $"Until {lockoutEndAt.Value:O}"),
@@ -219,6 +266,14 @@ public sealed class CompleteSignInService(
         }
 
         return CompleteSignInResult.WrongResponse;
+    }
+
+    private void CountSignIn(string? signInMethod, string result)
+    {
+        if (signInMethod is not null)
+        {
+            metrics.SignIn(result, signInMethod);
+        }
     }
 
     private Task RecordFailureAsync(string eventType, Guid userId, string reason, CancellationToken cancellationToken)

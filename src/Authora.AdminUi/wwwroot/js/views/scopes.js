@@ -3,8 +3,8 @@
 // See the LICENSE file in the project root for license information.
 
 import { api } from '../api.js';
-import { badge, button, details, entityHeader, form, formatDate, h, initials, pageHeader, panel, table } from '../dom.js';
-import { auditLink, confirmed, emptyToNull, run } from './common.js';
+import { badge, button, details, entityHeader, form, formatDate, formDialog, h, initials, pageHeader, panel } from '../dom.js';
+import { auditLink, confirmed, emptyToNull, filteredTable, run } from './common.js';
 
 /**
  * The list of Scopes.
@@ -16,29 +16,47 @@ export async function list(context) {
 
     return h('div', { class: 'stack' },
         pageHeader('Scopes', 'Clients may only request the Scopes an administrator allowed them.',
-            context.can('scopes.create') ? button('New Scope', () => context.navigate('/scopes?new=1'), 'primary') : null),
-        context.parameters.has('new') && context.can('scopes.create') ? createPanel(context) : null,
-        h('section', { class: 'panel flush' }, table([
-            { label: 'Scope', render: scope => h('span', { class: 'badge-row' }, h('code', { class: 'token', text: scope.name }), scope.isSystem ? badge('System') : null) },
-            { label: 'Display name', render: scope => scope.displayName },
-            { label: 'Description', class: 'secondary', render: scope => scope.description ?? '' }
-        ], scopes, { href: scope => `#/scopes/${scope.id}`, empty: 'No Scopes exist yet.' })));
+            context.can('scopes.create') ? button('New Scope', () => openCreate(context), 'primary') : null),
+        filteredTable(context, {
+            rows: scopes,
+            columns: [
+                { label: 'Scope', render: scope => h('span', { class: 'badge-row' }, h('code', { class: 'token', text: scope.name }), scope.isSystem ? badge('System') : null) },
+                { label: 'Display name', render: scope => scope.displayName },
+                { label: 'Description', class: 'secondary', render: scope => scope.description ?? '' }
+            ],
+            href: scope => `#/scopes/${scope.id}`,
+            empty: 'No Scopes exist yet.',
+            placeholder: 'Search by name or description',
+            searchIn: scope => [scope.name, scope.displayName, scope.description],
+            filters: [{
+                name: 'kind',
+                label: 'Kind',
+                all: 'All kinds',
+                options: [{ value: 'custom', label: 'Custom' }, { value: 'system', label: 'System' }],
+                test: (scope, value) => scope.isSystem === (value === 'system')
+            }]
+        }));
 }
 
-function createPanel(context) {
-    return panel('New Scope', form([
-        { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'The value Clients request, e.g. orders.read. It cannot be changed later.' },
-        { name: 'displayName', label: 'Display name', required: true, maxLength: 100, help: 'Shown to Users on the consent screen.' },
-        { name: 'description', label: 'Description', type: 'textarea', maxLength: 500, help: 'Shown to Users on the consent screen.' }
-    ], 'Create Scope', async values => {
-        const created = await run(
-            () => api('POST', '/scopes', { ...values, description: emptyToNull(values.description) }),
-            'The Scope was created.');
+function openCreate(context) {
+    formDialog({
+        title: 'New Scope',
+        description: 'A permission that Clients can request for their Users.',
+        content: close => form([
+            { name: 'name', label: 'Name', required: true, maxLength: 100, help: 'The value Clients request, e.g. orders.read. It cannot be changed later.' },
+            { name: 'displayName', label: 'Display name', required: true, maxLength: 100, help: 'Shown to Users on the consent screen.' },
+            { name: 'description', label: 'Description', type: 'textarea', maxLength: 500, help: 'Shown to Users on the consent screen.' }
+        ], 'Create Scope', async values => {
+            const created = await run(
+                () => api('POST', '/scopes', { ...values, description: emptyToNull(values.description) }),
+                'The Scope was created.');
 
-        if (created) {
-            context.navigate(`/scopes/${created.id}`);
-        }
-    }, { onCancel: () => context.navigate('/scopes') }));
+            if (created) {
+                close();
+                context.navigate(`/scopes/${created.id}`);
+            }
+        }, { onCancel: close })
+    });
 }
 
 /**

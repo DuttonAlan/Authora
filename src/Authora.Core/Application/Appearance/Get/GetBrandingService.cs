@@ -40,6 +40,7 @@ public sealed class GetBrandingService(IBrandingRepository brandingRepository)
             branding.CornerStyle,
             branding.ColorScheme,
             branding.Layout,
+            branding.ShowSignInTarget,
             branding.PrivacyUrl,
             branding.TermsUrl,
             branding.SupportUrl,

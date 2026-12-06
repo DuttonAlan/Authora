@@ -7,6 +7,8 @@ using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Application.Webhooks;
+using Authora.Core.Telemetry;
 using Authora.Infrastructure.Auditing;
 using Authora.Infrastructure.BackchannelLogout;
 using Authora.Infrastructure.Cleanup;
@@ -18,6 +20,7 @@ using Authora.Infrastructure.Persistence.Interceptors;
 using Authora.Infrastructure.Persistence.Repositories;
 using Authora.Infrastructure.Security;
 using Authora.Infrastructure.Seeding;
+using Authora.Infrastructure.Webhooks;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -58,23 +61,53 @@ public static class ServiceCollectionExtensions
             options.AddInterceptors(serviceProvider.GetRequiredService<ModifiedAtInterceptor>());
         });
 
-        serviceCollection.AddHealthChecks()
+        var automaticKeys = GetKeyManagement(configuration) == KeyManagementMode.Automatic;
+        var healthChecks = serviceCollection.AddHealthChecks()
             .AddDbContextCheck<AuthoraContext>("database", tags: [HealthCheckTags.Ready])
-            .AddCheck<MigrationsHealthCheck>("migrations", tags: [HealthCheckTags.Ready])
-            .AddCheck<SigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready]);
+            .AddCheck<MigrationsHealthCheck>("migrations", tags: [HealthCheckTags.Ready]);
+
+        if (automaticKeys)
+        {
+            healthChecks.AddCheck<AutomaticSigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready]);
+        }
+        else
+        {
+            healthChecks.AddCheck<SigningKeysHealthCheck>("signing-keys", tags: [HealthCheckTags.Ready]);
+        }
+
+        healthChecks.AddCheck<ShutdownHealthCheck>("shutdown", tags: [HealthCheckTags.Ready]);
 
         serviceCollection.AddSingleton<ISecretGenerator, SecretGenerator>();
         serviceCollection.AddSingleton<ISecretHasher, Sha256SecretHasher>();
         serviceCollection.AddSingleton<IPasswordHasher, PasswordHasher>();
         serviceCollection.AddSingleton<IPasskeyRelyingParty, Fido2PasskeyRelyingParty>();
         serviceCollection.AddSingleton<IDpopProofReader, JwtDpopProofReader>();
-        serviceCollection.AddSingleton<PemSigningKeyProvider>();
-        serviceCollection.AddSingleton<ISigningKeyProvider>(serviceProvider => serviceProvider.GetRequiredService<PemSigningKeyProvider>());
-        serviceCollection.AddHostedService<SigningKeyReloadService>();
+        serviceCollection.AddTransient<ISigningKeyRepository, SigningKeyRepository>();
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OidcOptions>, OidcSigningKeysValidator>());
 
+        // The mode needs a restart to change, so only the services of the configured one are registered. The encryption
+        // of the private keys (ISigningKeyProtector) comes from the host, which configures Data Protection.
+        if (automaticKeys)
+        {
+            serviceCollection.AddSingleton<DatabaseSigningKeyProvider>();
+            serviceCollection.AddSingleton<ISigningKeyProvider>(serviceProvider => serviceProvider.GetRequiredService<DatabaseSigningKeyProvider>());
+            serviceCollection.AddSingleton<ISigningKeyReloader>(serviceProvider => serviceProvider.GetRequiredService<DatabaseSigningKeyProvider>());
+            serviceCollection.AddHostedService<AutomaticSigningKeyService>();
+        }
+        else
+        {
+            serviceCollection.AddSingleton<PemSigningKeyProvider>();
+            serviceCollection.AddSingleton<ISigningKeyProvider>(serviceProvider => serviceProvider.GetRequiredService<PemSigningKeyProvider>());
+            serviceCollection.AddSingleton<ISigningKeyReloader>(serviceProvider => serviceProvider.GetRequiredService<PemSigningKeyProvider>());
+            serviceCollection.AddHostedService<SigningKeyReloadService>();
+        }
+
         // Disabled while Authora:Email:Host is not set, see IEmailSender.IsEnabled.
-        serviceCollection.AddSingleton<IEmailSender, SmtpEmailSender>();
+        // Counted for the metric authora.email.sent.
+        serviceCollection.AddSingleton<SmtpEmailSender>();
+        serviceCollection.AddSingleton<IEmailSender>(serviceProvider => new CountingEmailSender(
+            serviceProvider.GetRequiredService<SmtpEmailSender>(),
+            serviceProvider.GetRequiredService<AuthoraMetrics>()));
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailOptions>, EmailCertificateValidator>());
         serviceCollection.AddHostedService<EmailStatusService>();
         serviceCollection.AddSingleton<BackgroundEmailQueue>();
@@ -141,10 +174,38 @@ public static class ServiceCollectionExtensions
             .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
                 serviceProvider.GetRequiredService<IOptions<ExternalSignInOptions>>().Value.AllowPrivateNetworks));
 
+        // Webhooks: the outbox is written with each audit event, matched and delivered from here, see WebhookDeliveryService.
+        serviceCollection.AddTransient<IWebhookRepository, WebhookRepository>();
+        serviceCollection.AddTransient<WebhookFanOut>();
+        serviceCollection.AddTransient<WebhookDeliverer>();
+        serviceCollection.AddTransient<IWebhookSender, WebhookSender>();
+        serviceCollection.AddHostedService<WebhookDeliveryService>();
+        serviceCollection.AddHttpClient(WebhookSender.HttpClientName)
+            .ConfigureHttpClient((serviceProvider, http) =>
+                http.Timeout = serviceProvider.GetRequiredService<IOptions<WebhookOptions>>().Value.Timeout)
+
+            // No redirects, and the URL is set by whoever manages webhooks, so it may not reach into Authora's network
+            // unless allowed. The same guard as for Back-Channel Logout URIs.
+            .ConfigurePrimaryHttpMessageHandler(serviceProvider => PrivateNetworkGuard.CreateHandler(
+                serviceProvider.GetRequiredService<IOptions<WebhookOptions>>().Value.AllowPrivateNetworks));
+
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<CleanupOptions>, CleanupOptionsValidator>());
         serviceCollection.AddTransient<ExpiredDataCleaner>();
         serviceCollection.AddHostedService<ExpiredDataCleanupService>();
 
         return serviceCollection;
+    }
+
+    /// <summary>
+    ///     Reads <see cref="OidcOptions.KeyManagement"/>. An invalid value is reported by the validation of the
+    ///     settings; until then it counts as <see cref="KeyManagementMode.Files"/>.
+    /// </summary>
+    private static KeyManagementMode GetKeyManagement(IConfiguration configuration)
+    {
+        var value = configuration[$"{OidcOptions.SectionName}:{nameof(OidcOptions.KeyManagement)}"];
+
+        return Enum.TryParse<KeyManagementMode>(value, ignoreCase: true, out var mode) && Enum.IsDefined(mode)
+            ? mode
+            : KeyManagementMode.Files;
     }
 }

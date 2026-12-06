@@ -5,6 +5,10 @@
 #   cp .env.example .env              # then set the passwords in .env
 #   mkdir -p secrets                  # create the keys below, see the tutorial
 #   docker compose up --build
+#
+# With metrics and traces (Collector, Prometheus on http://localhost:9090, Jaeger on http://localhost:16686), see
+# docs/how-to/monitor-authora.md:
+#   AUTHORA_TELEMETRY=true docker compose --profile telemetry up --build
 
 name: authora
 
@@ -16,7 +20,8 @@ services:
       POSTGRES_USER: authora
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # PostgreSQL 18 images keep the data in a versioned subdirectory of this mount.
+      - db-data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U authora -d authora"]
       interval: 2s
@@ -78,9 +83,37 @@ services:
       Authora__Email__Port: "1025"
       Authora__Email__SenderAddress: no-reply@example.com
       Authora__Email__TrustedCertificatePath: /run/authora/mail-tls.crt
+      # Metrics and traces go to the Collector of the 'telemetry' profile. Off unless AUTHORA_TELEMETRY=true.
+      Authora__Telemetry__Enabled: ${AUTHORA_TELEMETRY:-false}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
     volumes:
       - ./secrets:/run/authora:ro
       - dataprotection-keys:/var/lib/authora/keys
+
+  # The 'telemetry' profile: receives OTLP from Authora, offers the metrics to Prometheus and sends the traces to Jaeger.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    profiles: [telemetry]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./examples/telemetry/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    profiles: [telemetry]
+    depends_on:
+      - otel-collector
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./examples/telemetry/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./examples/telemetry/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [telemetry]
+    ports:
+      - "127.0.0.1:16686:16686"
 
 volumes:
   db-data:

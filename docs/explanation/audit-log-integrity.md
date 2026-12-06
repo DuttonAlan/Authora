@@ -27,6 +27,12 @@ Old events must eventually be deleted (after 365 days by default). The cleanup o
 
 A chain that does not start at sequence 1 would look like tampering. So before deleting, the cleanup records a `system.audit-chain-truncated` event naming the new first link, and that event is itself sealed into the chain. The verification accepts a missing start only if such an event exists. The cleanup also logs event 8004, which gives a second, external record to compare against.
 
+## Exports and continuity
+
+An export carries the chain fields of every sealed event, so the file can be checked without the database, see [Check the integrity of the audit log](../how-to/verify-the-audit-log.md#export-and-verify-offline). The trailer names the chain head at the time of the export. A later export can be checked against that head, so a series of exports shows whether anything was changed or dropped between them. The export reads the range in one statement, so its events are consistent with one another, and events that are not sealed yet are left out rather than written without their chain fields.
+
+Webhooks copy events; they do not change the chain. A missed or failed delivery does not affect the log, which stays the record of truth.
+
 ## Where the protection ends
 
 - Events can be changed in the seconds between being written and being sealed.

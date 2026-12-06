@@ -6,6 +6,7 @@ using System.Globalization;
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Telemetry;
 using Authora.Infrastructure.Persistence;
 using Authora.Infrastructure.Persistence.Configurations;
 
@@ -16,16 +17,17 @@ using Microsoft.Extensions.Options;
 namespace Authora.Infrastructure.Cleanup;
 
 /// <summary>
-///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions and email tokens that expired or were revoked more
-///     than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins, passkey challenges and the records of used DPoP proofs as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
-///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain.
+///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions, email tokens and webhook deliveries that were
+///     delivered, given up or revoked more than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins, passkey challenges and the records of used DPoP proofs as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
+///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain, as well as signing keys removed from the JWKS more than that ago.
 /// </summary>
 /// <remarks>
 ///     Grants approved in a Session that is not revoked are kept until it is, even without tokens, so the Clients that
 ///     received tokens in the Session are still notified when it ends (back-channel logout).
 ///     Rows are deleted in batches of <see cref="CleanupOptions.BatchSize"/>, each in its own statement, so a large
 ///     backlog does not lock a table for long. The audit events are deleted in one transaction under the lock of
-///     <see cref="Auditing.AuditChainSealer"/>. Safe to run on several instances at the same time.
+///     <see cref="Auditing.AuditChainSealer"/>. A run holds the advisory lock <see cref="AdvisoryLockKeys.Cleanup"/>,
+///     so of several instances that start a run at the same time only one cleans up; the others skip their run.
 /// </remarks>
 /// <param name="context">The DbContext to delete from.</param>
 /// <param name="options">The retention and batch size.</param>
@@ -38,12 +40,68 @@ public sealed class ExpiredDataCleaner(
     ILogger<ExpiredDataCleaner> logger)
 {
     /// <summary>
-    ///     Deletes everything that expired or was revoked before <paramref name="now"/> minus the retention.
+    ///     Deletes everything that expired or was revoked before <paramref name="now"/> minus the retention, unless
+    ///     another instance is cleaning up at the moment.
     /// </summary>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="cancellationToken">CancellationToken to cancel the cleanup.</param>
-    /// <returns>A Task that completes once all batches are deleted.</returns>
-    public async Task CleanAsync(DateTime now, CancellationToken cancellationToken = default)
+    /// <returns>
+    ///     A Task that completes once all batches are deleted, with <see langword="true"/>, or at once with
+    ///     <see langword="false"/> if another instance holds the lock of the cleanup and this run was skipped.
+    /// </returns>
+    public async Task<bool> CleanAsync(DateTime now, CancellationToken cancellationToken = default)
+    {
+        using var activity = AuthoraTelemetry.StartActivity(AuthoraTelemetry.Spans.ExpiredDataCleanup);
+
+        var cleaned = await TryCleanAsync(now, cancellationToken);
+
+        activity.SetResult(cleaned ? "cleaned" : "skipped");
+
+        return cleaned;
+    }
+
+    private async Task<bool> TryCleanAsync(DateTime now, CancellationToken cancellationToken)
+    {
+        // A session-level lock on a connection kept open for the run: the batches run in statements and transactions
+        // of their own, so a transaction-level lock could not span them. If the instance dies, PostgreSQL releases the
+        // lock with the connection.
+        await context.Database.OpenConnectionAsync(cancellationToken);
+
+        try
+        {
+            var acquired = await context.Database
+                .SqlQuery<bool>($"SELECT pg_try_advisory_lock({AdvisoryLockKeys.Cleanup}) AS \"Value\"")
+                .SingleAsync(cancellationToken);
+
+            if (!acquired)
+            {
+                logger.CleanupSkipped();
+
+                return false;
+            }
+
+            try
+            {
+                await CleanUnderLockAsync(now, cancellationToken);
+            }
+            finally
+            {
+                // Without the token: a cancelled run must still release the lock before the connection goes back to
+                // the pool.
+                await context.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_unlock({AdvisoryLockKeys.Cleanup})",
+                    CancellationToken.None);
+            }
+
+            return true;
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task CleanUnderLockAsync(DateTime now, CancellationToken cancellationToken)
     {
         var cutoff = now - options.Value.Retention;
 
@@ -138,10 +196,30 @@ public sealed class ExpiredDataCleaner(
 
         logger.DpopProofsDeleted(dpopProofs, now);
 
+        // Delivered and given up webhook deliveries are kept for the delivery history, for the audit retention. Pending ones are
+        // never deleted here.
         var auditCutoff = now - options.Value.AuditRetention;
+        var webhookDeliveries = await DeleteInBatchesAsync(
+            context.WebhookDeliveries
+                .Where(delivery => (delivery.DeliveredAt != null && delivery.DeliveredAt < auditCutoff)
+                    || (delivery.GivenUpAt != null && delivery.GivenUpAt < auditCutoff))
+                .Select(delivery => delivery.Id),
+            ids => context.WebhookDeliveries.Where(delivery => ids.Contains(delivery.Id)),
+            cancellationToken);
+
+        logger.WebhookDeliveriesDeleted(webhookDeliveries, auditCutoff);
+
         var auditEvents = await DeleteAuditEventsAsync(auditCutoff, cancellationToken);
 
         logger.AuditEventsDeleted(auditEvents, auditCutoff);
+
+        // Removed signing keys are kept (public part only) as long as the audit events that name them.
+        var signingKeys = await DeleteInBatchesAsync(
+            context.SigningKeys.Where(key => key.RemovedAt < auditCutoff).Select(key => key.Id),
+            ids => context.SigningKeys.Where(key => ids.Contains(key.Id)),
+            cancellationToken);
+
+        logger.SigningKeysDeleted(signingKeys, auditCutoff);
     }
 
     /// <summary>

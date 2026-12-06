@@ -13,7 +13,9 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET/POST /account/login` | Browser | Sign-in page. |
 | `GET/POST /account/second-factor` | Browser | Second step of the sign-in for Users with a second factor (a code of the authenticator app, a recovery code or a passkey), and of a step-up. See [Sign-in](#sign-in). |
 | `GET /account/step-up` | Browser | A signed-in User completes an additional factor for the current Session. See [Sign-in](#sign-in). |
-| `GET /account/security` | Browser | *Account and security*: overview of a signed-in User, with how they signed in, whether an authenticator app is set up, how many recovery codes are left and how many passkeys are registered, and links to the password change, the connected applications and two-step verification. |
+| `GET/POST /account` | Browser | *Account*: a signed-in User sees their name and Email, changes their First and Last Name, and gets a notice while the Email is not verified. See [Profile and email change](#profile-and-email-change). |
+| `GET/POST /account/email` | Browser | A signed-in User changes their own Email after entering their password. See [Profile and email change](#profile-and-email-change). |
+| `GET /account/security` | Browser | *Security*: overview of a signed-in User, with how they signed in, whether an authenticator app is set up, how many recovery codes are left and how many passkeys are registered, and links to the password change, the linked accounts and two-step verification. |
 | `GET/POST /account/security/authenticator` | Browser | A signed-in User sets up an authenticator app. Needs a recent authentication. See [Authenticator app and recovery codes](#authenticator-app-and-recovery-codes). |
 | `GET/POST /account/security/authenticator/remove` | Browser | A signed-in User removes their authenticator app with a current code or a recovery code. Needs a recent authentication. |
 | `GET/POST /account/security/recovery-codes` | Browser | A signed-in User sees how many recovery codes are left and generates a new set. Needs a recent authentication. |
@@ -342,14 +344,24 @@ A User who forgot their password follows **Forgot password?** on the sign-in pag
 - The User gets an email that the password was reset.
 - Recorded as audit events `account.password-reset-requested` and `account.password-reset` (and `user.password-reset-sent` for links sent by an administrator).
 
+## Profile and email change
+
+A signed-in User manages their own name and Email at `/account`.
+
+- **Name**: the First and Last Name (each 1 to 50 characters, trimmed) are saved with the Session alone, because they are not used to sign in. Applications get the new name with the next ID Token or UserInfo request. Recorded as audit event `account.profile-updated` with the changed fields; a save without a change records nothing.
+- **Email**: changed at `/account/email` with the current password, because whoever controls the address can reset the password. A wrong password counts as a failed sign-in towards the lockout, and the page shares the rate limit of the sign-in page (`Authora:RateLimiting:SignInPermitsPerMinute`). Users without a password (signed up through an identity provider) set one first.
+- The new address must not belong to another User, and is not verified until the User opens the link sent to it (sent with email delivery configured, even if `Authora:EmailVerification:SendAutomatically` is `false`; but only up to `Authora:EmailVerification:MaxEmailsPerHour` links per hour, counting all verification links of the User; beyond it, the Email is changed without a link, the page says so, and the User requests one later). A change of upper and lower case only keeps the verification. The old address gets a notice of the change, so its owner notices if someone else made it.
+- The User signs in with the new address right away. Sessions and tokens stay valid; open password reset and verification links stop working, because they are bound to the address.
+- Recorded as audit event `account.email-changed` (failed: wrong password, locked out, address used by another User). The addresses are not recorded.
+
 ## Email verification
 
 A User confirms that they receive email at their address with a link to `/account/verify-email?token=…`. Once confirmed, `email_verified` is `true` in ID Tokens and at UserInfo, see [OpenID Connect](openid-connect.md#scopes-and-claims). Settings: [Email verification](configuration.md#email-verification).
 
 - With email delivery configured, the link is sent in the background when an administrator creates a User and when they change a User's Email to a different address, unless `Authora:EmailVerification:SendAutomatically` is `false` or the User is deactivated. A delivery failure does not fail the change; it is only logged (log event 14004). Administrators can send another link with `POST /api/users/{id}/email-verification`, or mark the address as verified without a link with `POST /api/users/{id}/email-verified`, see [Admin API](admin-api.md#users).
-- A signed-in User whose Email is not verified requests a new link at `/account/email-verification`. `/account/security` and the page after a sign-in without a return URL (`/account/login`) show a notice with a **Send a new link** button that submits to it. The email is sent before the page answers, so a delivery failure is shown; earlier links stop working. Offered only with email delivery configured; otherwise there is no notice and the page returns `404`.
+- A signed-in User whose Email is not verified requests a new link at `/account/email-verification`. `/account` and the page after a sign-in without a return URL (`/account/login`) show a notice with a **Send a new link** button that submits to it. The email is sent before the page answers, so a delivery failure is shown; earlier links stop working. Offered only with email delivery configured; otherwise there is no notice and the page returns `404`.
 - At most `Authora:EmailVerification:MaxEmailsPerHour` (3) links per User and hour, counting links sent automatically or by an administrator; further requests send nothing and say so. Requests also have their own rate limit per IP address (`Authora:RateLimiting:EmailVerificationPermitsPerMinute`, 5).
-- Changing the Email to a different address makes it unverified again; a change of upper and lower case only keeps the verification. Deleting a User removes it.
+- Changing the Email to a different address, by an administrator or by the User at `/account/email`, makes it unverified again; a change of upper and lower case only keeps the verification. Deleting a User removes it.
 - Opening the link only shows a **Confirm email address** button, so mail scanners that follow links do not use it up; submitting it does. No sign-in is needed: the link itself proves that whoever opens it receives the email.
 - The link works for `Authora:EmailVerification:LinkLifetime` (24 hours) and only once. A newer link replaces older ones, and a link stops working if the User's Email or security stamp changes (password changed or set by an administrator, deactivation, "sign out everywhere"), the User is deactivated, or an administrator marks the address as verified.
 - Submissions of `/account/verify-email` share the rate limit of the password reset pages (`Authora:RateLimiting:PasswordResetPermitsPerMinute`, 5 per IP address).

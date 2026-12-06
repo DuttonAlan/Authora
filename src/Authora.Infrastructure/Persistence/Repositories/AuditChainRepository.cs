@@ -38,6 +38,15 @@ public sealed class AuditChainRepository(AuthoraContext context) : IAuditChainRe
     }
 
     /// <inheritdoc/>
+    public async Task<AuditChainLink?> GetLastLink(CancellationToken cancellationToken = default)
+    {
+        return await context.AuditChainLinks
+            .AsNoTracking()
+            .OrderByDescending(link => link.Sequence)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<AuditChainLink?> GetLink(long sequence, CancellationToken cancellationToken = default)
     {
         return await context.AuditChainLinks

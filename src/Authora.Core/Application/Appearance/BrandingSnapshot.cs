@@ -20,6 +20,7 @@ namespace Authora.Core.Application.Appearance;
 /// <param name="CornerStyle">The corners.</param>
 /// <param name="ColorScheme">Light, dark or following the system.</param>
 /// <param name="Layout">The layout of the sign-in pages.</param>
+/// <param name="ShowSignInTarget">Whether the sign-in pages name the application the User signs in to.</param>
 /// <param name="PrivacyUrl">The privacy policy linked at the bottom of every page, or null.</param>
 /// <param name="TermsUrl">The terms of use linked at the bottom of every page, or null.</param>
 /// <param name="SupportUrl">Where Users get help, linked at the bottom of every page, or null.</param>
@@ -39,6 +40,7 @@ public sealed record BrandingSnapshot(
     CornerStyle CornerStyle,
     ColorScheme ColorScheme,
     PageLayout Layout,
+    bool ShowSignInTarget,
     string? PrivacyUrl,
     string? TermsUrl,
     string? SupportUrl,
@@ -63,7 +65,6 @@ public sealed record BrandingSnapshot(
     ///     Whether any link is shown at the bottom of the pages.
     /// </summary>
     public bool HasFooterLinks => PrivacyUrl is not null || TermsUrl is not null || SupportUrl is not null;
-
     /// <summary>
     ///     Copies a Branding.
     /// </summary>
@@ -82,6 +83,7 @@ public sealed record BrandingSnapshot(
             branding.CornerStyle,
             branding.ColorScheme,
             branding.Layout,
+            branding.ShowSignInTarget,
             branding.PrivacyUrl,
             branding.TermsUrl,
             branding.SupportUrl,
@@ -110,6 +112,7 @@ public sealed record BrandingSnapshot(
             branding.CornerStyle,
             branding.ColorScheme,
             branding.Layout,
+            branding.ShowSignInTarget,
             branding.PrivacyUrl,
             branding.TermsUrl,
             branding.SupportUrl,

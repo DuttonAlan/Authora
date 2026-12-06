@@ -11,7 +11,7 @@ This guide shows how to run Authora for real users: with its own database users,
 - [ ] `AllowedHosts` lists the public host names, e.g. `auth.example.com`.
 - [ ] TLS is terminated by Kestrel, or by a reverse proxy that Authora trusts ([Configure a reverse proxy](configure-a-reverse-proxy.md)).
 - [ ] The connection string comes from a secret store, and its database user has only the permissions below.
-- [ ] The signing key is a mounted secret, readable only by Authora, and backed up separately from the database.
+- [ ] The signing key is a mounted secret, readable only by Authora, and backed up separately from the database; or `Authora:Oidc:KeyManagement` is `Automatic` and the Data Protection keys are backed up separately from the database, see [Rotate signing keys](rotate-signing-keys.md#let-authora-rotate-keys).
 - [ ] Migrations ran before the server started.
 - [ ] After the first sign-in of the bootstrap administrator: a new password is set and `Authora__Bootstrap__Administrator__Password` is removed.
 - [ ] Health checks are wired to the orchestrator, and the logs are shipped to a separate log system.
@@ -29,7 +29,7 @@ Authora ships as two images, both built from the [`Dockerfile`](../../Dockerfile
 | `ghcr.io/duttonalan/authora` | `runtime` | The server. Listens on plain HTTP port 8080 by default. |
 | `ghcr.io/duttonalan/authora-migrator` | `migrator` | Applies the database migrations, then exits. |
 
-Use a version tag, e.g. `:0.4.0`, never `latest`, so the server and the migrator always have the same version. To build the images yourself:
+Use a version tag, e.g. `:0.5.0`, never `latest`, so the server and the migrator always have the same version. To build the images yourself:
 
 ```sh
 docker build --target runtime  -t authora .
@@ -51,7 +51,7 @@ Run the migrator once with the owner's connection string:
 ```sh
 docker run --rm \
   -e ConnectionStrings__Database="Host=db.internal;Database=authora;Username=authora_migrator;Password=…;SSL Mode=VerifyFull" \
-  ghcr.io/duttonalan/authora-migrator:0.4.0
+  ghcr.io/duttonalan/authora-migrator:0.5.0
 ```
 
 It ends with `Done.` and has created the schemas `identity`, `auth` and `audit`. Then, connected to the database `authora` as `authora_migrator`, give the server user what it needs:
@@ -149,9 +149,13 @@ Wire the health checks to your orchestrator:
 | Probe | Endpoint |
 |---|---|
 | Liveness | `GET /health/live` |
-| Readiness | `GET /health` (`503` when the database is unreachable or migrations are pending) |
+| Readiness | `GET /health` (`503` when the database is unreachable, migrations are pending or the instance is shutting down) |
 
 See [Health checks](../reference/health-checks.md).
+
+Allow an instance more time to stop than its shutdown timeout of 30 seconds, e.g. `stop_grace_period: 40s` in Docker Compose (whose default is 10 seconds), so it completes its requests and sends its queued emails.
+
+To run more than one instance, for availability or upgrades without downtime, follow [Run several instances](run-several-instances.md).
 
 ## 6. Secure the first administrator
 
@@ -164,6 +168,8 @@ On the first start, Authora creates the administrator from `Authora:Bootstrap:Ad
 ## 7. Ship the logs
 
 Send the application logs to a system outside Authora's database, e.g. your log platform or a SIEM. They contain the security events (sign-ins, lockouts, token reuse, key changes) and the checkpoints of the audit log's hash chain, which are the only way to detect a rebuilt chain. See [Check the integrity of the audit log](verify-the-audit-log.md) and the [log events](../reference/log-events.md).
+
+To see sign-ins, token traffic, errors and latencies in Prometheus, Grafana or an APM, turn on metrics and traces through OpenTelemetry, see [Monitor Authora](monitor-authora.md).
 
 ## Next steps
 

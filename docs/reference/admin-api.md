@@ -149,22 +149,53 @@ External OpenID Connect providers through which Users with a linked account sign
 
 ## Branding
 
-The appearance of the sign-in, consent and account pages: one for the whole server, see [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Until it is changed, the defaults apply (`Authora`, `#3451b2`, `Cool`, `Rounded`, `System`, `Centered`, no links or images).
+The appearance of the sign-in, consent and account pages: one for the whole server, see [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Until it is changed, the defaults apply (`Authora`, `#3451b2`, `Cool`, `Rounded`, `System`, `Centered`, application shown, no links or images). `productName` replaces "Authora" at the top of the pages; "Powered by Authora" is always shown at the bottom.
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/branding` | `branding.read` | `productName`, `accentColor` (`#rrggbb`), `neutralTone` (`Warm`, `Neutral` or `Cool`), `cornerStyle` (`Sharp`, `Rounded` or `Round`), `colorScheme` (`System`, `Light` or `Dark`), `layout` (`Centered`, `Card` or `Split`), the footer links `privacyUrl`, `termsUrl` and `supportUrl`, `logoContentType` and `logoUrl`, `backgroundContentType` and `backgroundUrl` (`null` when not set), `modifiedAt`. |
-| `PUT /api/branding` | `branding.update` | Change all values at once: `productName` (at most 60 characters), `accentColor`, `neutralTone`, `cornerStyle` and `colorScheme` are required; `layout` defaults to `Centered`; a missing or `null` footer link is removed. The footer links must be absolute HTTPS links, `supportUrl` may also be a `mailto:` address (`400` otherwise). White text on `accentColor` must reach a contrast of 4.5:1, otherwise `400` with a darker shade that works. This instance shows the change at once, other instances within 30 seconds. |
+| `GET /api/branding` | `branding.read` | `productName`, `accentColor` (`#rrggbb`), `neutralTone` (`Warm`, `Neutral` or `Cool`), `cornerStyle` (`Sharp`, `Rounded` or `Round`), `colorScheme` (`System`, `Light` or `Dark`), `layout` (`Centered`, `Card` or `Split`), `showSignInTarget`, the footer links `privacyUrl`, `termsUrl` and `supportUrl`, `logoContentType` and `logoUrl`, `backgroundContentType` and `backgroundUrl` (`null` when not set), `modifiedAt`. |
+| `PUT /api/branding` | `branding.update` | Change all values at once: `productName` (at most 60 characters), `accentColor`, `neutralTone`, `cornerStyle` and `colorScheme` are required; `layout` defaults to `Centered`; `showSignInTarget` (name the application on the sign-in and two-step verification pages; the consent screen always does) defaults to `true`; a missing or `null` footer link is removed. The footer links must be absolute HTTPS links, `supportUrl` may also be a `mailto:` address (`400` otherwise). White text on `accentColor` must reach a contrast of 4.5:1, otherwise `400` with a darker shade that works. This instance shows the change at once, other instances within 30 seconds. |
 | `PUT /api/branding/logo` | `branding.update` | Set the logo, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 256 KiB, recognized from the content. `400` for SVG or any other type. |
 | `DELETE /api/branding/logo` | `branding.update` | Remove the logo. Succeeds also without one. |
 | `PUT /api/branding/background` | `branding.update` | Set the background image of the `Card` and `Split` layouts, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 1 MiB; `400` for SVG. |
 | `DELETE /api/branding/background` | `branding.update` | Remove the background image; `Split` then shows the accent color. Succeeds also without one. |
+
+## Signing keys
+
+The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/signing-keys` | `signing-keys.read` | `keyManagement` (`Files` or `Automatic`) and `keys`: with `Automatic`, the keys Authora manages, newest first, including removed ones, then the key files of `AdditionalKeyPaths`; with `Files`, the key files. Each key has `id` (`null` for a key file), `keyId` (the `kid`), `algorithm` (`RS256`), `state` (`Next`, `Active`, `Retired`, `Removed`, `Revoked`, or `Published` for a key file that only verifies), `source` (`Automatic` or `File`), `createdAt`, `activatesAt` (when it signs or signed first), `retiresAt` (when it stopped signing; for the active key when it is due to), `removesAt` (for a retired key, when it leaves the JWKS), `removedAt` and `revokedAt`. The points in time are `null` for key files. |
+| `POST /api/signing-keys/rotate` | `signing-keys.rotate` | Start a rotation now: creates a next key that is published at once and signs after `Authora:Oidc:AutomaticKeys:PublishLead`. Returns the new key. `409` with key files, or while a next key is waiting. |
+| `POST /api/signing-keys/{id}/revoke` | `signing-keys.rotate` | Emergency: removes the key from the JWKS at once and deletes its private key. If it was the active key, the next key signs from now on, or a new key if there is none, without a lead time; tokens signed with the revoked key stop validating once Clients fetch the JWKS again. `204`; `404` for an unknown key; `409` with key files, or if the key is no longer published. |
+
+## Webhooks
+
+Webhooks send audit events to an HTTPS endpoint, see [Stream audit events](../how-to/stream-audit-events.md). The signing secret is returned only by the responses that create it or rotate it.
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/webhooks` | `webhooks.read` | List the webhooks. |
+| `POST /api/webhooks` | `webhooks.manage` | Create one, with `name`, `url`, `eventTypes` (empty for every event) and `outcome` (`Succeeded`, `Failed` or null for both). Returns the Id and the signing secret. |
+| `GET /api/webhooks/{id}` | `webhooks.read` | One webhook, without the secret. |
+| `PUT /api/webhooks/{id}` | `webhooks.manage` | Change the name, URL, event types and outcome. |
+| `POST /api/webhooks/{id}/enable` | `webhooks.manage` | Enable it and reset its count of failures in a row. Only events that occur from now on are delivered. |
+| `POST /api/webhooks/{id}/disable` | `webhooks.manage` | Disable it; the reason is `Manual`. |
+| `POST /api/webhooks/{id}/rotate-secret` | `webhooks.manage` | Create a new secret and return it. The previous one signs for 24 hours. |
+| `POST /api/webhooks/{id}/test` | `webhooks.manage` | Send a `webhook.test` event now and return whether the endpoint accepted it, with its status code or error. Not stored. |
+| `GET /api/webhooks/{id}/deliveries` | `webhooks.read` | Deliveries, newest first. Query: `page` (from 1) and `pageSize` (1 to 200, default 50). |
+| `DELETE /api/webhooks/{id}` | `webhooks.manage` | Delete the webhook and its deliveries. |
+
+Changes are recorded as `webhook.*` audit events, see [Audit events](audit-events.md#event-types).
 
 ## Audit log and health
 
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/audit-events` | `audit.read` | Search the audit log, see [Audit events](audit-events.md#search). |
+| `GET /api/audit-events/activity` | `audit.read` | Count the events per hour, type and outcome, see [Audit events](audit-events.md#activity). |
+| `GET /api/audit-events/export` | `audit.export` | Export the events of a range (at most 31 days) as NDJSON with their chain fields, see [Audit events](audit-events.md#export). Rate limited by `Authora:RateLimiting:AuditExportPermitsPerMinute`. |
 | `GET /api/audit-events/verification` | `audit.verify` | Verify the hash chain, see [Audit events](audit-events.md#verification). |
 | `GET /health/details` | `health.read` | Full health report, see [Health checks](health-checks.md). |
 
@@ -182,12 +213,16 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Clients | `clients.read`, `clients.create`, `clients.update`, `clients.delete`, `clients.manage-secrets`, `clients.manage-first-party` |
 | Identity providers | `identity-providers.read`, `identity-providers.manage` |
 | Branding | `branding.read`, `branding.update` |
+| Signing keys | `signing-keys.read`, `signing-keys.rotate` |
+| Webhooks | `webhooks.read`, `webhooks.manage` |
 | Health | `health.read` |
-| Audit | `audit.read`, `audit.verify` |
+| Audit | `audit.read`, `audit.verify`, `audit.export` |
 
 **`clients.manage-first-party` is equivalent to the administrator Role.** Whoever holds it can make a Client of their own first-party, so it skips the consent screen, and collect the Authorization Codes of any signed-in User, including an administrator, without the User noticing. Give it only to administrators.
 
 **`identity-providers.manage` decides who can sign up.** Whoever holds it can let anyone with an account at a provider sign up. Default Groups are checked like adding a member, and only an administrator can change the Issuer of a provider through which accounts are linked, so it gives no rights its holder does not have; still give it with care.
+
+**`webhooks.manage` sends audit events out.** A webhook sends the events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can grant it, and its holder can read every event that a webhook of theirs matches. Give it to administrators only.
 
 ## Nobody grants more than they hold
 

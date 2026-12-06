@@ -7,6 +7,10 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 
 using Authora.Core.Application.Authorization;
+using Authora.Infrastructure.HealthChecks;
+
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 
 namespace Authora.Api.IntegrationTests;
 
@@ -66,6 +70,21 @@ public sealed class HealthEndpointTests(AuthoraApiFactory factory) : IClassFixtu
         var checks = body.RootElement.GetProperty("checks").EnumerateArray().Select(check => check.GetProperty("name").GetString());
 
         Assert.Contains("migrations", checks);
+        Assert.Contains("shutdown", checks);
+    }
+
+    [Fact]
+    public async Task ShutdownCheck_IsUnhealthyOnceTheInstanceIsStopping()
+    {
+        using var stopping = new CancellationTokenSource();
+        var check = new ShutdownHealthCheck(new FakeLifetime(stopping.Token));
+        var context = new HealthCheckContext { Registration = new HealthCheckRegistration("shutdown", check, null, null) };
+
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(context, TestContext.Current.CancellationToken)).Status);
+
+        await stopping.CancelAsync();
+
+        Assert.Equal(HealthStatus.Unhealthy, (await check.CheckHealthAsync(context, TestContext.Current.CancellationToken)).Status);
     }
 
     private async Task<HttpResponseMessage> GetDetailsAsync(string accessToken)
@@ -74,5 +93,17 @@ public sealed class HealthEndpointTests(AuthoraApiFactory factory) : IClassFixtu
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         return await _client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    // Stopping the host of the factory would dispose it while the check runs, so the lifetime is faked.
+    private sealed class FakeLifetime(CancellationToken stopping) : IHostApplicationLifetime
+    {
+        public CancellationToken ApplicationStarted => CancellationToken.None;
+
+        public CancellationToken ApplicationStopping => stopping;
+
+        public CancellationToken ApplicationStopped => CancellationToken.None;
+
+        public void StopApplication() => throw new NotSupportedException();
     }
 }
