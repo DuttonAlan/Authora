@@ -282,6 +282,23 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions to manage the webhooks that receive audit events.
+    /// </summary>
+    public static class Webhooks
+    {
+        /// <summary>
+        ///     Read the webhooks, their filters, their state and their delivery history. Never their secrets.
+        /// </summary>
+        public const string Read = "webhooks.read";
+
+        /// <summary>
+        ///     Create, change, enable, disable, rotate the secret of, test and delete webhooks. A webhook sends audit events,
+        ///     which contain e-mail addresses and IP addresses, to any URL, so only an administrator can grant this Permission.
+        /// </summary>
+        public const string Manage = "webhooks.manage";
+    }
+
+    /// <summary>
     ///     Permissions to read the audit log.
     /// </summary>
     public static class Audit
@@ -295,6 +312,11 @@ public static class PermissionNames
         ///     Verify the hash chain of the audit log. Reads every event, so it is a Permission of its own.
         /// </summary>
         public const string Verify = "audit.verify";
+
+        /// <summary>
+        ///     Export audit events in bulk, as NDJSON for archiving. Reads every event of a range, so it is a Permission of its own.
+        /// </summary>
+        public const string Export = "audit.export";
     }
 
     /// <summary>
@@ -341,7 +363,10 @@ public static class PermissionNames
         SigningKeys.Read,
         SigningKeys.Rotate,
         Health.Read,
+        Webhooks.Read,
+        Webhooks.Manage,
         Audit.Read,
-        Audit.Verify
+        Audit.Verify,
+        Audit.Export
     ];
 }

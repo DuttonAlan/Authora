@@ -17,8 +17,8 @@ using Microsoft.Extensions.Options;
 namespace Authora.Infrastructure.Cleanup;
 
 /// <summary>
-///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions and email tokens that expired or were revoked more
-///     than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins, passkey challenges and the records of used DPoP proofs as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
+///     Deletes Authorization Codes, Grants, Access and Refresh Tokens, Sessions, email tokens and webhook deliveries that were
+///     delivered, given up or revoked more than <see cref="CleanupOptions.Retention"/> ago, pending sign-ins, passkey challenges and the records of used DPoP proofs as soon as they expired, pushed authorization requests as soon as they expired or were used, and audit events older
 ///     than <see cref="CleanupOptions.AuditRetention"/> with their links of the hash chain, as well as signing keys removed from the JWKS more than that ago.
 /// </summary>
 /// <remarks>
@@ -196,7 +196,19 @@ public sealed class ExpiredDataCleaner(
 
         logger.DpopProofsDeleted(dpopProofs, now);
 
+        // Delivered and given up webhook deliveries are kept for the delivery history, for the audit retention. Pending ones are
+        // never deleted here.
         var auditCutoff = now - options.Value.AuditRetention;
+        var webhookDeliveries = await DeleteInBatchesAsync(
+            context.WebhookDeliveries
+                .Where(delivery => (delivery.DeliveredAt != null && delivery.DeliveredAt < auditCutoff)
+                    || (delivery.GivenUpAt != null && delivery.GivenUpAt < auditCutoff))
+                .Select(delivery => delivery.Id),
+            ids => context.WebhookDeliveries.Where(delivery => ids.Contains(delivery.Id)),
+            cancellationToken);
+
+        logger.WebhookDeliveriesDeleted(webhookDeliveries, auditCutoff);
+
         var auditEvents = await DeleteAuditEventsAsync(auditCutoff, cancellationToken);
 
         logger.AuditEventsDeleted(auditEvents, auditCutoff);

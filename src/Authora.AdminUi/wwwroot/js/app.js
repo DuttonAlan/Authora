@@ -19,6 +19,7 @@ import * as roles from './views/roles.js';
 import * as scopes from './views/scopes.js';
 import * as signingKeys from './views/signing-keys.js';
 import * as users from './views/users.js';
+import * as webhooks from './views/webhooks.js';
 
 const id = '([0-9a-fA-F-]{36})';
 
@@ -36,10 +37,12 @@ const routes = [
     { pattern: new RegExp(`^/clients/${id}$`), view: clients.detail, permission: 'clients.read' },
     { pattern: /^\/identity-providers$/, view: identityProviders.list, permission: 'identity-providers.read' },
     { pattern: new RegExp(`^/identity-providers/${id}$`), view: identityProviders.detail, permission: 'identity-providers.read' },
-    // Users who may only verify the chain see the page without the events.
-    { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify'] },
+    // Users who may only verify the chain or export the events see the page without the events.
+    { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify', 'audit.export'] },
     { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' },
-    { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' }
+    { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' },
+    { pattern: /^\/webhooks$/, view: webhooks.list, permission: 'webhooks.read' },
+    { pattern: new RegExp(`^/webhooks/${id}$`), view: webhooks.detail, permission: 'webhooks.read' }
 ];
 
 // Two levels at most: a group heading and its pages.
@@ -61,13 +64,14 @@ const navigation = [
     {
         label: 'Security', items: [
             { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read' },
-            { path: '/audit', label: 'Audit log', icon: 'audit', permission: ['audit.read', 'audit.verify'] }
+            { path: '/audit', label: 'Audit log', icon: 'audit', permission: ['audit.read', 'audit.verify', 'audit.export'] }
         ]
     },
     {
         label: 'Settings', items: [
             { path: '/appearance', label: 'Appearance', icon: 'appearance', permission: 'branding.read' },
-            { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' }
+            { path: '/signing-keys', label: 'Signing keys', icon: 'key', permission: 'signing-keys.read' },
+            { path: '/webhooks', label: 'Webhooks', icon: 'webhook', permission: 'webhooks.read' }
         ]
     }
 ];

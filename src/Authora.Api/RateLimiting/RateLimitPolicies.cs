@@ -47,6 +47,11 @@ internal static class RateLimitPolicies
     public const string EmailVerification = "email-verification";
 
     /// <summary>
+    ///     Limits requests to export the audit log per client IP address. An export reads many events.
+    /// </summary>
+    public const string AuditExport = "audit-export";
+
+    /// <summary>
     ///     Registers the policies.
     /// </summary>
     /// <param name="options">The rate limiter options.</param>
@@ -66,7 +71,7 @@ internal static class RateLimitPolicies
             var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
             context.HttpContext.RequestServices.GetRequiredService<AuthoraMetrics>()
-                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or PasswordReset or EmailVerification ? policy : "other");
+                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or PasswordReset or EmailVerification or AuditExport ? policy : "other");
 
             return ValueTask.CompletedTask;
         };
@@ -90,6 +95,8 @@ internal static class RateLimitPolicies
         options.AddPolicy(EmailVerification, context => HttpMethods.IsPost(context.Request.Method)
             ? PerIpAddress(context, EmailVerification, GetOptions(context).EmailVerificationPermitsPerMinute)
             : RateLimitPartition.GetNoLimiter(string.Empty));
+
+        options.AddPolicy(AuditExport, context => PerIpAddress(context, AuditExport, GetOptions(context).AuditExportPermitsPerMinute));
     }
 
     private static RateLimitOptions GetOptions(HttpContext context)

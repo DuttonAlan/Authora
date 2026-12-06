@@ -49,4 +49,10 @@ public sealed class RateLimitOptions
     ///     mailboxes. Defaults to 5. Each User also gets at most <c>Authora:EmailVerification:MaxEmailsPerHour</c> links.
     /// </summary>
     public int EmailVerificationPermitsPerMinute { get; set; } = 5;
+
+    /// <summary>
+    ///     Requests to export the audit log per minute and IP address. Every export reads many events, so this is low.
+    ///     Defaults to 10.
+    /// </summary>
+    public int AuditExportPermitsPerMinute { get; set; } = 10;
 }

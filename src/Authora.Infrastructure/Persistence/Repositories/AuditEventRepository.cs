@@ -2,8 +2,11 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Runtime.CompilerServices;
+
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit.Activity;
+using Authora.Core.Application.Audit.Export;
 using Authora.Core.Application.Audit.Search;
 using Authora.Core.Application.Paging;
 using Authora.Core.Domain.Entities;
@@ -78,6 +81,74 @@ public sealed class AuditEventRepository(AuthoraContext context) : IAuditEventRe
             .ToListAsync(cancellationToken);
 
         return new PagedResponse<AuditEventResponse>(items, total);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<AuditEventResponse>> GetByIds(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var idList = ids.ToArray();
+
+        return await Project(context.AuditEvents
+                .AsNoTracking()
+                .Where(auditEvent => idList.Contains(auditEvent.Id)))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async IAsyncEnumerable<AuditExportRecord> Export(
+        AuditEventFilter filter,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+
+        if (filter.From is null || filter.To is null)
+        {
+            throw new ArgumentException("An export needs a range.", nameof(filter));
+        }
+
+        var from = filter.From.Value.UtcDateTime;
+        var to = filter.To.Value.UtcDateTime;
+
+        var events = context.AuditEvents
+            .AsNoTracking()
+            .Where(auditEvent => auditEvent.OccurredAt >= from && auditEvent.OccurredAt < to);
+
+        if (!string.IsNullOrWhiteSpace(filter.Type))
+        {
+            var type = filter.Type.Trim();
+            var area = $"{type}.";
+
+            events = events.Where(auditEvent => auditEvent.Type == type || auditEvent.Type.StartsWith(area));
+        }
+
+        // A left join: an event that is not sealed yet has no link, and comes last, with no Sequence.
+        var rows = events
+            .GroupJoin(context.AuditChainLinks, auditEvent => auditEvent.Id, link => link.EventId, (auditEvent, links) => new { auditEvent, links })
+            .SelectMany(row => row.links.DefaultIfEmpty(), (row, link) => new { row.auditEvent, link })
+            .OrderBy(row => row.link!.Sequence)
+            .ThenBy(row => row.auditEvent.OccurredAt)
+            .ThenBy(row => row.auditEvent.Id)
+            .Select(row => new AuditExportRecord(
+                row.auditEvent.Id,
+                row.auditEvent.OccurredAt,
+                row.auditEvent.Type,
+                row.auditEvent.Outcome,
+                row.auditEvent.ActorUserId,
+                row.auditEvent.ActorClientId,
+                row.auditEvent.IpAddress,
+                row.auditEvent.TargetType,
+                row.auditEvent.TargetId,
+                row.auditEvent.Details,
+                row.link!.Sequence,
+                row.link!.PreviousHash,
+                row.link!.Hash));
+
+        await foreach (var record in rows.AsAsyncEnumerable().WithCancellation(cancellationToken))
+        {
+            yield return record;
+        }
     }
 
     /// <inheritdoc/>
