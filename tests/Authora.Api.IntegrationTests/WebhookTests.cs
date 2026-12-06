@@ -220,9 +220,14 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
         {
             await scope.ServiceProvider.GetRequiredService<WebhookFanOut>().FanOutDueAsync(TestContext.Current.CancellationToken);
 
-            var deliverer = ActivatorUtilities.CreateInstance<WebhookDeliverer>(scope.ServiceProvider, new DeletingWebhookSender(factory.Services, deleted.Id));
+            var sender = new DeletingWebhookSender(factory.Services, deleted.Id);
+            var deliverer = ActivatorUtilities.CreateInstance<WebhookDeliverer>(scope.ServiceProvider, sender);
 
-            Assert.Equal(2, await deliverer.DeliverDueAsync(DateTime.UtcNow, TestContext.Current.CancellationToken));
+            await deliverer.DeliverDueAsync(DateTime.UtcNow, TestContext.Current.CancellationToken);
+
+            // Not the number of deliveries: webhooks of other tests that receive every event get this one too.
+            Assert.Contains(deleted.Id, sender.SentTo);
+            Assert.Contains(kept.Id, sender.SentTo);
         }
 
         Assert.Equal("Delivered", Assert.Single(await GetDeliveriesAsync(token, kept.Id)).GetProperty("status").GetString());
@@ -529,8 +534,13 @@ public sealed class WebhookTests(AuthoraApiFactory factory) : IClassFixture<Auth
     /// </summary>
     private sealed class DeletingWebhookSender(IServiceProvider services, Guid webhookId) : IWebhookSender
     {
+        public List<Guid> SentTo { get; } = [];
+
         public async Task<WebhookSendResult> SendAsync(Webhook webhook, Guid messageId, DateTime now, byte[] body, CancellationToken cancellationToken = default)
         {
+            // Before the first await: the deliverer starts the sends one after another.
+            SentTo.Add(webhook.Id);
+
             await using var scope = services.CreateAsyncScope();
 
             await scope.ServiceProvider.GetRequiredService<AuthoraContext>().Webhooks

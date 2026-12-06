@@ -278,6 +278,35 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
     }
 
     [Fact]
+    public async Task AuthenticatorSetup_WhileAPasskeyIsRegistered_DoesNotRevealTheSecret()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var (userId, _) = await factory.CreateUserWithPasswordAsync(Password);
+        var sessionToken = await factory.CreateSessionAsync(userId);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AuthoraContext>();
+        Task<HttpResponseMessage> setup;
+
+        // Holds the MFA lock like the registration of a passkey in another Session, until the setup waits for it.
+        await using (var transaction = await scope.ServiceProvider.GetRequiredService<IMfaRepository>().BeginMfaChangeAsync(userId, cancellationToken))
+        {
+            setup = GetAsync(AuthenticatorModel.PagePath, sessionToken);
+            await WaitForMfaLockWaiterAsync(context);
+
+            context.Add(Passkey.Create(userId, "Security key", Guid.NewGuid().ToByteArray(), [1], 0, Guid.Empty, [], false, false, DateTime.UtcNow));
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        using var response = await setup;
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith(StepUpModel.PagePath, response.Headers.Location!.OriginalString, StringComparison.Ordinal);
+        Assert.False(await context.TotpAuthenticators.AnyAsync(authenticator => authenticator.UserId == userId, cancellationToken));
+    }
+
+    [Fact]
     public async Task SignIn_WithPasskey_CompletesTheSecondStep()
     {
         var (userId, email) = await factory.CreateUserWithPasswordAsync(Password);
@@ -715,6 +744,19 @@ public sealed class PasskeyTests(AuthoraApiFactory factory) : IClassFixture<Auth
         var secret = scope.ServiceProvider.GetRequiredService<ITotpSecretProtector>().Unprotect(authenticator!.ProtectedSecret);
 
         return Totp.ComputeCode(secret!, Totp.GetTimeStep(DateTimeOffset.UtcNow));
+    }
+
+    private static async Task WaitForMfaLockWaiterAsync(AuthoraContext context)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+        while (!await context.Database
+            .SqlQuery<bool>($"SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid::bigint = {(long)AdvisoryLockKeys.Mfa}) AS \"Value\"")
+            .SingleAsync(timeout.Token))
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+        }
     }
 
     private static string ToBase64(string base64Url)

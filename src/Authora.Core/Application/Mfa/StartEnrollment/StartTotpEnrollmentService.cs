@@ -51,7 +51,8 @@ public sealed class StartTotpEnrollmentService(
     /// </exception>
     public async Task<StartTotpEnrollmentResult> ExecuteAsync(Guid userId, Guid sessionId, CancellationToken cancellationToken = default)
     {
-        var (user, _, needsStepUp) = await guard.CheckAsync(userId, sessionId, cancellationToken);
+        var checkedContext = await guard.CheckAsync(userId, sessionId, cancellationToken);
+        var (user, _, needsStepUp) = checkedContext;
 
         if (user is null)
         {
@@ -66,6 +67,19 @@ public sealed class StartTotpEnrollmentService(
         // Held until the commit, so a confirmation in another tab sees either the old secret or the new one, never a
         // secret that is replaced after it was checked.
         await using var transaction = await mfaRepository.BeginMfaChangeAsync(user.Id, cancellationToken);
+
+        // Under the lock, so a passkey registered or a Session ended in the meantime is seen before the secret is shown.
+        var recheck = await guard.CheckAgainAsync(checkedContext, cancellationToken);
+
+        if (recheck.User is null)
+        {
+            return new StartTotpEnrollmentResult(StartTotpEnrollmentStatus.SessionEnded);
+        }
+
+        if (recheck.NeedsStepUp)
+        {
+            return new StartTotpEnrollmentResult(StartTotpEnrollmentStatus.StepUpRequired);
+        }
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var authenticator = await mfaRepository.GetTotpAuthenticator(user.Id, cancellationToken);
