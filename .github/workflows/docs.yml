@@ -59,7 +59,13 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One deployment at a time across all tags, so the check below and the deployment cannot interleave with those of
+    # another release.
+    concurrency:
+      group: docs-deploy
+      cancel-in-progress: false
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -67,5 +73,24 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
+      # Only the latest release is published, so a rerun for an older tag, or a patch release of an older version,
+      # does not replace the website of a newer one.
+      - name: Check that the tag is the latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          latest="$(gh api "repos/$REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref | ltrimstr("refs/tags/")' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          if [ "$TAG" = "$latest" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$TAG is not the latest release ($latest), so the website is not published."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - id: deployment
+        if: steps.latest.outputs.publish == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
