@@ -4,6 +4,7 @@ name: Release
 # build, the tests, the OpenID conformance suite and the upgrade test passed for the tagged commit:
 #   ghcr.io/<owner>/authora:0.1.0           the server
 #   ghcr.io/<owner>/authora-migrator:0.1.0  the database migrations
+# Then it publishes the website from docs/ of the same commit (docs.yml), so the documentation matches the release.
 
 on:
   push:
@@ -73,3 +74,11 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           provenance: mode=max
           sbom: true
+
+  docs:
+    needs: images
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

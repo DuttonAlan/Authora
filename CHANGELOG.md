@@ -6,73 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
 ### Upgrading
 
-- Apply the new migration `AutomaticSigningKeys` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Key files stay the default and keep working unchanged.
-- The new Permissions `signing-keys.read` and `signing-keys.rotate` are created at startup and given to the `admin` Role.
-- Apply the new migration `Webhooks`. The new Permissions `audit.export`, `webhooks.read` and `webhooks.manage` are created at startup and given to the `admin` Role. Only administrators can grant `webhooks.manage`.
-- Introspection has its own rate limit, `Authora:RateLimiting:IntrospectionPermitsPerMinute` (6000). If you raised `TokenPermitsPerMinute` for an API that introspects tokens, set the new setting instead.
-
-- Apply the new migration `KnownDevices`.
-- Apply the new migrations `AddBrandingDesign` and `AddBrandingBackgroundPattern`. The pages keep the default design and a plain background until you choose otherwise.
-- Apply the new migration `SignInPolicy`. Sign-in works as before until you change the settings. The new Permissions `sign-in-policy.read` and `sign-in-policy.update` are created at startup and given to the `admin` Role; only administrators can grant the second one.
-- **Administrators now need a second factor** (`Authora:Mfa:RequireForAdministrators` is on by default). Administrators without one set it up at their next sign-in. Scripts that call the admin API need a token from a sign-in with two factors; until then they get `403`. Set it to `false` to keep the old behaviour. Users who hold any Permission count as administrators here.
+- **Administrators now need a second factor** (`Authora:Mfa:RequireForAdministrators` is on by default); admin API scripts get `403` until their token comes from a sign-in with two factors. Set it to `false` to keep the old behaviour.
+- Apply the six new migrations (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Existing setups keep their behaviour.
+- New Permissions for signing keys, audit export, webhooks and the sign-in policy are given to the `admin` Role.
+- Introspection has its own rate limit, `Authora:RateLimiting:IntrospectionPermitsPerMinute`.
+- Give containers more than 30 seconds to stop (e.g. `stop_grace_period: 40s`), so queued emails are sent.
 
 ### Added
 
-- A second design, **Box**, for the admin interface and the sign-in, consent and account pages, chosen under **Settings** → **Appearance** (`design` in `/api/branding`): square boxes drawn with thin lines and corner marks on warm paper and numbered monospace labels, in the accent color of the Branding. A background pattern for either design, plain or a faint grid (`backgroundPattern`). See [Customize the sign-in pages](docs/how-to/customize-the-sign-in-pages.md).
-- The Appearance page chooses design, background, light or dark, greys, corners and layout with tiles that show each option, offers readable accent colors with one click, keeps the preview in view, and shows unsaved changes in a bar with Save and Discard.
-- Choose how Users sign in, under **Security** → **Sign-in** in the admin interface or with `/api/sign-in-policy`: with a password, with a code by email, with a passkey alone, or with several of them. A second step can be required for everyone, and Users without one can get a code by email after the password. Authora refuses settings that lock you out and shows how many Users would have no way to sign in. Users who lost their only passkey get a setup link. New settings `Authora:SignIn:EmailCodeLifetime` and `Authora:SignIn:MaxEmailCodesPerHour`; audit events `sign-in-policy.updated` and `account.sign-in-code-requested`; log events 5034 – 5036, 8013, 28001 and 28002. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
-- Invitations by email: create a User without a password, and they get a link (7 days, `Authora:Invitations:LinkLifetime`) to choose it themselves, which also verifies their Email. The admin interface does this by default when email delivery is configured; setting an initial password stays possible. The admin API makes `password` optional in `POST /api/users`, which now also returns `invitationSent`, and adds `POST /api/users/{id}/invitation`, `invitationPending` on Users and `emailEnabled` in `GET /api/me`. Audit events `user.invitation-sent` and `account.invitation-accepted`; log events 1016, 5032 and 5033. See [Add a User](docs/how-to/manage-users-and-access.md#add-a-user).
-- The command `recover-admin <email>`, run on the server, lets an administrator back in who lost their second factor or password when no other administrator can help: it removes their second factors, ends their lockout, sessions and tokens, and prints a link to set a new password. See [Recover the only administrator](docs/how-to/require-multi-factor-authentication.md#recover-the-only-administrator). New audit event `system.administrator-recovered` and log event 1015.
-- Recovery codes for Users who have only passkeys. They get them with a new passkey, or generate them under **Security** → **Recovery codes**.
-- Audit log export: `GET /api/audit-events/export` writes the events of a range (at most 31 days) as NDJSON, each line with its chain fields, and ends with a trailer that has the counts and the chain head. Events not sealed yet are left out and counted. The Permission `audit.export` and the rate limit `Authora:RateLimiting:AuditExportPermitsPerMinute` apply; each export is recorded as `audit.exported`. The admin interface has an **Export** button on the audit log. See [Audit events](docs/reference/audit-events.md#export).
-- Offline verification of an export with the tool `tools/audit-export-verify`, which checks every hash, the links and the trailer, and can continue from the chain head of an earlier export (`--previous-hash`). See [Check the integrity of the audit log](docs/how-to/verify-the-audit-log.md#export-and-verify-offline).
-- Webhooks: HTTPS endpoints that receive the audit events you select by type and outcome, signed with Standard Webhooks headers, retried with growing delays, disabled after `410 Gone` or too many deliveries given up in a row. Secrets rotate with a 24-hour overlap. The admin API has `/api/webhooks` (Permissions `webhooks.read` and `webhooks.manage`, the latter administrators only to grant), the admin interface has **Settings** → **Webhooks**, and `authora.webhook.deliveries` counts the deliveries. Settings are under `Authora:Webhooks`. Events are queued in an outbox written with each audit event. See [Stream audit events](docs/how-to/stream-audit-events.md).
-- Log events 27001 – 27007 and 27101 – 27106 for webhooks and 8011 for the cleanup of deliveries; audit events `webhook.created`, `webhook.updated`, `webhook.enabled`, `webhook.disabled`, `webhook.secret-rotated`, `webhook.deleted` and `audit.exported`.
-- Automatic signing keys: with `Authora:Oidc:KeyManagement` set to `Automatic`, Authora generates its RSA keys, publishes each one `PublishLead` before it signs, rotates them every `RotationInterval` and removes retired keys after `RetainFor` (settings under `Authora:Oidc:AutomaticKeys`). The keys are stored in the database (`auth.signing_keys`) with the private part encrypted with the Data Protection keys, so every instance uses the same set; outside `Development` this mode needs `Authora:DataProtection:KeysPath`. See [Let Authora rotate keys](docs/how-to/rotate-signing-keys.md#let-authora-rotate-keys) and [Switch from key files to automatic keys](docs/how-to/rotate-signing-keys.md#switch-from-key-files-to-automatic-keys).
-- Admin API `GET /api/signing-keys` (both modes), `POST /api/signing-keys/rotate` and `POST /api/signing-keys/{id}/revoke`, and the admin interface page **Settings** → **Signing keys**.
-- Audit events `signing-key.created`, `signing-key.activated`, `signing-key.retired`, `signing-key.removed` and `signing-key.revoked`; log events 25001 – 25006 and 25011 – 25016; the health check `signing-keys` also covers automatic keys. The cleanup deletes removed keys after `Authora:Cleanup:AuditRetention` (log event 8010).
-- Running several instances behind a load balancer, without sticky sessions and without a leader instance: a guide, [Run several instances](docs/how-to/run-several-instances.md), and a Docker Compose example with two instances behind Caddy in [`examples/several-instances`](examples/several-instances/compose.yaml).
-- The readiness check `/health` reports `Unhealthy` as soon as an instance begins to shut down (new check `shutdown`), so a load balancer stops routing to it.
-- Outside `Development`, Authora logs a warning at startup (24001) if `Authora:DataProtection:KeysPath` is not set, because several instances cannot share keys kept in the home directory.
-- Metrics and traces through OpenTelemetry, off by default: with `Authora:Telemetry:Enabled`, Authora exports the Meter `Authora` (sign-ins, second factors, lockouts, issued tokens, OAuth errors, token reuse, rate-limit rejections, back-channel logout deliveries, emails, active Sessions, the unsealed audit backlog), the built-in ASP.NET Core, Kestrel, HttpClient, Npgsql and runtime metrics, and traces with spans for the token, authorization and sign-in flows, over OTLP, configured with the standard `OTEL_*` variables; optionally the logs too (`Authora:Telemetry:Logs`). No personal data in metric tags or span attributes, no Prometheus endpoint; incoming `traceparent` is ignored unless `Authora:Telemetry:TrustIncomingTraceContext` is set. See [Monitor Authora](docs/how-to/monitor-authora.md) and [Metrics and traces](docs/reference/telemetry.md); the Docker Compose stack has a `telemetry` profile with a Collector, Prometheus with example alerts, and Jaeger. New log event 26001.
+- Automatic generation and rotation of signing keys ([#59](https://github.com/DuttonAlan/Authora/issues/59)). See [Let Authora rotate keys](docs/how-to/rotate-signing-keys.md#let-authora-rotate-keys).
+- Audit log export with offline verification, and webhooks for audit events ([#61](https://github.com/DuttonAlan/Authora/issues/61)). See [Stream audit events](docs/how-to/stream-audit-events.md).
+- Metrics and traces through OpenTelemetry, off by default ([#60](https://github.com/DuttonAlan/Authora/issues/60)). See [Monitor Authora](docs/how-to/monitor-authora.md).
+- Running several instances behind a load balancer ([#62](https://github.com/DuttonAlan/Authora/issues/62)). See [Run several instances](docs/how-to/run-several-instances.md).
+- A sign-in policy: password, code by email, passkey alone, or several of them. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
+- Invitations by email, recovery codes for passkey-only Users, and the command `recover-admin` for a locked-out sole administrator.
+- A second design, **Box**, a grid background and a reworked Appearance page.
 
 ### Changed
 
-- Users without a password can change their email address after a recent sign-in, with their second factor if they have one. Before, they had to set a password first.
-- `recover-admin` also turns password sign-in on, and the code by email after it off, if the sign-in settings would keep the administrator out.
-- The admin interface shows token lifetimes, back-channel logout, pushed authorization requests, DPoP and the token settings of APIs under **Advanced**, opened when one of these features is in use. The documentation has a section of its own for advanced guides.
-- Every change is tested with an upgrade from the previous release and with restored backups; releases are published only if that passes.
-- `/oauth/introspect` no longer shares the rate limit of `/oauth/token`, so a busy API cannot block the sign-ins of an application on the same server.
-- The release workflow publishes images only after the build, the tests and the OpenID conformance suite passed. Tests run against PostgreSQL 18.
-- A stopping instance sends the emails still queued in memory and handles the queued password reset requests before it exits, within the host's shutdown timeout (30 seconds by default), instead of dropping them. Give the container more time to stop than that, e.g. `stop_grace_period: 40s` in Docker Compose. New log events 14027 – 14030.
-- The cleanup of expired data runs on one instance at a time: an instance that finds a run in progress skips its own (log event 8009).
-- Redesigned website homepage: a plainer, greyscale layout with frequently asked questions, and the search box only on the documentation pages (⌘K / Ctrl+K still opens it on the homepage).
+- Users without a password can change their email address.
+- Rarely used Client settings are grouped under **Advanced** in the admin interface.
+- Releases are published only after the tests, the conformance suite and an upgrade test passed.
+- The website is updated with each release, so it describes the latest release instead of unreleased changes.
 
 ### Security
 
-- Strangers can no longer lock Users out of the browsers they normally use: a browser in which the User signed in before counts its failed attempts on its own (new cookie `__Host-authora_device`, log event 8012).
-- New passwords must not be among the 10,000 most common ones. Existing passwords keep working.
-- The rate limits count an IPv6 /64 network as one client. Before, changing the address within the network avoided every limit.
-- Only administrators can give out `clients.manage-first-party`, which is equivalent to `admin`. Before, anyone who held it and could grant Permissions or assign Roles could pass it on.
-- Setting up an authenticator app needs a step-up if the User already has another second factor, like changing passkeys. Before, a Session signed in with the password alone could add an app to an account with a passkey and replace the recovery codes.
+- Strangers can no longer lock Users out of browsers they signed in with before.
+- New passwords must not be among the 10,000 most common ones.
+- The rate limits count an IPv6 /64 network as one client.
+- Only administrators can give out `clients.manage-first-party`.
+- Adding an authenticator app to an account with another second factor needs a step-up.
 
 ### Fixed
 
-- The links to accept an invitation, reset a password or verify an Email keep working if saving fails because the User was changed at the same moment, e.g. by a failed sign-in. Before, the link was used up.
-- `PUT /api/users/{id}` says whether the new invitation was sent (`200` with `invitationSent`) when the Email of an invited User changes, and the admin interface shows a failure.
-- Deleting a webhook or a Client during a delivery run no longer makes the other receivers get their messages again.
-- A webhook whose receiver answers several deliveries with `410 Gone` is recorded as disabled once, not once per delivery.
-- The verification of the audit log no longer reports missing links when the cleanup deletes old events at the same time.
-- `authora.lockouts` also counts lockouts caused on the account pages.
-- Too many form parameters at the OAuth endpoints return `invalid_request`, and the character U+0000 in requests to the admin API returns `400`. Before, both returned `500`.
-- The admin interface limits the names of Users to 50 characters, like the server.
-- The restore guide: the documented command failed halfway and mixed old and new data if the database had been upgraded after the backup. Restore into an empty database instead, and also end open email links. See [Back up and restore](docs/how-to/back-up-and-restore.md#restore).
-- A token refresh that fails or is aborted before the new tokens are saved no longer uses up the Refresh Token. Before, repeating the request counted as reuse and revoked the Grant.
-- Instances that start or reload the same signing keys at the same moment no longer both record `system.signing-keys-changed`.
-- The local stack of `docker-compose.yml` starts again: the PostgreSQL 18 image refused the database volume at `/var/lib/postgresql/data`, which now moved to `/var/lib/postgresql`. A volume with data of the former PostgreSQL 17 image is not reused; remove it with `docker compose down -v`.
-- Links in the documentation to numbered steps of other pages jump to the step again.
+- Failed or aborted token refreshes no longer use up the Refresh Token.
+- Email links stay valid if saving fails because the User changed at the same moment.
+- Too many OAuth form parameters and U+0000 in admin API requests no longer return `500`.
+- The restore guide restores into an empty database. See [Back up and restore](docs/how-to/back-up-and-restore.md#restore).
+- The local `docker-compose.yml` stack starts again with PostgreSQL 18 (remove old volumes with `docker compose down -v`).
+- Smaller fixes to the audit log verification, signing key events and the admin interface.
 
 ## [0.5.0] - 2026-12-05
 
@@ -231,7 +207,8 @@ First public version.
 - Container images for the server and the database migrations, and a Docker Compose setup for local evaluation.
 - Documentation following Diátaxis: tutorials, how-to guides, reference and explanation.
 
-[Unreleased]: https://github.com/DuttonAlan/Authora/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/DuttonAlan/Authora/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/DuttonAlan/Authora/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/DuttonAlan/Authora/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/DuttonAlan/Authora/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DuttonAlan/Authora/compare/v0.2.0...v0.3.0
