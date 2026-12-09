@@ -2,23 +2,24 @@ name: Docs
 
 # Builds the website from docs/ with VitePress and publishes it to GitHub Pages:
 #   https://authora.alandutton.de/
-# Pull requests only build it, so dead links fail the check before they reach main.
+# The website shows the latest release: release.yml calls this workflow after it published the images of a version
+# tag. Pull requests only build it, so dead links fail the check before they reach main. To publish the website again
+# without a new release, e.g. after a failed deployment, run this workflow by hand on the release tag; run on a branch,
+# it only builds.
 
 on:
-  push:
-    branches: [main]
-    paths: ["docs/**", ".github/workflows/docs.yml"]
   pull_request:
     branches: [main]
     paths: ["docs/**", ".github/workflows/docs.yml"]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -54,11 +55,17 @@ jobs:
 
   deploy:
     name: Deploy
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One deployment at a time across all tags, so the check below and the deployment cannot interleave with those of
+    # another release.
+    concurrency:
+      group: docs-deploy
+      cancel-in-progress: false
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -66,5 +73,24 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
+      # Only the latest release is published, so a rerun for an older tag, or a patch release of an older version,
+      # does not replace the website of a newer one.
+      - name: Check that the tag is the latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          latest="$(gh api "repos/$REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref | ltrimstr("refs/tags/")' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          if [ "$TAG" = "$latest" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$TAG is not the latest release ($latest), so the website is not published."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - id: deployment
+        if: steps.latest.outputs.publish == 'true'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

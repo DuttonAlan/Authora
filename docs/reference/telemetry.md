@@ -110,7 +110,7 @@ The `traceparent`, `tracestate` and `baggage` headers of incoming requests are i
 | Attribute | Value |
 |---|---|
 | `service.name` | `authora`, or `OTEL_SERVICE_NAME` |
-| `service.version` | The version of Authora, e.g. `0.5.0` |
+| `service.version` | The version of Authora, e.g. `0.6.0` |
 | `service.instance.id` | A random Id per process, so the instances of a deployment can be told apart (see [Run several instances](../how-to/run-several-instances.md)) |
 
 `OTEL_RESOURCE_ATTRIBUTES` adds attributes or overrides these.
