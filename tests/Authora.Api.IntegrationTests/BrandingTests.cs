@@ -112,6 +112,58 @@ public sealed class BrandingTests(AuthoraApiFactory factory) : IClassFixture<Aut
     }
 
     [Fact]
+    public async Task DesignAndPattern_AreUsedByThePagesAndTheAdminInterface_UntilSetBack()
+    {
+        using var response = await SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName = "Acme Login",
+            accentColor = "#3451b2",
+            neutralTone = "Cool",
+            cornerStyle = "Rounded",
+            colorScheme = "Light",
+            design = "Box",
+            backgroundPattern = "Grid"
+        }, PermissionNames.Branding.Update);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        using var get = await SendAsync(HttpMethod.Get, "/api/branding", null, PermissionNames.Branding.Read);
+        var branding = await get.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+        Assert.Equal("Box", branding.GetProperty("design").GetString());
+        Assert.Equal("Grid", branding.GetProperty("backgroundPattern").GetString());
+
+        // The pages load the Box stylesheet and name the color scheme the Branding fixed.
+        var login = await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken);
+        Assert.Contains("<html lang=\"en\" data-design=\"box\" data-scheme=\"light\" data-pattern=\"grid\">", login, StringComparison.Ordinal);
+        Assert.Matches("href=\"/css/site-box\\.css\\?v=[^\"]+\"", login);
+
+        // The admin interface reads the design from the stylesheet.
+        var css = await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken);
+        Assert.Contains("--authora-design: box;", css, StringComparison.Ordinal);
+        Assert.Contains("--authora-pattern: grid;", css, StringComparison.Ordinal);
+
+        var audit = await GetLatestEventAsync(AuditEventTypes.Branding.Updated);
+        Assert.Contains("design Box, pattern Grid", audit.Details, StringComparison.Ordinal);
+
+        // Without a design and a pattern, the request sets the default ones again.
+        using var reset = await SendAsync(HttpMethod.Put, "/api/branding", new
+        {
+            productName = "Acme Login",
+            accentColor = "#3451b2",
+            neutralTone = "Cool",
+            cornerStyle = "Rounded",
+            colorScheme = "Light"
+        }, PermissionNames.Branding.Update);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+
+        login = await _client.GetStringAsync("/account/login", TestContext.Current.CancellationToken);
+        Assert.Contains("<html lang=\"en\">", login, StringComparison.Ordinal);
+        Assert.DoesNotContain("site-box.css", login, StringComparison.Ordinal);
+        css = await _client.GetStringAsync("/branding.css", TestContext.Current.CancellationToken);
+        Assert.Contains("--authora-design: default;", css, StringComparison.Ordinal);
+        Assert.Contains("--authora-pattern: none;", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task OrganizationName_ReplacesAuthoraAtTheTop_ButPoweredByAuthoraStays()
     {
         using var update = await UpdateAsync("Acme Corporation", showSignInTarget: true);

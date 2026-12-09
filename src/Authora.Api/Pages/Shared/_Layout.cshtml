@@ -16,9 +16,31 @@
         PageLayout.Split => "layout-split",
         _ => "layout-centered"
     };
+    // The Box design of the Branding (site-box.css). The color scheme it fixes goes along, so the Box colors follow it
+    // instead of the system.
+    var isBoxDesign = branding.Design == PageDesign.Box;
+    // The attributes of <html> for the design, its color scheme and the background pattern. Razor keeps data-*
+    // attributes even when their value is null, so they are only written when they apply; every value is a literal.
+    var htmlAttributes = new List<string>();
+
+    if (isBoxDesign)
+    {
+        htmlAttributes.Add(" data-design=\"box\"");
+        htmlAttributes.Add(branding.ColorScheme switch
+        {
+            ColorScheme.Light => " data-scheme=\"light\"",
+            ColorScheme.Dark => " data-scheme=\"dark\"",
+            _ => string.Empty
+        });
+    }
+
+    if (branding.BackgroundPattern == BackgroundPattern.Grid)
+    {
+        htmlAttributes.Add(" data-pattern=\"grid\"");
+    }
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"@Html.Raw(string.Concat(htmlAttributes))>
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -32,6 +54,10 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @* After site.css, so the colors of the Branding replace its defaults. *@
     <link rel="stylesheet" href="@BrandingEndpoints.GetStylesheetUrl(branding)" />
+    @if (isBoxDesign)
+    {
+        <link rel="stylesheet" href="~/css/site-box.css" asp-append-version="true" />
+    }
     @await RenderSectionAsync("Head", required: false)
     @await RenderSectionAsync("Scripts", required: false)
 </head>

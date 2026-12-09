@@ -390,6 +390,29 @@ strong {
     line-height: 1.15;
 }
 
+/* The background pattern of the Branding, in either design: a faint grid like drafting paper, while
+   <html data-pattern="grid"> (_Layout.cshtml). The line color is set on the body, where /branding.css sets the text
+   color. In the Card layout the background image, if there is one, lies on top of the grid and covers it. */
+html[data-pattern="grid"] :is(.account-shell, .flow-shell) {
+    --grid-line: color-mix(in srgb, var(--text) 5%, transparent);
+    --grid: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+}
+
+html[data-pattern="grid"] :is(.account-shell, .layout-centered, .layout-split) {
+    background-image: var(--grid);
+    background-size: 32px 32px;
+    background-attachment: fixed;
+}
+
+html[data-pattern="grid"] .layout-card {
+    /* Three layers: the image, then the two directions of the grid. */
+    background-image: var(--background-image, none), var(--grid);
+    background-position: center, 0 0, 0 0;
+    background-size: cover, 32px 32px, 32px 32px;
+    background-repeat: no-repeat, repeat, repeat;
+    background-attachment: fixed;
+}
+
 @media (max-width: 899px) {
     .layout-split {
         display: block;

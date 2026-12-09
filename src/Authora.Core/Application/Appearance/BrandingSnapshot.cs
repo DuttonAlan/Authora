@@ -20,6 +20,8 @@ namespace Authora.Core.Application.Appearance;
 /// <param name="CornerStyle">The corners.</param>
 /// <param name="ColorScheme">Light, dark or following the system.</param>
 /// <param name="Layout">The layout of the sign-in pages.</param>
+/// <param name="Design">The design of the admin interface and of the pages.</param>
+/// <param name="BackgroundPattern">The pattern behind the content of the admin interface and of the pages.</param>
 /// <param name="ShowSignInTarget">Whether the sign-in pages name the application the User signs in to.</param>
 /// <param name="PrivacyUrl">The privacy policy linked at the bottom of every page, or null.</param>
 /// <param name="TermsUrl">The terms of use linked at the bottom of every page, or null.</param>
@@ -40,6 +42,8 @@ public sealed record BrandingSnapshot(
     CornerStyle CornerStyle,
     ColorScheme ColorScheme,
     PageLayout Layout,
+    PageDesign Design,
+    BackgroundPattern BackgroundPattern,
     bool ShowSignInTarget,
     string? PrivacyUrl,
     string? TermsUrl,
@@ -83,6 +87,8 @@ public sealed record BrandingSnapshot(
             branding.CornerStyle,
             branding.ColorScheme,
             branding.Layout,
+            branding.Design,
+            branding.BackgroundPattern,
             branding.ShowSignInTarget,
             branding.PrivacyUrl,
             branding.TermsUrl,
@@ -112,6 +118,8 @@ public sealed record BrandingSnapshot(
             branding.CornerStyle,
             branding.ColorScheme,
             branding.Layout,
+            branding.Design,
+            branding.BackgroundPattern,
             branding.ShowSignInTarget,
             branding.PrivacyUrl,
             branding.TermsUrl,

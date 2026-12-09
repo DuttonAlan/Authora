@@ -18,6 +18,8 @@ In the admin interface, open **Settings › Appearance**. The preview on the rig
 | Corners | Sharp, rounded or round. |
 | Light or dark | Follow the system of each User, or always light or always dark. |
 | Layout | For the sign-in, consent and sign-out pages: a centered column; a card on the background image; or split, with the background image (or the accent color and the product name) on the left half. On narrow screens, split shows the column only. The account pages keep their own layout. |
+| Design | For the admin interface and all of these pages: **Default**, with soft cards in the greys and corners above, or **Box**, a technical look with square boxes drawn with thin lines and corner marks on warm paper and numbered labels in a monospace font. Box uses its own greys and square corners, so Greys and Corners do not apply to it; the accent color, light or dark and the layout do. |
+| Background | Behind the content of the admin interface and of all these pages, in either design: plain, or a faint grid of squares like drafting paper. In the card layout a background image covers it. |
 
 The accent color must stay readable: white text on it needs a contrast of at least 4.5:1 (WCAG 2, AA). If you pick a lighter color, the page says so and offers a darker shade of it with one click; the API rejects the lighter color. Authora derives the other shades itself, e.g. the lighter accent for the dark appearance and the color of a hovered button.
 

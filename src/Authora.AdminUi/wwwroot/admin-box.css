@@ -5,9 +5,9 @@
 */
 
 /*
- * The "Box" design: a second look for the admin interface, switched in the toolbar (js/design.js) and only active
+ * The "Box" design of the admin interface, chosen under Settings > Appearance and only active
  * while <html data-design="box">. It replaces the soft cards with a technical, editorial look: warm paper, square
- * boxes drawn with hairlines and corner marks, a faint drafting grid behind the content, numbered mono section labels
+ * boxes drawn with hairlines and corner marks, numbered mono section labels
  * ("01/DIRECTORY") and bracketed panel titles ("[ RECENT EVENTS ]").
  * Every rule is scoped to html[data-design="box"], which is more specific than the :root of admin.css and of
  * /branding.css, so this file only has to name what differs. The accent and the colors of the charts are not
@@ -28,7 +28,6 @@ html[data-design="box"] {
     --shadow: none;
     --shadow-raised: 6px 6px 0 color-mix(in srgb, var(--ink) 14%, transparent);
     --toolbar: var(--sidebar);
-    --grid-line: color-mix(in srgb, var(--text) 4.5%, transparent);
     --radius: 0;
     --radius-sm: 0;
 }
@@ -45,7 +44,6 @@ html[data-design="box"] {
         --line: #2c2b27;
         --line-strong: #4b4940;
         --ink: #ecebe4;
-        --grid-line: color-mix(in srgb, var(--text) 4%, transparent);
     }
 }
 
@@ -67,24 +65,15 @@ html[data-design="box"] {
     }
 }
 
-/* Square everything, except what has to stay round: the spinner, radio buttons and the preview of the sign-in page,
+/* Square everything, except what has to stay round: the spinner, radio buttons, the pictures in the tiles, the accent
+   swatches and the preview of the sign-in page,
    which shows the Branding's own corners. */
-html[data-design="box"] :where(*):not(.spinner, input[type="radio"], .brand-preview-frame, .brand-preview-frame *) {
+html[data-design="box"] :where(*):not(.spinner, input[type="radio"], .brand-preview-frame, .brand-preview-frame *, .tile-visual, .tile-visual *, .tile-check, .accent-swatch) {
     border-radius: 0;
 }
 
 html[data-design="box"] .badge.status::before {
     border-radius: 0;
-}
-
-/* The drafting grid behind the content. */
-html[data-design="box"] body {
-    background-color: var(--bg);
-    background-image:
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 32px 32px;
-    background-attachment: fixed;
 }
 
 html[data-design="box"] h1 {
@@ -298,7 +287,8 @@ html[data-design="box"] fieldset.field legend {
     text-transform: uppercase;
 }
 
-html[data-design="box"] .field label.check {
+html[data-design="box"] .field label.check,
+html[data-design="box"] .field label.tile {
     font-family: inherit;
     font-size: inherit;
     letter-spacing: normal;
@@ -498,28 +488,108 @@ html[data-design="box"] a.bar-list-row:hover {
     background: var(--accent-soft);
 }
 
-/* The switch between the designs in the toolbar. */
 
-.design-switch {
-    display: inline-flex;
-    flex: none;
+/* The Appearance page: numbered steps, swatches that keep their own look, and the save bar. */
+html[data-design="box"] .appearance-form {
+    counter-reset: form-section;
 }
 
-.design-switch::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    border: 1px solid currentColor;
-    border-radius: 50%;
+html[data-design="box"] .form-section {
+    counter-increment: form-section;
+    border-top-style: dashed;
 }
 
-.design-switch[aria-pressed="true"]::before {
-    background: var(--accent);
-    border-color: var(--accent);
+html[data-design="box"] .form-section-head h3 {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
-@media (max-width: 599px) {
-    .design-switch .design-switch-text {
-        display: none;
-    }
+html[data-design="box"] .form-section-head h3::before {
+    content: counter(form-section, decimal-leading-zero) "/ ";
+    color: var(--accent);
+}
+
+html[data-design="box"] button.accent-swatch,
+html[data-design="box"] button.accent-swatch:hover {
+    border-color: var(--surface);
+    box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+html[data-design="box"] button.accent-swatch:hover {
+    transform: scale(1.12);
+}
+
+html[data-design="box"] button.accent-swatch[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px var(--ink);
+}
+
+html[data-design="box"] .savebar {
+    border-top: 1px solid var(--line-strong);
+}
+
+html[data-design="box"] .savebar.dirty {
+    border-top-color: var(--ink);
+}
+
+html[data-design="box"] .tile:hover {
+    border-color: var(--ink);
+}
+
+/*
+ * The preview of the sign-in page under Settings > Appearance, in the Box design while it is chosen there (in either
+ * design of the admin interface): js/views/appearance.js sets the Box greys and square corners and adds this class.
+ */
+.preview-design-box .brand-preview-name,
+.preview-design-box .brand-preview-label,
+.preview-design-box .brand-preview-target-label,
+.preview-design-box .brand-preview-powered {
+    font-family: var(--mono);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.preview-design-box .brand-preview-name {
+    font-size: 12px;
+}
+
+.preview-design-box .brand-preview-label,
+.preview-design-box .brand-preview-target-label {
+    font-size: 10.5px;
+}
+
+.preview-design-box .brand-preview-title {
+    font-size: 22px;
+    letter-spacing: -0.03em;
+}
+
+.preview-design-box .brand-preview-target {
+    border: 1px dashed var(--p-border-strong);
+    background: var(--p-surface);
+}
+
+.preview-design-box .brand-preview-mark {
+    border: 1px solid var(--p-text);
+    font-family: var(--mono);
+}
+
+.preview-design-box .brand-preview-input {
+    border-color: var(--p-border-strong);
+}
+
+.preview-design-box .brand-preview-button {
+    border: 1px solid var(--p-text);
+    background: var(--p-text);
+    color: var(--p-surface);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.preview-design-box.preview-card .brand-preview {
+    border-color: var(--p-border-strong);
+    background: var(--p-surface);
 }
