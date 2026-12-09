@@ -6,8 +6,8 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Application.ExternalSignIn;
-using Authora.Core.Application.ExternalSignIn.Unlink;
 
 using Microsoft.Extensions.Logging;
 
@@ -25,15 +25,15 @@ namespace Authora.Core.Application.Users.RemoveExternalIdentity;
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository for the lock of the User's ways to sign in.</param>
 /// <param name="externalIdentityRepository">An Instance of a IExternalIdentityRepository to remove the link.</param>
-/// <param name="providerRepository">An Instance of a IIdentityProviderRepository to check which links still work.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="auditLog">The audit log to record the removal.</param>
 /// <param name="logger">The Logger to record the removal.</param>
+/// <param name="signInMethodChecker">Checks whether the User has a way to sign in.</param>
 public sealed class RemoveUserExternalIdentityService(
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
     IExternalIdentityRepository externalIdentityRepository,
-    IIdentityProviderRepository providerRepository,
+    SignInMethodChecker signInMethodChecker,
     PrivilegeGuard privilegeGuard,
     IAuditLog auditLog,
     ILogger<RemoveUserExternalIdentityService> logger)
@@ -71,9 +71,9 @@ public sealed class RemoveUserExternalIdentityService(
         var identity = identities.FirstOrDefault(identity => identity.Id == externalIdentityId)
             ?? throw new NotFoundException($"Linked account '{externalIdentityId}' was not found.");
 
-        if (await UnlinkExternalIdentityService.IsLastSignInMethodAsync(user.HasPassword, identities, identity, providerRepository, cancellationToken))
+        if (!await signInMethodChecker.CanSignInAsync(user.Id, exceptIdentityId: identity.Id, cancellationToken: cancellationToken))
         {
-            throw new ConflictException("The User has no password and no other linked account at an enabled provider, so this is their only way to sign in. Set a password first.");
+            throw new ConflictException("This is the only way the User can sign in: they have no usable password, email code or passkey and no other linked account at an enabled provider. Set up another way first, e.g. a password.");
         }
 
         externalIdentityRepository.RemoveIdentities([identity]);

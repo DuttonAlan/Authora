@@ -286,6 +286,12 @@ A User who has enrolled a second factor gets no Session for the password alone. 
 
 Account changes that need a recent authentication (setting up or removing the authenticator app, generating recovery codes, registering, renaming or removing passkeys) send a User who authenticated longer than `Authora:SignIn:RecentAuthenticationWindow` (10 minutes) ago to the sign-in page and back.
 
+The [sign-in policy](../how-to/configure-sign-in.md) decides what `/account/login` offers:
+
+- **Code by email** (`/account/email-code`): 6 digits, 5 attempts, `Authora:SignIn:EmailCodeLifetime`, only in the browser that asked for it. The pages look the same whether or not an account exists. Wrong codes count towards the lockout. The Session records `email`.
+- **Passkey alone**: user verification is required, and the Session records `hwk` or `swk` and `mfa`. A lockout does not apply, because a passkey cannot be guessed.
+- **Code after the password**: for Users without a second factor. The Session records `pwd email`, which is a single factor.
+
 ### Authenticator app and recovery codes
 
 The second factor is an authenticator app with time-based one-time passwords (TOTP, [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238): HMAC-SHA-1, 6 digits, 30-second steps). Users without one sign in with the password alone.

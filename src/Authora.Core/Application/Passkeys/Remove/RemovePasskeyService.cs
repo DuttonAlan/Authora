@@ -6,6 +6,7 @@ using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Mfa;
+using Authora.Core.Application.SignInPolicies;
 
 using Microsoft.Extensions.Logging;
 
@@ -22,6 +23,8 @@ namespace Authora.Core.Application.Passkeys.Remove;
 /// <param name="userRepository">An Instance of a IUserRepository to save the User.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository to serialize changes of the User's second factors.</param>
 /// <param name="passkeyRepository">An Instance of a IPasskeyRepository to remove the passkey.</param>
+/// <param name="policyRepository">Tells whether Users sign in with a passkey alone.</param>
+/// <param name="signInMethodChecker">Keeps the last way to sign in.</param>
 /// <param name="sessionRevoker">Revokes the other Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="timeProvider">The TimeProvider for the revocation time.</param>
 /// <param name="auditLog">The audit log to record the removal.</param>
@@ -31,6 +34,8 @@ public sealed class RemovePasskeyService(
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
     IPasskeyRepository passkeyRepository,
+    ISignInPolicyRepository policyRepository,
+    SignInMethodChecker signInMethodChecker,
     SessionRevoker sessionRevoker,
     TimeProvider timeProvider,
     IAuditLog auditLog,
@@ -70,6 +75,13 @@ public sealed class RemovePasskeyService(
         if (passkey is null)
         {
             return RemovePasskeyResult.NotFound;
+        }
+
+        if (passkey.CanSignIn
+            && (await policyRepository.GetCurrent(cancellationToken)).PasskeyEnabled
+            && !await signInMethodChecker.CanSignInAsync(user.Id, exceptPasskeyId: passkey.Id, cancellationToken: cancellationToken))
+        {
+            return RemovePasskeyResult.LastSignInMethod;
         }
 
         await SecondFactorRemover.RemoveCodesWithLastPasskeyAsync(mfaRepository, passkeyRepository, user.Id, cancellationToken);
@@ -112,6 +124,11 @@ public enum RemovePasskeyResult
     ///     The User has a second factor but did not complete one in the Session, see <see cref="SecondFactorChangeGuard"/>.
     /// </summary>
     StepUpRequired,
+
+    /// <summary>
+    ///     The passkey was kept, because it is the only way the User can sign in.
+    /// </summary>
+    LastSignInMethod,
 
     /// <summary>
     ///     The Session ended in the meantime; the User must sign in again.

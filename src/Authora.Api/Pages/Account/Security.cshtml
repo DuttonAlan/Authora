@@ -123,21 +123,50 @@
     </div>
 
     <ul class="rows">
-        <li class="row">
-            <span class="row-icon"><partial name="_Icon" model="@("key")" /></span>
-            <div class="row-text">
-                <strong id="password">Password</strong>
-                <span class="description">
-                    @(Model.SignInMethods.HasPassword
-                        ? "Changing it signs you out everywhere else."
-                        : "You have no password and sign in with a linked account. A password lets you sign in without it.")
-                </span>
-            </div>
-            <div class="row-aside">
-                <span class="state @(Model.SignInMethods.HasPassword ? "on" : null)">@(Model.SignInMethods.HasPassword ? "Set" : "None")</span>
-                <a class="button small" href="/account/password">@(Model.SignInMethods.HasPassword ? "Change password" : "Set a password")</a>
-            </div>
-        </li>
+        @if (Model.SignInMethods.EmailCodeEnabled)
+        {
+            <li class="row">
+                <span class="row-icon"><partial name="_Icon" model="@("mail")" /></span>
+                <div class="row-text">
+                    <strong>Code by email</strong>
+                    <span class="description">Sign in with a code sent to your confirmed email address.</span>
+                </div>
+                <div class="row-aside">
+                    <a class="button small" href="@Authora.Api.Pages.Account.AccountModel.PagePath">Email address</a>
+                </div>
+            </li>
+        }
+        @if (Model.SignInMethods.PasskeyEnabled)
+        {
+            <li class="row">
+                <span class="row-icon"><partial name="_Icon" model="@("passkey")" /></span>
+                <div class="row-text">
+                    <strong>Passkey</strong>
+                    <span class="description">Sign in with a passkey alone. It counts as both steps.</span>
+                </div>
+                <div class="row-aside">
+                    <a class="button small" href="@Authora.Api.Pages.Account.PasskeysModel.PagePath">Passkeys</a>
+                </div>
+            </li>
+        }
+        @if (Model.SignInMethods.PasswordEnabled)
+        {
+            <li class="row">
+                <span class="row-icon"><partial name="_Icon" model="@("key")" /></span>
+                <div class="row-text">
+                    <strong id="password">Password</strong>
+                    <span class="description">
+                        @(Model.SignInMethods.HasPassword
+                            ? "Changing it signs you out everywhere else."
+                            : "You have no password. With one, you have another way to sign in.")
+                    </span>
+                </div>
+                <div class="row-aside">
+                    <span class="state @(Model.SignInMethods.HasPassword ? "on" : null)">@(Model.SignInMethods.HasPassword ? "Set" : "None")</span>
+                    <a class="button small" href="/account/password">@(Model.SignInMethods.HasPassword ? "Change password" : "Set a password")</a>
+                </div>
+            </li>
+        }
         @if (showLinked)
         {
             <li class="row">

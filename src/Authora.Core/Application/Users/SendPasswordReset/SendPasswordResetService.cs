@@ -33,10 +33,12 @@ namespace Authora.Core.Application.Users.SendPasswordReset;
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
 /// <param name="auditLog">The audit log to record the email.</param>
 /// <param name="logger">The Logger to record the email.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
 public sealed class SendPasswordResetService(
     IUserRepository userRepository,
     EmailTokenIssuer emailTokenIssuer,
     IEmailSender emailSender,
+    ISignInPolicyRepository policyRepository,
     PrivilegeGuard privilegeGuard,
     IOptions<PasswordResetOptions> options,
     IOptions<OAuthOptions> oauthOptions,
@@ -58,6 +60,11 @@ public sealed class SendPasswordResetService(
         if (!emailSender.IsEnabled)
         {
             throw new ConflictException($"Email delivery is not configured ('{EmailOptions.SectionName}:{nameof(EmailOptions.Host)}'), so no reset link can be sent.");
+        }
+
+        if (!(await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled)
+        {
+            throw new ConflictException("Sign-in with a password is turned off. Send a setup link if the User cannot sign in.");
         }
 
         var lifetime = options.Value.LinkLifetime;

@@ -77,17 +77,10 @@
                 {
                     <span class="description">Not confirmed yet.</span>
                 }
-                @if (!profile.HasPassword)
-                {
-                    <span class="description">To change it, <a href="@Authora.Api.Pages.Account.PasswordModel.PagePath">set a password</a> first.</span>
-                }
             </div>
             <div class="row-aside">
                 <span class="state @(profile.EmailVerifiedAt is not null ? "on" : "off")">@(profile.EmailVerifiedAt is not null ? "Confirmed" : "Not confirmed")</span>
-                @if (profile.HasPassword)
-                {
-                    <a class="button small" href="@Authora.Api.Pages.Account.ChangeEmailModel.PagePath">Change email</a>
-                }
+                <a class="button small" href="@Authora.Api.Pages.Account.ChangeEmailModel.PagePath">Change email</a>
             </div>
         </li>
     </ul>

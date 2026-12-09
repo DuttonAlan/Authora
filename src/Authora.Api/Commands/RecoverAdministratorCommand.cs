@@ -41,6 +41,11 @@ internal static class RecoverAdministratorCommand
             var response = await scope.ServiceProvider.GetRequiredService<RecoverAdministratorService>().ExecuteAsync(email);
 
             await output.WriteLineAsync("The second factors of the administrator were removed, and all their sessions ended.");
+            if (response.SignInPolicyChanged)
+            {
+                await output.WriteLineAsync("Sign-in with only a password was turned on for all users, so the administrator can get in. Check the sign-in settings afterwards.");
+            }
+
             await output.WriteLineAsync($"Open this link until {response.ExpiresAt:yyyy-MM-dd HH:mm} UTC to set a new password. It works once:");
             await output.WriteLineAsync(response.Link.AbsoluteUri);
 

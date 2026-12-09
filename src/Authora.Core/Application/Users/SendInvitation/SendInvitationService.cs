@@ -7,6 +7,7 @@ using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Domain.Entities;
 
 namespace Authora.Core.Application.Users.SendInvitation;
@@ -17,9 +18,11 @@ namespace Authora.Core.Application.Users.SendInvitation;
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="invitationSender">Prepares and sends the invitation.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
+/// <param name="signInMethodChecker">Checks whether the User has a way to sign in.</param>
 public sealed class SendInvitationService(
     IUserRepository userRepository,
     InvitationSender invitationSender,
+    SignInMethodChecker signInMethodChecker,
     PrivilegeGuard privilegeGuard)
 {
     /// <summary>
@@ -54,9 +57,10 @@ public sealed class SendInvitationService(
                 throw new ConflictException("The User is deactivated. Activate the User first.");
             }
 
-            if (!user.IsInvitationPending)
+            // Also for a User whose only way to sign in is gone, e.g. after they lost their passkey.
+            if (!user.IsInvitationPending && await signInMethodChecker.CanSignInAsync(user.Id, cancellationToken: cancellationToken))
             {
-                throw new ConflictException("The User already has a password or signed in. Send a password reset link instead.");
+                throw new ConflictException("The User already has a way to sign in. Send a password reset link instead, or remove the passkey they lost first.");
             }
 
             await privilegeGuard.EnsureCanActOnUserAsync(

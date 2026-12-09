@@ -19,11 +19,13 @@ namespace Authora.Core.Application.Users.Create;
 /// <param name="emailVerificationSender">Sends the new User a link to confirm their Email.</param>
 /// <param name="invitationSender">Invites a User created without a password.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
 public sealed class CreateUserService(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
     EmailVerificationSender emailVerificationSender,
     InvitationSender invitationSender,
+    ISignInPolicyRepository policyRepository,
     IAuditLog auditLog)
 {
     /// <summary>
@@ -45,6 +47,11 @@ public sealed class CreateUserService(
         if (request.Password is not null)
         {
             PasswordPolicy.ThrowIfInvalid(request.Password, nameof(request));
+
+            if (!(await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled)
+            {
+                throw new DomainValidationException("Sign-in with a password is turned off. Leave the password out to invite the User by email.");
+            }
         }
         else if (!invitationSender.IsAvailable)
         {

@@ -254,6 +254,23 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions for how Users sign in.
+    /// </summary>
+    public static class SignInPolicy
+    {
+        /// <summary>
+        ///     Read which ways to sign in are on and when a second step is needed.
+        /// </summary>
+        public const string Read = "sign-in-policy.read";
+
+        /// <summary>
+        ///     Change how all Users sign in. It can weaken every account or lock Users out, so only an administrator can
+        ///     grant this Permission.
+        /// </summary>
+        public const string Update = "sign-in-policy.update";
+    }
+
+    /// <summary>
     ///     Permissions for the keys that sign ID Tokens, Logout Tokens and JWT Access Tokens.
     /// </summary>
     public static class SigningKeys
@@ -360,6 +377,8 @@ public static class PermissionNames
         IdentityProviders.Manage,
         Branding.Read,
         Branding.Update,
+        SignInPolicy.Read,
+        SignInPolicy.Update,
         SigningKeys.Read,
         SigningKeys.Rotate,
         Health.Read,

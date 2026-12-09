@@ -21,11 +21,13 @@ namespace Authora.Core.Application.Passkeys.StartRegistration;
 /// <param name="passkeyRepository">An Instance of a IPasskeyRepository to load the passkeys of the User.</param>
 /// <param name="challengeIssuer">Creates the challenge.</param>
 /// <param name="relyingParty">Creates the options.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
 public sealed class StartPasskeyRegistrationService(
     SecondFactorChangeGuard guard,
     IPasskeyRepository passkeyRepository,
     PasskeyChallengeIssuer challengeIssuer,
-    IPasskeyRelyingParty relyingParty)
+    IPasskeyRelyingParty relyingParty,
+    ISignInPolicyRepository policyRepository)
 {
     /// <summary>
     ///     Creates the options to register a passkey.
@@ -56,7 +58,8 @@ public sealed class StartPasskeyRegistrationService(
         }
 
         var challenge = await challengeIssuer.IssueAsync(user.Id, PasskeyCeremony.Registration, cancellationToken);
-        var options = relyingParty.CreateRegistrationOptions(RegistrationRequest.For(user, challenge, passkeys));
+        var forSignIn = (await policyRepository.GetCurrent(cancellationToken)).PasskeyEnabled;
+        var options = relyingParty.CreateRegistrationOptions(RegistrationRequest.For(user, challenge, passkeys, forSignIn));
 
         return new StartPasskeyRegistrationResult(StartPasskeyRegistrationStatus.Started, options);
     }
@@ -100,7 +103,7 @@ public sealed record StartPasskeyRegistrationResult(StartPasskeyRegistrationStat
 /// </summary>
 internal static class RegistrationRequest
 {
-    public static PasskeyRegistrationRequest For(User user, byte[] challenge, IEnumerable<Passkey> existing)
+    public static PasskeyRegistrationRequest For(User user, byte[] challenge, IEnumerable<Passkey> existing, bool forSignIn)
     {
         var displayName = $"{user.FirstName} {user.LastName}".Trim();
 
@@ -109,6 +112,7 @@ internal static class RegistrationRequest
             PasskeyChallengeIssuer.UserHandle(user.Id),
             user.Email,
             displayName.Length == 0 ? user.Email : displayName,
-            [.. existing.Select(passkey => new PasskeyDescriptor(passkey.CredentialId, passkey.TransportList))]);
+            [.. existing.Select(passkey => new PasskeyDescriptor(passkey.CredentialId, passkey.TransportList))],
+            forSignIn);
     }
 }

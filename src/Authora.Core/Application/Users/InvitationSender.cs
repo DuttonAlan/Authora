@@ -24,9 +24,11 @@ namespace Authora.Core.Application.Users;
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
 /// <param name="auditLog">The audit log to record the invitation.</param>
 /// <param name="logger">The Logger to record the invitation.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
 public sealed class InvitationSender(
     EmailTokenIssuer emailTokenIssuer,
     IEmailSender emailSender,
+    ISignInPolicyRepository policyRepository,
     IOptions<InvitationOptions> options,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
@@ -55,7 +57,10 @@ public sealed class InvitationSender(
         var lifetime = options.Value.LinkLifetime;
         var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.Invitation, lifetime, cancellationToken);
 
-        return EmailTemplates.Invitation(user, issuer, InvitationLink.Create(issuer, token), lifetime);
+        // A User who already used their account gets a link to set up another way to sign in, not to choose a password.
+        var withPassword = user.IsInvitationPending && (await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled;
+
+        return EmailTemplates.Invitation(user, issuer, InvitationLink.Create(issuer, token), lifetime, withPassword);
     }
 
     /// <summary>

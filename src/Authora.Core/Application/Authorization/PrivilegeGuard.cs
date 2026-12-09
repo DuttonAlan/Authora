@@ -43,7 +43,8 @@ public sealed class PrivilegeGuard(
     private static readonly Dictionary<string, string> AdministratorOnlyPermissions = new(StringComparer.Ordinal)
     {
         [PermissionNames.Clients.ManageFirstParty] = "a first-party Client gets the codes of any signed-in User without consent",
-        [PermissionNames.Webhooks.Manage] = "a webhook sends audit events to any URL"
+        [PermissionNames.Webhooks.Manage] = "a webhook sends audit events to any URL",
+        [PermissionNames.SignInPolicy.Update] = "the sign-in policy decides how every User signs in"
     };
 
     /// <summary>

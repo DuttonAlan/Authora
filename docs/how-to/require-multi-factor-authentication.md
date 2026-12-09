@@ -29,6 +29,10 @@ From then on, they enter a code of the app after their password. Each code works
 
 Start with the administrators: an administrator account is the most valuable one to protect, and its owners can best help others afterwards.
 
+## Require it for everyone
+
+Open **Security** → **Sign-in** and turn on **Require a second step for everyone**. Users without a second factor set one up at their next sign-in, see [Choose how Users sign in](configure-sign-in.md).
+
 ## Ask Users to add a passkey
 
 A passkey is the stronger second factor: it only works on Authora's own site, so it cannot be phished like a code. On the same account page, Users choose **Add a passkey** and:

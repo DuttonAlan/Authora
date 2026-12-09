@@ -8,6 +8,7 @@ using Authora.Api.RateLimiting;
 using Authora.Core.Application.Account;
 using Authora.Core.Application.Account.RequestPasswordReset;
 using Authora.Core.Application.Email;
+using Authora.Core.Application.SignInPolicies.Get;
 using UserEntity = Authora.Core.Domain.Entities.User;
 
 using Microsoft.AspNetCore.Mvc;
@@ -26,9 +27,11 @@ namespace Authora.Api.Pages.Account;
 /// </remarks>
 /// <param name="requestPasswordResetService">The Service to send the link.</param>
 /// <param name="options">The password reset settings with the lifetime of the link.</param>
+/// <param name="getSignInPolicyService">The Service to get which ways to sign in are on.</param>
 [EnableRateLimiting(RateLimitPolicies.PasswordReset)]
 public sealed class ForgotPasswordModel(
     RequestPasswordResetService requestPasswordResetService,
+    GetSignInPolicyService getSignInPolicyService,
     IOptions<PasswordResetOptions> options) : PageModel
 {
     /// <summary>
@@ -68,9 +71,9 @@ public sealed class ForgotPasswordModel(
     ///     Shows the form.
     /// </summary>
     /// <returns>The page, or 404 Not Found if the reset is not available.</returns>
-    public IActionResult OnGet()
+    public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        return requestPasswordResetService.IsAvailable ? Page() : NotFound();
+        return await IsAvailableAsync(cancellationToken) ? Page() : NotFound();
     }
 
     /// <summary>
@@ -78,9 +81,9 @@ public sealed class ForgotPasswordModel(
     ///     same confirmation either way.
     /// </summary>
     /// <returns>The page with the confirmation or an error, or 404 Not Found if the reset is not available.</returns>
-    public IActionResult OnPost()
+    public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        if (!requestPasswordResetService.IsAvailable)
+        if (!await IsAvailableAsync(cancellationToken))
         {
             return NotFound();
         }
@@ -98,4 +101,7 @@ public sealed class ForgotPasswordModel(
 
         return Page();
     }
+
+    private async Task<bool> IsAvailableAsync(CancellationToken cancellationToken)
+        => requestPasswordResetService.IsAvailable && (await getSignInPolicyService.ExecuteAsync(cancellationToken)).PasswordEnabled;
 }

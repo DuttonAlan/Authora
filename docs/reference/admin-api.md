@@ -13,16 +13,16 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/me` | – | The signed-in User and their Permissions, and `emailEnabled`: whether email delivery is configured. |
+| `GET /api/me` | – | The signed-in User and their Permissions, and `emailEnabled`: whether email delivery is configured, and `passwordEnabled`: whether Users sign in with a password. |
 
 ## Users
 
 | Endpoint | Permission | Description |
 |---|---|---|
 | `GET /api/users` | `users.read` | List; filter by `state` and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword` and `invitationPending`. |
-| `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password), and `invitationPending` (`true` until an invited User has chosen a password). |
+| `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password), and `invitationPending` (`true` until an invited User has chosen a password). `hasSignInMethod` is `false` if the User has no way to sign in under the [sign-in policy](#sign-in-policy); send them a setup link with `POST /api/users/{id}/invitation`. |
 | `POST /api/users` | `users.create` | Create, with `email`, `firstName`, `lastName` and optionally an initial `password` (12 to 128 characters, not a common one). Without `password`, the User is [invited by email](oauth-endpoints.md#invitations) to choose it (`400` if email delivery is not configured). The response has the `id` and `invitationSent`: `true`, `false` if the User was created but the mail server did not accept the email, or `null` with a password. With a password, a verification link is sent in the background (see [Email verification](oauth-endpoints.md#email-verification)). |
-| `POST /api/users/{id}/invitation` | `users.create` | Send the invitation again; earlier ones stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or already has a password or signed in; `502` if the mail server could not be reached or rejected the email. |
+| `POST /api/users/{id}/invitation` | `users.create` | Send the invitation again; earlier ones stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or already has a password or signed in; `502` if the mail server could not be reached or rejected the email. Also sends a setup link to a User who has no way to sign in anymore, e.g. after their passkey was removed. |
 | `PUT /api/users/{id}` | `users.update` | Change Email or name. A different Email is no longer verified and gets a new verification link, or a new invitation if the User is still invited (then `200` with `invitationSent` instead of `204`; after `false`, send it again with `POST /api/users/{id}/invitation`); a change of upper and lower case keeps the verification. |
 | `POST /api/users/{id}/email-verification` | `users.update` | Email the User a link to confirm their address (see [Email verification](configuration.md#email-verification)); earlier links stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or the Email is already verified; `502` if the mail server could not be reached or rejected the email. |
 | `POST /api/users/{id}/email-verified` | `users.update` | Mark the Email as verified without a link, so `email_verified` becomes `true`. Applications may trust a verified Email to belong to the User, so only mark addresses the User is known to own. Open verification links stop working. Idempotent; `409` if the User is deleted. |
@@ -44,10 +44,10 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 | `GET /api/users/{id}/consents` | `users.read` | Consents: the third-party Clients the User approved, with `clientId`, `clientName`, the approved `scopes` (`id`, `name`, `displayName`), `createdAt` and `modifiedAt` (Scopes last added). |
 | `DELETE /api/users/{id}/consents/{clientId}` | `users.manage-access` | Revoke the Consent for a Client and the User's Grants for it, so its tokens for the User stop working and the User is asked again. Idempotent. |
 | `GET /api/users/{id}/mfa` | `users.read` | Multi-factor authentication: `enabled` (the User completes a second factor after the password: they have an authenticator app or a passkey), `authenticatorApp` (`enrolledAt`, `lastUsedAt`; `null` without an app, an unfinished setup does not count), `recoveryCodes` (`remaining`, `total`, `createdAt`, `lastUsedAt`; `null` without codes) and `passkeys`, oldest first (`id`, `name`, `createdAt`, `lastUsedAt`, `isSynced` (may be synced to other devices, records `swk` instead of `hwk`), `aaGuid` (the authenticator model, all zeros if unknown), `transports`; empty without passkeys). Never the secret, the codes, or the credential Ids and public keys of passkeys. |
-| `DELETE /api/users/{id}/mfa` | `users.reset-mfa` | Reset multi-factor authentication, e.g. after the User lost their phone and their recovery codes: removes the authenticator app, the recovery codes and all passkeys, and ends all Sessions and tokens. The password alone then signs the User in until they set up a new second factor. Idempotent; `409` if the User is deleted. See [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md). |
+| `DELETE /api/users/{id}/mfa` | `users.reset-mfa` | Reset multi-factor authentication, e.g. after the User lost their phone and their recovery codes: removes the authenticator app, the recovery codes and all passkeys, and ends all Sessions and tokens. The User then signs in without a second step until they set up a new one; if a passkey was their only way to sign in, send a setup link. Idempotent; `409` if the User is deleted. See [Require multi-factor authentication](../how-to/require-multi-factor-authentication.md). |
 | `DELETE /api/users/{id}/passkeys/{passkeyId}` | `users.reset-mfa` | Remove one passkey, e.g. on a lost security key; the other passkeys and the authenticator app stay. Ends all Sessions and tokens. `404` if the User has no such passkey, `409` if the User is deleted. |
 | `GET /api/users/{id}/external-identities` | `users.read` | Accounts at identity providers linked to the User, in the order they were linked: `id`, `providerId`, `providerName`, `providerSlug`, `isProviderEnabled`, `email` (as the provider reported it when the account was linked; only for display), `createdAt`, `lastUsedAt`. Never the `sub` at the provider. |
-| `DELETE /api/users/{id}/external-identities/{identityId}` | `users.manage-access` | Remove a linked account: the User can no longer sign in through it. Existing Sessions stay; end them with `revoke-sessions` if needed. `404` if the User has no such link; `409` if the User is deleted, or has no password and no other linked account at an enabled provider (set a password or send a reset link first). |
+| `DELETE /api/users/{id}/external-identities/{identityId}` | `users.manage-access` | Remove a linked account: the User can no longer sign in through it. Existing Sessions stay; end them with `revoke-sessions` if needed. `404` if the User has no such link; `409` if the User is deleted, or has no other way to sign in under the sign-in policy (set a password or send a reset link first). |
 
 Every endpoint above that ends Sessions revokes them explicitly, with the Grants approved in them, and notifies their Clients that have a Back-Channel Logout URI (see [Back-channel logout](openid-connect.md#back-channel-logout)).
 
@@ -161,6 +161,18 @@ The appearance of the sign-in, consent and account pages: one for the whole serv
 | `PUT /api/branding/background` | `branding.update` | Set the background image of the `Card` and `Split` layouts, body `{"image": "<Base64>"}`: PNG, JPEG or WebP, at most 1 MiB; `400` for SVG. |
 | `DELETE /api/branding/background` | `branding.update` | Remove the background image; `Split` then shows the accent color. Succeeds also without one. |
 
+## Sign-in policy
+
+How every User signs in, see [Choose how Users sign in](../how-to/configure-sign-in.md).
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/sign-in-policy` | `sign-in-policy.read` | `passwordEnabled` (default `true`), `emailCodeEnabled`, `passkeyEnabled`, `requireMfa`, `emailCodeAfterPassword` (default `false`), `emailEnabled` (whether email delivery is configured) and `modifiedAt`. |
+| `PUT /api/sign-in-policy` | `sign-in-policy.update` | Replace the five settings, all required. `400` if they cannot work: no way to sign in is left, codes without email delivery, `emailCodeAfterPassword` without passwords, or passwords off without email delivery and without an enabled identity provider. `409` if the caller could not sign in anymore. |
+| `POST /api/sign-in-policy/preview` | `sign-in-policy.read` | Same body, saves nothing. Returns `usersWithoutSignIn`: how many active Users could not sign in. Pending invitations do not count. |
+
+While password, email code and passkey are all off, the last enabled identity provider cannot be disabled or deleted (`409`).
+
 ## Signing keys
 
 The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
@@ -214,6 +226,7 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Clients | `clients.read`, `clients.create`, `clients.update`, `clients.delete`, `clients.manage-secrets`, `clients.manage-first-party` |
 | Identity providers | `identity-providers.read`, `identity-providers.manage` |
 | Branding | `branding.read`, `branding.update` |
+| Sign-in policy | `sign-in-policy.read`, `sign-in-policy.update` |
 | Signing keys | `signing-keys.read`, `signing-keys.rotate` |
 | Webhooks | `webhooks.read`, `webhooks.manage` |
 | Health | `health.read` |
@@ -225,14 +238,16 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 
 **`webhooks.manage` sends audit events out.** A webhook sends the events, with the e-mail addresses and IP addresses of their actors, to any URL. Only an administrator can grant it, or assign a Role that has it, and its holder can read every event that a webhook of theirs matches. Give it to administrators only.
 
+**`sign-in-policy.update` decides how everyone signs in.** It can weaken every account, so only an administrator can grant it or assign a Role that has it.
+
 ## Nobody grants more than they hold
 
 A caller who is not an administrator (has no `admin` Role) can never give out more rights than they hold, and can never act on a User who has more rights than they do. "Rights" are the effective Permissions, from direct Roles and Groups.
 
 | Action | Allowed for a caller who is not an administrator, if … |
 |---|---|
-| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has neither `clients.manage-first-party` nor `webhooks.manage`, the caller holds every Permission of the Role, and the rule below holds for the User. |
-| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is neither `clients.manage-first-party` nor `webhooks.manage`. |
+| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `webhooks.manage` and `sign-in-policy.update`, the caller holds every Permission of the Role, and the rule below holds for the User. |
+| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `webhooks.manage` and `sign-in-policy.update`. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |

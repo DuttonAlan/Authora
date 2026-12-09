@@ -42,7 +42,7 @@ Tag values:
 | Tag | Instruments | Values |
 |---|---|---|
 | `result` | `authora.sign_ins` | `succeeded` (a Session started), `failed` (unknown Email, wrong password, a User who cannot sign in, a wrong second factor, a refused sign-up through a provider), `locked_out` (the User is locked out), `pending_second_factor` (the first factor was correct, a second factor follows; its completion counts again as `succeeded`, `failed` or `locked_out`) |
-| `method` | `authora.sign_ins` | `password`, `external` (the first factor) |
+| `method` | `authora.sign_ins` | `password`, `external`, `email_code`, `passkey` (the first factor) |
 | `method` | `authora.second_factors` | `totp`, `recovery_code`, `passkey` |
 | `result` | `authora.second_factors`, `authora.email.sent` | `succeeded`, `failed` |
 | `grant_type` | `authora.tokens.issued` | `authorization_code`, `refresh_token`, `client_credentials` |
@@ -55,7 +55,7 @@ Tag values:
 | `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token`, `dpop_proof` |
 | `policy` | `authora.rate_limit.rejections` | `sign-in`, `external-sign-in`, `token`, `introspection`, `password-reset`, `email-verification`, `audit-export`, see [Rate limits](configuration.md#rate-limits) |
 | `result` | `authora.backchannel_logout.deliveries` | `delivered`, `failed` (retried later), `given_up` (the last attempt failed, or the notification was too old or its URI no longer allowed; recorded as `client.backchannel-logout-failed`), `dropped` (the Client no longer has a Back-Channel Logout URI) |
-| `purpose` | `authora.email.sent` | `password_reset`, `email_verification`, `invitation`, `password_changed`, `password_was_reset`, `email_changed` |
+| `purpose` | `authora.email.sent` | `password_reset`, `email_verification`, `invitation`, `password_changed`, `password_was_reset`, `email_changed`, `sign_in_code` |
 
 ### Built-in meters
 

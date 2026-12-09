@@ -109,7 +109,9 @@ public sealed class CompleteSignInService(
             ? null
             : challenge.AuthenticationMethods.Contains(AuthenticationMethods.Federated, StringComparer.Ordinal)
                 ? AuthoraMetrics.SignInMethods.External
-                : AuthoraMetrics.SignInMethods.Password;
+                : challenge.AuthenticationMethods.Contains(AuthenticationMethods.Password, StringComparer.Ordinal)
+                    ? AuthoraMetrics.SignInMethods.Password
+                    : AuthoraMetrics.SignInMethods.EmailCode;
 
         if (await lockout.IsLockedOutAsync(user, now, cancellationToken))
         {

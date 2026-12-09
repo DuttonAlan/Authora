@@ -82,4 +82,20 @@ public sealed class SignInOptions
     ///     <see cref="MaxRecentAuthenticationWindow"/>.
     /// </summary>
     public TimeSpan RecentAuthenticationWindow { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    ///     How long a code sent by email to sign in works. Defaults to 10 minutes, at least 1 and at most 15 minutes.
+    /// </summary>
+    public TimeSpan EmailCodeLifetime { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    ///     How many codes to sign in a User gets by email per hour, counted separately for browsers in which the User
+    ///     signed in before and for all others. Defaults to 5, at most <see cref="MaxEmailCodesPerHourLimit"/>.
+    /// </summary>
+    public int MaxEmailCodesPerHour { get; set; } = 5;
+
+    /// <summary>
+    ///     Upper limit of <see cref="MaxEmailCodesPerHour"/>.
+    /// </summary>
+    public const int MaxEmailCodesPerHourLimit = 100;
 }

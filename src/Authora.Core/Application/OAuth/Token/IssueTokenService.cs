@@ -12,6 +12,7 @@ using Authora.Core.Application.OAuth.ClientAuthentication;
 using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.OAuth.Resources;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -38,6 +39,7 @@ namespace Authora.Core.Application.OAuth.Token;
 /// <param name="applicationClaimsReader">Reads the <c>roles</c> and <c>groups</c> of the User for JWT Access Tokens.</param>
 /// <param name="idTokenIssuer">The issuer for ID Tokens.</param>
 /// <param name="dpopProofValidator">Checks the DPoP proof (RFC 9449) of the request, to which the tokens are bound.</param>
+/// <param name="secondStepPolicy">Whether multi-factor authentication is required for everyone.</param>
 /// <param name="secretHasher">The hasher to look up codes and tokens.</param>
 /// <param name="timeProvider">The TimeProvider for expiry checks and new tokens.</param>
 /// <param name="auditLog">The audit log to record attacks and tokens of Clients for themselves.</param>
@@ -58,6 +60,7 @@ public sealed class IssueTokenService(
     ApplicationClaimsReader applicationClaimsReader,
     IdTokenIssuer idTokenIssuer,
     DpopProofValidator dpopProofValidator,
+    SecondStepPolicy secondStepPolicy,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
     IAuditLog auditLog,
@@ -369,9 +372,9 @@ public sealed class IssueTokenService(
             throw new OAuthException(OAuthErrors.InvalidGrant, "PKCE is required, but the authorization request contained no code_challenge.");
         }
 
-        // Multi-factor authentication was required for the Client after the code was issued without it.
-        if (client.RequiresMfa
-            && !AuthenticationContextClasses.Satisfies(authorizationCode.AuthenticationMethods, AuthenticationContextClasses.MultiFactor))
+        // Multi-factor authentication was required for the Client or everyone after the code was issued without it.
+        if (!AuthenticationContextClasses.Satisfies(authorizationCode.AuthenticationMethods, AuthenticationContextClasses.MultiFactor)
+            && (client.RequiresMfa || await secondStepPolicy.IsRequiredForEveryoneAsync(cancellationToken)))
         {
             logger.AuthorizationCodeWithoutMfa(authorizationCode.Id, client.Id);
             throw new OAuthException(OAuthErrors.InvalidGrant, "The Client requires multi-factor authentication, but the User signed in without it.");
@@ -578,10 +581,10 @@ public sealed class IssueTokenService(
             throw invalidToken;
         }
 
-        // Multi-factor authentication was required for the Client after the Grant was issued without it. Revoked, not
+        // Multi-factor authentication was required for the Client or everyone after the Grant was issued without it. Revoked, not
         // only refused, so it stays unusable if the requirement is turned off again; the User signs in again with MFA.
-        if (client.RequiresMfa
-            && !AuthenticationContextClasses.Satisfies(grant.AuthenticationMethods, AuthenticationContextClasses.MultiFactor))
+        if (!AuthenticationContextClasses.Satisfies(grant.AuthenticationMethods, AuthenticationContextClasses.MultiFactor)
+            && (client.RequiresMfa || await secondStepPolicy.IsRequiredForEveryoneAsync(cancellationToken)))
         {
             await tokenRepository.RevokeGrant(grant.Id, now, cancellationToken);
             logger.GrantRevokedForMissingMfa(grant.Id, client.Id);

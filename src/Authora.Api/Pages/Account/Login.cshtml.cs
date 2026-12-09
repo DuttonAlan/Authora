@@ -6,20 +6,21 @@ using System.ComponentModel.DataAnnotations;
 
 using Authora.Api.Authentication;
 using Authora.Api.RateLimiting;
-using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.EmailCode;
 using Authora.Core.Application.Account.RequestEmailVerification;
 using Authora.Core.Application.Account.RequestPasswordReset;
 using Authora.Core.Application.Account.SignIn;
-using Authora.Core.Application.Account.SignOut;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.ExternalSignIn.GetProviders;
+using Authora.Core.Application.Passkeys.SignIn;
+using Authora.Core.Application.SignInPolicies.Get;
 using Authora.Core.Application.Users.SetPassword;
 using UserEntity = Authora.Core.Domain.Entities.User;
+using SignInResult = Authora.Core.Application.Account.SignIn.SignInResult;
 
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Options;
 
 namespace Authora.Api.Pages.Account;
 
@@ -28,11 +29,14 @@ namespace Authora.Api.Pages.Account;
 ///     e.g. the pending authorization request.
 /// </summary>
 /// <param name="signInService">The Service to check the credentials and start a Session.</param>
-/// <param name="signOutService">The Service to end the previous Session of the browser.</param>
 /// <param name="requestPasswordResetService">Tells whether the page offers "Forgot password?".</param>
 /// <param name="requestEmailVerificationService">Tells whether the page offers a signed-in User a new email verification link.</param>
 /// <param name="getSignInProvidersService">The Service to list the external identity providers, one button each.</param>
-/// <param name="signInOptions">The sign-in settings with the lifetime of a pending sign-in.</param>
+/// <param name="continuation">Continues the sign-in in the browser.</param>
+/// <param name="getSignInPolicyService">The Service to get which ways to sign in are on.</param>
+/// <param name="passkeySignInService">The Service to sign in with a passkey.</param>
+/// <param name="startPasskeySignInService">The Service to start a sign-in with a passkey.</param>
+/// <param name="requestEmailCodeService">The Service to send a code by email.</param>
 /// <remarks>
 ///     A User who enrolled a second factor is sent on to <see cref="SecondFactorModel"/> after the password, with a
 ///     pending sign-in in its own cookie instead of a Session.
@@ -40,17 +44,40 @@ namespace Authora.Api.Pages.Account;
 [EnableRateLimiting(RateLimitPolicies.SignIn)]
 public sealed class LoginModel(
     SignInService signInService,
-    SignOutService signOutService,
+    RequestEmailCodeService requestEmailCodeService,
+    StartPasskeySignInService startPasskeySignInService,
+    PasskeySignInService passkeySignInService,
+    GetSignInPolicyService getSignInPolicyService,
+    SignInContinuation continuation,
     RequestPasswordResetService requestPasswordResetService,
     RequestEmailVerificationService requestEmailVerificationService,
-    GetSignInProvidersService getSignInProvidersService,
-    IOptions<SignInOptions> signInOptions) : PageModel
+    GetSignInProvidersService getSignInProvidersService) : PageModel
 {
     /// <summary>
     ///     Whether the page links to the "Forgot password?" page: email delivery is configured and the self-service reset
     ///     is enabled.
     /// </summary>
-    public bool CanResetPassword => requestPasswordResetService.IsAvailable;
+    public bool CanResetPassword => OffersPassword && requestPasswordResetService.IsAvailable;
+
+    /// <summary>
+    ///     Whether the page asks for a password.
+    /// </summary>
+    public bool OffersPassword { get; private set; } = true;
+
+    /// <summary>
+    ///     Whether the page offers a code by email instead of the password.
+    /// </summary>
+    public bool OffersEmailCode { get; private set; }
+
+    /// <summary>
+    ///     Whether the page offers to sign in with a passkey alone. Only then it runs a script.
+    /// </summary>
+    public bool OffersPasskey { get; private set; }
+
+    /// <summary>
+    ///     Shown when the passkey was not accepted.
+    /// </summary>
+    public const string PasskeyFailedMessage = "You could not be signed in with this passkey. Try another one, or another way to sign in.";
 
     /// <summary>
     ///     The same message for every failure, so the page does not reveal whether an Email exists.
@@ -125,7 +152,7 @@ public sealed class LoginModel(
     /// <returns>A Task that completes once the page is ready.</returns>
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Providers = await getSignInProvidersService.ExecuteAsync(cancellationToken);
+        await LoadMethodsAsync(cancellationToken);
 
         // Only the page for a signed-in User without a ReturnUrl shows the notice, see Login.cshtml.
         if (IsSignedIn && ReturnUrl is null)
@@ -145,44 +172,81 @@ public sealed class LoginModel(
     {
         if (!ModelState.IsValid)
         {
-            return await FailedAsync(cancellationToken);
+            return await FailedAsync(InvalidCredentialsMessage, cancellationToken);
         }
 
         var result = await signInService.ExecuteAsync(Email, Password, cancellationToken);
 
-        if (result.IsPending)
-        {
-            // No Session yet: the browser keeps its current Session, if any, until the second factor is complete.
-            PendingSignInCookie.Append(Response, result.ChallengeToken!, signInOptions.Value.PendingSignInLifetime);
-
-            return LocalRedirect($"{SecondFactorModel.PagePath}?returnUrl={Uri.EscapeDataString(GetSafeReturnUrl())}");
-        }
-
-        if (!result.Succeeded)
-        {
-            return await FailedAsync(cancellationToken);
-        }
-
-        // A new Session token on every sign-in: the Session of the previous User of this browser ends,
-        // and a token an attacker planted in the browser before the sign-in is never upgraded.
-        await signOutService.ExecuteAsync(SessionCookie.Read(Request), cancellationToken);
-        SessionCookie.Append(Response, result.SessionToken!);
-        PendingSignInCookie.Delete(Response);
-
-        if (result.MustEnrollSecondFactor)
-        {
-            // Multi-factor authentication is required for administrators: set up the factor first, then continue.
-            return LocalRedirect($"{AuthenticatorModel.PagePath}?returnUrl={Uri.EscapeDataString(GetSafeReturnUrl())}");
-        }
-
-        return LocalRedirect(GetSafeReturnUrl());
+        return await continuation.ContinueAsync(this, result, GetSafeReturnUrl(), cancellationToken)
+            ?? await FailedAsync(InvalidCredentialsMessage, cancellationToken);
     }
 
-    private async Task<PageResult> FailedAsync(CancellationToken cancellationToken)
+    /// <summary>
+    ///     Sends a code by email instead of checking a password.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A redirect to the page for the code, also if no code was sent.</returns>
+    public async Task<IActionResult> OnPostEmailCodeAsync(CancellationToken cancellationToken)
+    {
+        // Part of the same form, but not needed.
+        ModelState.Remove(nameof(Password));
+
+        if (!ModelState.IsValid)
+        {
+            return await FailedAsync("Enter your email address.", cancellationToken);
+        }
+
+        return await requestEmailCodeService.ExecuteAsync(Email, cancellationToken) is { } token
+            ? (await continuation.ContinueAsync(this, SignInResult.EmailCodeSent(token), GetSafeReturnUrl(), cancellationToken))!
+            : await FailedAsync("Signing in with a code is turned off.", cancellationToken);
+    }
+
+    /// <summary>
+    ///     Creates the options for the passkey dialog of the browser.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The options as JSON, or 404 if passkey sign-in is turned off.</returns>
+    public async Task<IActionResult> OnPostPasskeyOptionsAsync(CancellationToken cancellationToken)
+    {
+        return await startPasskeySignInService.ExecuteAsync(cancellationToken) is { } options
+            ? Content(options, "application/json")
+            : NotFound();
+    }
+
+    /// <summary>
+    ///     Signs in with the response of the passkey dialog.
+    /// </summary>
+    /// <param name="credential">The response as JSON.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A redirect, or the page with an error.</returns>
+    public async Task<IActionResult> OnPostPasskeyAsync([FromForm] string? credential, CancellationToken cancellationToken)
+    {
+        var result = await passkeySignInService.ExecuteAsync(credential, cancellationToken);
+
+        return await continuation.ContinueAsync(this, result, GetSafeReturnUrl(), cancellationToken)
+            ?? await FailedAsync(PasskeyFailedMessage, cancellationToken);
+    }
+
+    private async Task LoadMethodsAsync(CancellationToken cancellationToken)
+    {
+        var policy = await getSignInPolicyService.ExecuteAsync(cancellationToken);
+
+        OffersPassword = policy.PasswordEnabled;
+        OffersEmailCode = policy.EmailCodeEnabled && policy.EmailEnabled;
+        OffersPasskey = policy.PasskeyEnabled;
+        Providers = await getSignInProvidersService.ExecuteAsync(cancellationToken);
+
+        if (OffersPasskey)
+        {
+            Response.Headers.ContentSecurityPolicy = SecurityHeadersPageFilter.ScriptContentSecurityPolicy;
+        }
+    }
+
+    private async Task<PageResult> FailedAsync(string message, CancellationToken cancellationToken)
     {
         Password = string.Empty;
-        ErrorMessage = InvalidCredentialsMessage;
-        Providers = await getSignInProvidersService.ExecuteAsync(cancellationToken);
+        ErrorMessage = message;
+        await LoadMethodsAsync(cancellationToken);
 
         return Page();
     }

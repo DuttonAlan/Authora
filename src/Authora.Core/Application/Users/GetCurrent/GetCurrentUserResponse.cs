@@ -15,10 +15,12 @@ namespace Authora.Core.Application.Users.GetCurrent;
 ///     Names of the Permissions of the User, ordered by Name. The administrator Role has all Permissions.
 /// </param>
 /// <param name="EmailEnabled" example="true">Whether email delivery is configured, so Users can be invited by email.</param>
+/// <param name="PasswordEnabled" example="true">Whether Users sign in with a password, so the admin interface can offer to set one.</param>
 public sealed record GetCurrentUserResponse(
     Guid Id,
     string Email,
     string FirstName,
     string LastName,
     IReadOnlyList<string> Permissions,
-    bool EmailEnabled);
+    bool EmailEnabled,
+    bool PasswordEnabled);

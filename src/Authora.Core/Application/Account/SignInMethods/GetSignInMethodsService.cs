@@ -12,9 +12,13 @@ namespace Authora.Core.Application.Account.SignInMethods;
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="externalIdentityRepository">An Instance of a IExternalIdentityRepository to count the linked accounts.</param>
+/// <param name="emailSender">Tells whether emails can be sent.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
 public sealed class GetSignInMethodsService(
     IUserRepository userRepository,
-    IExternalIdentityRepository externalIdentityRepository)
+    IExternalIdentityRepository externalIdentityRepository,
+    ISignInPolicyRepository policyRepository,
+    IEmailSender emailSender)
 {
     /// <summary>
     ///     Gets the ways the User can sign in.
@@ -33,7 +37,23 @@ public sealed class GetSignInMethodsService(
 
         var identities = await externalIdentityRepository.GetIdentitiesOfUser(userId, cancellationToken);
 
-        return new SignInMethodsResponse(user.HasPassword, identities.Count);
+        var policy = await policyRepository.GetCurrent(cancellationToken);
+
+        // Without the linked account if there is only one; with several, any of them can be unlinked.
+        var canSignInWithoutOne = await policyRepository.CanUserSignIn(
+            userId,
+            policy,
+            emailSender.IsEnabled,
+            exceptIdentityId: identities.Count == 1 ? identities[0].Id : null,
+            cancellationToken: cancellationToken);
+
+        return new SignInMethodsResponse(user.HasPassword, identities.Count)
+        {
+            PasswordEnabled = policy.PasswordEnabled,
+            EmailCodeEnabled = policy.EmailCodeEnabled && emailSender.IsEnabled,
+            PasskeyEnabled = policy.PasskeyEnabled,
+            IsLastLinkedAccountRequired = identities.Count <= 1 && !canSignInWithoutOne
+        };
     }
 }
 
@@ -47,5 +67,25 @@ public sealed record SignInMethodsResponse(bool HasPassword, int LinkedAccounts)
     /// <summary>
     ///     Whether removing a linked account would leave the User without a way to sign in.
     /// </summary>
-    public bool IsLastLinkedAccountRequired => !HasPassword && LinkedAccounts <= 1;
+    public bool IsLastLinkedAccountRequired { get; init; }
+
+    /// <summary>
+    ///     Whether Users sign in with a password.
+    /// </summary>
+    public bool PasswordEnabled { get; init; } = true;
+
+    /// <summary>
+    ///     Whether Users sign in with a code sent by email.
+    /// </summary>
+    public bool EmailCodeEnabled { get; init; }
+
+    /// <summary>
+    ///     Whether Users sign in with a passkey alone.
+    /// </summary>
+    public bool PasskeyEnabled { get; init; }
+
+    /// <summary>
+    ///     Whether the User confirms sensitive changes with their password. Others need a recent sign-in instead.
+    /// </summary>
+    public bool ConfirmsWithPassword => HasPassword && PasswordEnabled;
 }

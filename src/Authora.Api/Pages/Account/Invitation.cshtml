@@ -23,28 +23,42 @@ else
 
     @if (Model.Email is not null)
     {
-        <p>Choose a password for <strong>@Model.Email</strong>.</p>
+        @if (Model.OffersPassword)
+        {
+            <p>Choose a password for <strong>@Model.Email</strong>.</p>
 
-        @* Posted to the page without the token in the URL; the hidden field carries it. *@
-        <form method="post" action="@InvitationLink.PagePath" asp-antiforgery="true">
-            <input type="hidden" name="@InvitationLink.TokenParameter" value="@Model.Token" />
+            @* Posted to the page without the token in the URL; the hidden field carries it. *@
+            <form method="post" action="@InvitationLink.PagePath" asp-antiforgery="true">
+                <input type="hidden" name="@InvitationLink.TokenParameter" value="@Model.Token" />
 
-            @* Lets password managers save the password with the right account. *@
-            <input type="email" value="@Model.Email" autocomplete="username" readonly hidden />
+                @* Lets password managers save the password with the right account. *@
+                <input type="email" value="@Model.Email" autocomplete="username" readonly hidden />
 
-            <label asp-for="NewPassword">Password</label>
-            <input asp-for="NewPassword" type="password" autocomplete="new-password" required autofocus
-                   minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" aria-describedby="new-password-hint" />
-            <p class="muted hint" id="new-password-hint">@PasswordPolicy.MinLength to @PasswordPolicy.MaxLength characters. A few unrelated words make a strong password.</p>
+                <label asp-for="NewPassword">Password</label>
+                <input asp-for="NewPassword" type="password" autocomplete="new-password" required autofocus
+                       minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" aria-describedby="new-password-hint" />
+                <p class="muted hint" id="new-password-hint">@PasswordPolicy.MinLength to @PasswordPolicy.MaxLength characters. A few unrelated words make a strong password.</p>
 
-            <label asp-for="ConfirmPassword">Repeat the password</label>
-            <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" required
-                   minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" />
+                <label asp-for="ConfirmPassword">Repeat the password</label>
+                <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" required
+                       minlength="@PasswordPolicy.MinLength" maxlength="@PasswordPolicy.MaxLength" />
 
-            <div class="actions">
-                <button type="submit" class="primary">Set password</button>
-            </div>
-        </form>
+                <div class="actions">
+                    <button type="submit" class="primary">Set password</button>
+                </div>
+            </form>
+        }
+
+        @if (Model.OffersNoPassword)
+        {
+            <form method="post" action="@InvitationLink.PagePath?handler=Continue" asp-antiforgery="true">
+                <input type="hidden" name="@InvitationLink.TokenParameter" value="@Model.Token" />
+                <p>@(Model.OffersPassword ? "Or continue without a password, and" : "Continue as " + Model.Email + " and") set up how you sign in.</p>
+                <div class="actions">
+                    <button type="submit" class="@(Model.OffersPassword ? null : "primary")">@(Model.OffersPassword ? "Continue without a password" : "Continue")</button>
+                </div>
+            </form>
+        }
     }
     else
     {

@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.SignInPolicies;
 
 using Microsoft.Extensions.Logging;
 
@@ -16,8 +17,12 @@ namespace Authora.Core.Application.IdentityProviders.Delete;
 /// <param name="providerRepository">An Instance of a IIdentityProviderRepository to delete the provider.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the deletion.</param>
+/// <param name="removalGuard">Keeps the last way to sign in.</param>
+/// <param name="userRepository">The repository with the lock that a change of the sign-in policy holds as well.</param>
 public sealed class DeleteIdentityProviderService(
     IIdentityProviderRepository providerRepository,
+    IUserRepository userRepository,
+    ProviderRemovalGuard removalGuard,
     IAuditLog auditLog,
     ILogger<DeleteIdentityProviderService> logger)
 {
@@ -37,6 +42,11 @@ public sealed class DeleteIdentityProviderService(
             return;
         }
 
+        // Held until the deletion is saved, see ProviderRemovalGuard.
+        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+
+        await removalGuard.EnsureNotLastMethodAsync(provider.Id, cancellationToken);
+
         var linked = await providerRepository.CountExternalIdentities(provider.Id, cancellationToken);
 
         if (linked > 0)
@@ -52,6 +62,7 @@ public sealed class DeleteIdentityProviderService(
 
         // Throws a ConflictException if an identity was linked in the meantime; the database refuses the deletion.
         await providerRepository.DeleteProvider(provider, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         logger.IdentityProviderDeleted(provider.Id, provider.Slug);
     }

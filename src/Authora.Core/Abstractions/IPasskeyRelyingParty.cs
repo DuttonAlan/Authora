@@ -24,12 +24,16 @@ public interface IPasskeyRelyingParty
     public string CreateRegistrationOptions(PasskeyRegistrationRequest request);
 
     /// <summary>
-    ///     Creates the options to sign in with one of the given passkeys, user verification preferred.
+    ///     Creates the options to sign in with one of the given passkeys.
     /// </summary>
     /// <param name="challenge">The challenge.</param>
-    /// <param name="allowedCredentials">The passkeys of the User.</param>
+    /// <param name="allowedCredentials">The passkeys of the User, or none to let the browser offer every passkey it has for this site.</param>
+    /// <param name="requireUserVerification">Whether the authenticator must verify the User, e.g. with a PIN or fingerprint. Preferred otherwise.</param>
     /// <returns>The <c>PublicKeyCredentialRequestOptions</c> as JSON.</returns>
-    public string CreateAuthenticationOptions(byte[] challenge, IReadOnlyList<PasskeyDescriptor> allowedCredentials);
+    public string CreateAuthenticationOptions(
+        byte[] challenge,
+        IReadOnlyList<PasskeyDescriptor> allowedCredentials,
+        bool requireUserVerification = false);
 
     /// <summary>
     ///     Reads the challenge and the credential Id from a response, without verifying anything, to look up the
@@ -80,12 +84,14 @@ public sealed record PasskeyDescriptor(byte[] CredentialId, IReadOnlyList<string
 /// <param name="UserName">The name the authenticator shows, the Email of the User.</param>
 /// <param name="UserDisplayName">The display name the authenticator shows.</param>
 /// <param name="ExcludeCredentials">The passkeys the User already registered.</param>
+/// <param name="ForSignIn">Whether the passkey must work for a sign-in without Email and password: stored by the authenticator, with user verification.</param>
 public sealed record PasskeyRegistrationRequest(
     byte[] Challenge,
     byte[] UserHandle,
     string UserName,
     string UserDisplayName,
-    IReadOnlyList<PasskeyDescriptor> ExcludeCredentials);
+    IReadOnlyList<PasskeyDescriptor> ExcludeCredentials,
+    bool ForSignIn = false);
 
 /// <summary>
 ///     A sign-in with a stored passkey.
@@ -95,12 +101,14 @@ public sealed record PasskeyRegistrationRequest(
 /// <param name="CredentialId">The credential Id of the stored passkey.</param>
 /// <param name="PublicKey">The COSE-encoded public key of the stored passkey.</param>
 /// <param name="SignCount">The signature counter stored for the passkey.</param>
+/// <param name="RequireUserVerification">Whether the authenticator must have verified the User.</param>
 public sealed record PasskeyAuthenticationRequest(
     byte[] Challenge,
     byte[] UserHandle,
     byte[] CredentialId,
     byte[] PublicKey,
-    uint SignCount);
+    uint SignCount,
+    bool RequireUserVerification = false);
 
 /// <summary>
 ///     What <see cref="IPasskeyRelyingParty.ReadResponse"/> found in a response.

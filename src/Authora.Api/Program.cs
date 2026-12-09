@@ -207,6 +207,7 @@ builder.Services.AddScoped<IAuthorizationHandler, AdministratorMfaHandler>();
 builder.Services.AddRateLimiter(options => options.AddAuthoraPolicies());
 
 builder.Services.AddScoped<SignInTargetReader>();
+builder.Services.AddScoped<Authora.Api.Pages.Account.SignInContinuation>();
 
 // CORS only for the endpoints Clients call from a browser, see OAuthCorsPolicyProvider. Replaces the default provider,
 // which AddControllers already registered.

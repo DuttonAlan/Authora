@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
+using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 
 using Microsoft.Extensions.Logging;
@@ -72,14 +73,64 @@ public sealed class PasskeyVerifier(
             return await RejectAsync(userId, "Not a passkey of the User", cancellationToken);
         }
 
+        return await VerifyAsync(passkey, response, responseJson!, forSignIn: false, cancellationToken);
+    }
+
+    /// <summary>
+    ///     Checks the response of a sign-in with a passkey alone and records its use if it is valid. The passkey names
+    ///     the User, and the authenticator must have verified them.
+    /// </summary>
+    /// <param name="responseJson">The response of <c>navigator.credentials.get</c> as JSON.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The passkey, or null if the response is not valid.</returns>
+    public async Task<Passkey?> VerifySignInAsync(string? responseJson, CancellationToken cancellationToken = default)
+    {
+        var response = relyingParty.ReadResponse(responseJson);
+
+        if (response is null)
+        {
+            await RejectAsync(userId: null, "Malformed response", cancellationToken);
+
+            return null;
+        }
+
+        if (!await challengeIssuer.TryConsumeForSignInAsync(response.Challenge, cancellationToken))
+        {
+            await RejectAsync(userId: null, "Unknown, used or expired challenge", cancellationToken);
+
+            return null;
+        }
+
+        var passkey = await passkeyRepository.FindPasskeyByCredentialId(response.CredentialId, cancellationToken);
+
+        if (passkey is null)
+        {
+            await RejectAsync(userId: null, "Unknown passkey", cancellationToken);
+
+            return null;
+        }
+
+        return await VerifyAsync(passkey, response, responseJson!, forSignIn: true, cancellationToken) is null ? null : passkey;
+    }
+
+    private async Task<string?> VerifyAsync(
+        Passkey passkey,
+        PasskeyClientResponse response,
+        string responseJson,
+        bool forSignIn,
+        CancellationToken cancellationToken)
+    {
+        var userId = passkey.UserId;
+
         var verification = await relyingParty.VerifyAuthenticationAsync(
-            responseJson!,
+            responseJson,
             new PasskeyAuthenticationRequest(
                 response.Challenge,
                 PasskeyChallengeIssuer.UserHandle(userId),
                 passkey.CredentialId,
                 passkey.PublicKey,
-                (uint)passkey.SignCount),
+                (uint)passkey.SignCount,
+                RequireUserVerification: forSignIn),
             cancellationToken);
 
         // Also checked here, whatever the library does: a counter that did not increase may come from a clone.
@@ -106,7 +157,7 @@ public sealed class PasskeyVerifier(
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
         // Atomic: of two responses with the same counter, only one gets past this.
-        if (!await passkeyRepository.TryRecordUse(passkey.Id, verification.SignCount, verification.IsBackedUp, now, cancellationToken))
+        if (!await passkeyRepository.TryRecordUse(passkey.Id, verification.SignCount, verification.IsBackedUp, now, forSignIn, cancellationToken))
         {
             return await RejectAsync(
                 userId,
@@ -124,11 +175,13 @@ public sealed class PasskeyVerifier(
         return method;
     }
 
-    private async Task<string?> RejectAsync(Guid userId, string reason, CancellationToken cancellationToken)
+    private async Task<string?> RejectAsync(Guid? userId, string reason, CancellationToken cancellationToken)
     {
         logger.PasskeyRejected(userId, reason);
 
-        var entry = AuditEntry.ForUser(AuditEventTypes.Passkeys.Failed, userId, reason);
+        var entry = userId is { } id
+            ? AuditEntry.ForUser(AuditEventTypes.Passkeys.Failed, id, reason)
+            : new AuditEntry(AuditEventTypes.Passkeys.Failed, Details: reason);
         await auditLog.RecordNowAsync(entry with { Outcome = AuditOutcome.Failed }, cancellationToken);
 
         return null;

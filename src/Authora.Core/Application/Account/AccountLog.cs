@@ -81,7 +81,7 @@ internal static partial class AccountLog
     [LoggerMessage(EventId = 5023, Level = LogLevel.Information, Message = "User {UserId} completed {Method} for Session {SessionId}, which got a new token.")]
     public static partial void SteppedUp(this ILogger logger, Guid userId, Guid sessionId, string method);
 
-    [LoggerMessage(EventId = 5024, Level = LogLevel.Information, Message = "User {UserId} holds a Permission and must set up a second factor, because multi-factor authentication is required for administrators.")]
+    [LoggerMessage(EventId = 5024, Level = LogLevel.Information, Message = "User {UserId} must set up a second factor, because multi-factor authentication is required for administrators or for everyone.")]
     public static partial void SecondFactorEnrollmentRequired(this ILogger logger, Guid userId);
 
     [LoggerMessage(EventId = 5025, Level = LogLevel.Information, Message = "User {UserId} asked for a new email verification link, which was sent.")]
@@ -110,4 +110,13 @@ internal static partial class AccountLog
 
     [LoggerMessage(EventId = 5033, Level = LogLevel.Warning, Message = "An invitation was not accepted: {Reason}.")]
     public static partial void InvitationRejected(this ILogger logger, string reason);
+
+    [LoggerMessage(EventId = 5034, Level = LogLevel.Information, Message = "A code to sign in was sent to User {UserId} by email.")]
+    public static partial void SignInCodeSent(this ILogger logger, Guid userId);
+
+    [LoggerMessage(EventId = 5035, Level = LogLevel.Warning, Message = "No code to sign in was sent to User {UserId}: {Reason}.")]
+    public static partial void SignInCodeNotSent(this ILogger logger, Guid? userId, string reason);
+
+    [LoggerMessage(EventId = 5036, Level = LogLevel.Information, Message = "User {UserId} used their invitation or setup link to continue without a password.")]
+    public static partial void SetupLinkUsed(this ILogger logger, Guid userId);
 }

@@ -87,7 +87,10 @@ public sealed class SecurityModel(
         ExternalAccounts = await getExternalIdentitiesService.ExecuteAsync(userId, cancellationToken);
         SignInMethods = await getSignInMethodsService.ExecuteAsync(userId, cancellationToken);
 
-        AuthenticationMethods = [.. User.FindAll(SessionClaimTypes.AuthenticationMethod).Select(claim => DisplayName(claim.Value))];
+        // "mfa" only says that the passkey counted as both steps.
+        AuthenticationMethods = [.. User.FindAll(SessionClaimTypes.AuthenticationMethod)
+            .Where(claim => claim.Value != Core.Domain.AuthenticationMethods.MultiFactor)
+            .Select(claim => DisplayName(claim.Value))];
     }
 
     private string DisplayName(string method)
@@ -95,6 +98,11 @@ public sealed class SecurityModel(
         if (method == Core.Domain.AuthenticationMethods.Password)
         {
             return "Password";
+        }
+
+        if (method == Core.Domain.AuthenticationMethods.EmailCode)
+        {
+            return "Email";
         }
 
         if (method == Core.Domain.AuthenticationMethods.Federated)

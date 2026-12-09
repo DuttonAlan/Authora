@@ -32,12 +32,14 @@ namespace Authora.Core.Application.Passkeys.Register;
 /// <param name="timeProvider">The TimeProvider for the creation time.</param>
 /// <param name="auditLog">The audit log to record the registration.</param>
 /// <param name="logger">The Logger to record the registration.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
 public sealed class RegisterPasskeyService(
     SecondFactorChangeGuard guard,
     IMfaRepository mfaRepository,
     IPasskeyRepository passkeyRepository,
     PasskeyChallengeIssuer challengeIssuer,
     IPasskeyRelyingParty relyingParty,
+    ISignInPolicyRepository policyRepository,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
     IAuditLog auditLog,
@@ -85,9 +87,10 @@ public sealed class RegisterPasskeyService(
 
         var existing = await passkeyRepository.GetPasskeys(user.Id, cancellationToken);
 
+        var forSignIn = (await policyRepository.GetCurrent(cancellationToken)).PasskeyEnabled;
         var verification = await relyingParty.VerifyRegistrationAsync(
             request.ResponseJson!,
-            RegistrationRequest.For(user, response.Challenge, existing),
+            RegistrationRequest.For(user, response.Challenge, existing, forSignIn),
             cancellationToken);
 
         if (verification.Credential is not { } credential)
@@ -139,7 +142,8 @@ public sealed class RegisterPasskeyService(
             credential.Transports,
             credential.IsBackupEligible,
             credential.IsBackedUp,
-            now);
+            now,
+            forSignIn);
 
         passkeyRepository.AddPasskey(passkey);
 

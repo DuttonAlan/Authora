@@ -85,6 +85,10 @@ How Authora talks to external OpenID Connect providers. The providers themselves
 | `Authora:SignIn:LockoutDuration` | `00:15:00` | at most 1 hour | How long a User stays locked out. Kept short, because anyone who knows an Email can trigger a lockout. |
 | `Authora:SignIn:PendingSignInLifetime` | `00:05:00` | greater than 0, at most 15 minutes | How long a User with a second factor has after the password to complete it, before signing in starts over. |
 | `Authora:SignIn:RecentAuthenticationWindow` | `00:10:00` | greater than 0, at most 1 hour | How long after authenticating a User may make sensitive changes to their account, such as setting up or removing the authenticator app or generating recovery codes, before being asked to sign in again. |
+| `Authora:SignIn:EmailCodeLifetime` | `00:10:00` | 1 to 15 minutes | How long a code sent by email to sign in works. It can be tried 5 times. |
+| `Authora:SignIn:MaxEmailCodesPerHour` | `5` | 1 to 100 | Codes to sign in that a User gets by email per hour, counted separately for browsers in which they signed in before and for all others. |
+
+Which ways to sign in are on is set in the admin interface, not here, see [Choose how Users sign in](../how-to/configure-sign-in.md).
 
 ## Multi-factor authentication
 

@@ -555,6 +555,61 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("consents", "auth");
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.EmailSignInCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsAfterPassword")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsKnownBrowser")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<Guid?>("SecurityStamp")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("email_sign_in_codes", "auth");
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.EmailToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -888,6 +943,9 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AaGuid")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("CanSignIn")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -958,7 +1016,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
@@ -1272,6 +1330,40 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("sign_in_challenges", "auth");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.SignInPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("EmailCodeAfterPassword")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EmailCodeEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("PasskeyEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("PasswordEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RequireMfa")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("sign_in_policy", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_sign_in_policy_singleton", "\"Id\" = '00000000-0000-0000-0000-000000000001'");
+                        });
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.TotpAuthenticator", b =>
@@ -1804,6 +1896,14 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.Navigation("Client");
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.EmailSignInCode", b =>
+                {
+                    b.HasOne("Authora.Core.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.EmailToken", b =>
                 {
                     b.HasOne("Authora.Core.Domain.Entities.User", null)
@@ -1865,8 +1965,7 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.HasOne("Authora.Core.Domain.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.PushedAuthorizationRequest", b =>

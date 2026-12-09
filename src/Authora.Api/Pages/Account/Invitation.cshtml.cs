@@ -10,6 +10,7 @@ using Authora.Core.Application.Account.AcceptInvitation;
 using Authora.Core.Application.Account.RequestPasswordReset;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.SignInPolicies.Get;
 using Authora.Core.Application.Users.SetPassword;
 using Authora.Core.Domain.Exceptions;
 
@@ -28,10 +29,14 @@ namespace Authora.Api.Pages.Account;
 /// </remarks>
 /// <param name="acceptInvitationService">The Service to check the link and set the password.</param>
 /// <param name="requestPasswordResetService">Tells whether the User can request a link themselves.</param>
+/// <param name="continuation">Continues the sign-in in the browser.</param>
+/// <param name="getSignInPolicyService">The Service to get which ways to sign in are on.</param>
 [EnableRateLimiting(RateLimitPolicies.PasswordReset)]
 public sealed class InvitationModel(
     AcceptInvitationService acceptInvitationService,
-    RequestPasswordResetService requestPasswordResetService) : PageModel
+    RequestPasswordResetService requestPasswordResetService,
+    GetSignInPolicyService getSignInPolicyService,
+    SignInContinuation continuation) : PageModel
 {
     /// <summary>
     ///     The message for a link that does not work.
@@ -41,7 +46,7 @@ public sealed class InvitationModel(
     /// <summary>
     ///     The message when the User was changed at the same time.
     /// </summary>
-    public const string ConflictMessage = "Your account was changed at the same time, so the password was not set. Please try again.";
+    public const string ConflictMessage = "Your account was changed at the same time, so nothing was saved. Please try again.";
 
     /// <summary>
     ///     The one-time token from the link. Kept in the form, so it is sent again with the password.
@@ -85,7 +90,17 @@ public sealed class InvitationModel(
     /// <summary>
     ///     Whether the User can request a link on the "Forgot password?" page.
     /// </summary>
-    public bool CanRequestLink => requestPasswordResetService.IsAvailable;
+    public bool CanRequestLink => OffersPassword && requestPasswordResetService.IsAvailable;
+
+    /// <summary>
+    ///     Whether the User can choose a password.
+    /// </summary>
+    public bool OffersPassword { get; private set; } = true;
+
+    /// <summary>
+    ///     Whether the User can continue without a password.
+    /// </summary>
+    public bool OffersNoPassword { get; private set; }
 
     /// <summary>
     ///     Shows the form if the link works.
@@ -128,9 +143,48 @@ public sealed class InvitationModel(
         return Page();
     }
 
+    /// <summary>
+    ///     Accepts the link without a password, signs the User in and lets them set up how they sign in from now on.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>A redirect, or the page with an error.</returns>
+    public async Task<IActionResult> OnPostContinueAsync(CancellationToken cancellationToken)
+    {
+        var policy = await getSignInPolicyService.ExecuteAsync(cancellationToken);
+
+        if (!AllowsNoPassword(policy))
+        {
+            return await ShowFormAsync(null, cancellationToken);
+        }
+
+        var next = policy.PasskeyEnabled
+            ? PasskeysModel.PagePath
+            : policy.EmailCodeEnabled ? AccountModel.PagePath : ExternalAccountsModel.PagePath;
+
+        try
+        {
+            var result = await acceptInvitationService.ContinueWithoutPasswordAsync(Token, cancellationToken);
+
+            return await continuation.ContinueAsync(this, result, next, cancellationToken)
+                ?? await ShowFormAsync(null, cancellationToken);
+        }
+        catch (ConflictException)
+        {
+            return await ShowFormAsync(ConflictMessage, cancellationToken);
+        }
+    }
+
+    // With only passwords on, a User without one could not sign in again.
+    private static bool AllowsNoPassword(SignInPolicyResponse policy)
+        => policy.PasskeyEnabled || policy.EmailCodeEnabled || !policy.PasswordEnabled;
+
     // Invalid input and conflicts do not use up the link, so the form stays as long as the link works.
     private async Task<IActionResult> ShowFormAsync(string? error, CancellationToken cancellationToken)
     {
+        var policy = await getSignInPolicyService.ExecuteAsync(cancellationToken);
+
+        OffersPassword = policy.PasswordEnabled;
+        OffersNoPassword = AllowsNoPassword(policy);
         Email = (await acceptInvitationService.GetInvitedUserAsync(Token, cancellationToken))?.Email;
         ErrorMessage = Email is null ? InvalidLinkMessage : error;
 

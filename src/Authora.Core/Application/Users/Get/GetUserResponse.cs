@@ -24,6 +24,7 @@ namespace Authora.Core.Application.Users.Get;
 /// <param name="CreatedAt">Point in time (UTC) when the User was created.</param>
 /// <param name="ModifiedAt">Point in time (UTC) when the User was last modified, or null if it was never modified.</param>
 /// <param name="Roles">Roles assigned to the User directly. The Roles the User has through Groups are returned by <c>GET /api/users/{id}/roles</c>.</param>
+/// <param name="HasSignInMethod" example="true">Whether the User has a way to sign in under the current sign-in policy. If not, send them a setup link.</param>
 public sealed record GetUserResponse(
     Guid Id,
     string Email,
@@ -31,6 +32,7 @@ public sealed record GetUserResponse(
     DateTime? EmailVerifiedAt,
     bool HasPassword,
     bool InvitationPending,
+    bool HasSignInMethod,
     string FirstName,
     string LastName,
     UserState State,

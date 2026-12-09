@@ -56,6 +56,11 @@ public sealed class SoftwareAuthenticator : IDisposable
     public bool Counts { get; init; } = true;
 
     /// <summary>
+    ///     Whether the authenticator verifies its owner, e.g. with a PIN.
+    /// </summary>
+    public bool VerifiesUser { get; set; } = true;
+
+    /// <summary>
     ///     Whether the passkey may be synced (the BE and BS flags).
     /// </summary>
     public bool Synced { get; init; }
@@ -154,7 +159,7 @@ public sealed class SoftwareAuthenticator : IDisposable
             SignCount++;
         }
 
-        var flags = (byte)(UserPresent | UserVerified | extraFlags | (Synced ? BackupEligible | BackedUp : 0));
+        var flags = (byte)(UserPresent | (VerifiesUser ? UserVerified : 0) | extraFlags | (Synced ? BackupEligible | BackedUp : 0));
 
         var data = new List<byte>();
         data.AddRange(SHA256.HashData(Encoding.UTF8.GetBytes(rpId)));

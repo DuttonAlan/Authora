@@ -4,7 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
-using Authora.Core.Domain.Entities;
+using Authora.Core.Application.SignInPolicies;
 
 using Microsoft.Extensions.Logging;
 
@@ -19,14 +19,14 @@ namespace Authora.Core.Application.ExternalSignIn.Unlink;
 ///     Existing Sessions stay.
 /// </remarks>
 /// <param name="externalIdentityRepository">An Instance of a IExternalIdentityRepository to remove the link.</param>
-/// <param name="providerRepository">An Instance of a IIdentityProviderRepository to check which links still work.</param>
 /// <param name="userRepository">An Instance of a IUserRepository to check whether the User has a password.</param>
 /// <param name="mfaRepository">An Instance of a IMfaRepository for the lock of the User's ways to sign in.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the change.</param>
+/// <param name="signInMethodChecker">Checks whether the User has a way to sign in.</param>
 public sealed class UnlinkExternalIdentityService(
     IExternalIdentityRepository externalIdentityRepository,
-    IIdentityProviderRepository providerRepository,
+    SignInMethodChecker signInMethodChecker,
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
     IAuditLog auditLog,
@@ -52,7 +52,7 @@ public sealed class UnlinkExternalIdentityService(
             return UnlinkExternalIdentityResult.NotFound;
         }
 
-        if (await IsLastSignInMethodAsync(user.HasPassword, identities, identity, providerRepository, cancellationToken))
+        if (!await signInMethodChecker.CanSignInAsync(user.Id, exceptIdentityId: identity.Id, cancellationToken: cancellationToken))
         {
             logger.LastSignInMethodKept(userId, identity.Id);
 
@@ -73,36 +73,6 @@ public sealed class UnlinkExternalIdentityService(
 
         return UnlinkExternalIdentityResult.Unlinked;
     }
-
-    /// <summary>
-    ///     Checks whether removing one of the User's links would leave them without a way to sign in: they have no
-    ///     password and no other link to an enabled provider. Links to disabled providers do not count, since nobody
-    ///     can sign in through them.
-    /// </summary>
-    /// <param name="hasPassword">Whether the User has a password.</param>
-    /// <param name="identities">All links of the User, including the one to remove.</param>
-    /// <param name="identity">The link to remove.</param>
-    /// <param name="providerRepository">An Instance of a IIdentityProviderRepository to load the enabled providers.</param>
-    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
-    /// <returns>True if the link must be kept.</returns>
-    internal static async Task<bool> IsLastSignInMethodAsync(
-        bool hasPassword,
-        IReadOnlyList<ExternalIdentity> identities,
-        ExternalIdentity identity,
-        IIdentityProviderRepository providerRepository,
-        CancellationToken cancellationToken)
-    {
-        if (hasPassword)
-        {
-            return false;
-        }
-
-        var enabledProviderIds = (await providerRepository.GetProviders(enabledOnly: true, cancellationToken))
-            .Select(provider => provider.Id)
-            .ToHashSet();
-
-        return !identities.Any(other => other.Id != identity.Id && enabledProviderIds.Contains(other.ProviderId));
-    }
 }
 
 /// <summary>
@@ -121,7 +91,7 @@ public enum UnlinkExternalIdentityResult
     NotFound,
 
     /// <summary>
-    ///     The link was kept: the User has no password and no other link, so it is their only way to sign in.
+    ///     The link was kept: it is the only way the User can sign in.
     /// </summary>
     LastSignInMethod
 }

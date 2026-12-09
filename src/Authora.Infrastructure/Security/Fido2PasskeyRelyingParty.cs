@@ -49,6 +49,13 @@ public sealed class Fido2PasskeyRelyingParty(IOptions<OAuthOptions> oauthOptions
         UserVerification = UserVerificationRequirement.Preferred
     };
 
+    // A passkey that signs in alone must be found without the Email, and prove that its owner used it.
+    private static readonly AuthenticatorSelection SignInSelection = new()
+    {
+        ResidentKey = ResidentKeyRequirement.Required,
+        UserVerification = UserVerificationRequirement.Required
+    };
+
     /// <inheritdoc/>
     public string CreateRegistrationOptions(PasskeyRegistrationRequest request)
     {
@@ -56,7 +63,10 @@ public sealed class Fido2PasskeyRelyingParty(IOptions<OAuthOptions> oauthOptions
     }
 
     /// <inheritdoc/>
-    public string CreateAuthenticationOptions(byte[] challenge, IReadOnlyList<PasskeyDescriptor> allowedCredentials)
+    public string CreateAuthenticationOptions(
+        byte[] challenge,
+        IReadOnlyList<PasskeyDescriptor> allowedCredentials,
+        bool requireUserVerification = false)
     {
         ArgumentNullException.ThrowIfNull(challenge);
         ArgumentNullException.ThrowIfNull(allowedCredentials);
@@ -65,7 +75,7 @@ public sealed class Fido2PasskeyRelyingParty(IOptions<OAuthOptions> oauthOptions
             CreateConfiguration(),
             challenge,
             [.. allowedCredentials.Select(ToDescriptor)],
-            UserVerificationRequirement.Preferred,
+            requireUserVerification ? UserVerificationRequirement.Required : UserVerificationRequirement.Preferred,
             new AuthenticationExtensionsClientInputs()).ToJson();
     }
 
@@ -201,7 +211,7 @@ public sealed class Fido2PasskeyRelyingParty(IOptions<OAuthOptions> oauthOptions
                 configuration,
                 request.Challenge,
                 [new PublicKeyCredentialDescriptor(request.CredentialId)],
-                UserVerificationRequirement.Preferred,
+                request.RequireUserVerification ? UserVerificationRequirement.Required : UserVerificationRequirement.Preferred,
                 new AuthenticationExtensionsClientInputs());
 
             var result = await new Fido2(configuration).MakeAssertionAsync(
@@ -248,7 +258,7 @@ public sealed class Fido2PasskeyRelyingParty(IOptions<OAuthOptions> oauthOptions
             configuration,
             request.Challenge,
             user,
-            Selection,
+            request.ForSignIn ? SignInSelection : Selection,
             AttestationConveyancePreference.None,
             [.. request.ExcludeCredentials.Select(ToDescriptor)],
             new AuthenticationExtensionsClientInputs(),
@@ -312,6 +322,7 @@ public sealed class Fido2PasskeyRelyingParty(IOptions<OAuthOptions> oauthOptions
         Fido2ErrorCode.InvalidAuthenticatorResponseOrigin or Fido2ErrorCode.MissingAuthenticatorResponseOrigin => "Wrong origin",
         Fido2ErrorCode.InvalidAuthenticatorResponseChallenge or Fido2ErrorCode.MissingAuthenticatorResponseChallenge => "Wrong challenge",
         Fido2ErrorCode.UserPresentFlagNotSet => "The User was not present",
+        Fido2ErrorCode.UserVerificationRequirementNotMet => "The User was not verified",
         Fido2ErrorCode.CrossOriginRequestNotAllowed or Fido2ErrorCode.InvalidAuthenticatorResponseTopOrigin => "Cross-origin request",
         Fido2ErrorCode.UnimplementedAlgorithm or Fido2ErrorCode.CredentialAlgorithmRequirementNotMet => "Unsupported algorithm",
         _ => $"Rejected by the WebAuthn verification ({code})"
