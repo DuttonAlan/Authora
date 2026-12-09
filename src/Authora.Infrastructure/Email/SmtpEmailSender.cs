@@ -9,6 +9,7 @@ using System.Security.Cryptography.X509Certificates;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Email;
 
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 
@@ -81,7 +82,7 @@ public sealed class SmtpEmailSender(
                 await client.AuthenticateAsync(username, settings.Password ?? string.Empty, timeout.Token);
             }
 
-            await client.SendAsync(mimeMessage, timeout.Token);
+            await client.SendAsync(new SendRequest(mimeMessage), timeout.Token);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
