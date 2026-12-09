@@ -13,6 +13,7 @@ using Authora.Api.Commands;
 using Authora.Api.Pages;
 using Authora.Api.Pages.Account;
 using Authora.Core.Application.Account;
+using Authora.Core.Application.Account.EmailCode;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Domain;
@@ -257,6 +258,27 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
         // The first code was sent before the browser was known, so it counts for the strangers.
         Assert.Equal(limit, (await factory.EmailSender.WaitForAsync(email, limit)).Count);
         await RequestCodeAsync(known, email, limit + 1);
+    }
+
+    [Fact]
+    public async Task EmailCode_ConcurrentRequests_DoNotExceedTheLimitPerHour()
+    {
+        await SetPolicyAsync(emailCode: true);
+        var (id, _) = await CreateVerifiedUserAsync();
+        var user = await GetUserAsync(id);
+        var limit = new SignInOptions().MaxEmailCodesPerHour;
+
+        await Task.WhenAll(Enumerable.Range(0, limit * 3).Select(async _ =>
+        {
+            await using var scope = factory.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<EmailCodeIssuer>().IssueFirstStepAsync(user, Cancellation);
+        }));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var issued = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().EmailSignInCodes
+            .CountAsync(code => code.UserId == id, Cancellation);
+
+        Assert.Equal(limit, issued);
     }
 
     [Fact]

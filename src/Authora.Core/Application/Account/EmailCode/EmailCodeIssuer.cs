@@ -87,6 +87,10 @@ public sealed class EmailCodeIssuer(
         var userId = user?.Id ?? Guid.Empty;
         var isKnownBrowser = await lockout.IsKnownDeviceAsync(userId, now, cancellationToken);
 
+        // Counting and saving under one lock, so concurrent requests cannot all see the same allowance. Unknown Emails
+        // take a lock of their own, so they run the same queries without waiting for each other.
+        await using var transaction = await codeRepository.BeginIssueAsync(user?.Id ?? Guid.NewGuid(), cancellationToken);
+
         // Also counted for unknown Emails, so both take the same queries.
         var sent = await codeRepository.CountSentSince(userId, isKnownBrowser, now - TimeSpan.FromHours(1), cancellationToken);
 
@@ -109,6 +113,8 @@ public sealed class EmailCodeIssuer(
                 now,
                 lifetime),
             cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         if (refusal is null && !emailQueue.TryEnqueue(EmailTemplates.SignInCode(user!, code, lifetime)))
         {

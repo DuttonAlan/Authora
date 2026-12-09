@@ -13,6 +13,16 @@ namespace Authora.Core.Abstractions;
 public interface IEmailSignInCodeRepository
 {
     /// <summary>
+    ///     Starts the transaction for issuing a code to a User, and locks the User until it ends, so that counting the
+    ///     codes of the last hour and saving the new one run one after the other and concurrent requests cannot exceed
+    ///     the limit. Joins the transaction of the request if there is one.
+    /// </summary>
+    /// <param name="lockId">Id of the User, or any other Id if there is none.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The transaction. Committing a joined transaction is left to its owner.</returns>
+    public Task<ITransaction> BeginIssueAsync(Guid lockId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Saves a new code.
     /// </summary>
     /// <param name="code">The code.</param>

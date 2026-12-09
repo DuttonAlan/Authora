@@ -19,6 +19,7 @@ namespace Authora.Core.Application.SignInPolicies.Update;
 /// </summary>
 /// <param name="policyRepository">The repository of the policy.</param>
 /// <param name="userRepository">The repository of the Users, for the caller and the lock.</param>
+/// <param name="mfaRepository">Locks the caller's passkeys and linked accounts while they are checked.</param>
 /// <param name="secondFactors">The second factors, to check that the caller keeps access.</param>
 /// <param name="actorAccessor">The caller.</param>
 /// <param name="emailSender">Tells whether codes can be sent by email.</param>
@@ -27,6 +28,7 @@ namespace Authora.Core.Application.SignInPolicies.Update;
 public sealed class UpdateSignInPolicyService(
     ISignInPolicyRepository policyRepository,
     IUserRepository userRepository,
+    IMfaRepository mfaRepository,
     SecondFactorRegistry secondFactors,
     IAuditActorAccessor actorAccessor,
     IEmailSender emailSender,
@@ -47,6 +49,13 @@ public sealed class UpdateSignInPolicyService(
 
         // Also held while an identity provider is disabled or deleted, so the last way to sign in cannot disappear.
         await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+
+        // The caller's own removal of a passkey or linked account holds only this lock and checks the policy under it,
+        // so with it both checks see the other's change and the caller cannot lock themselves out. Joins the transaction.
+        if (actorAccessor.Current.UserId is { } lockedCallerId)
+        {
+            await using var callerLock = await mfaRepository.BeginMfaChangeAsync(lockedCallerId, cancellationToken);
+        }
 
         var policy = await policyRepository.GetForUpdate(cancellationToken);
         var before = policy.Describe();

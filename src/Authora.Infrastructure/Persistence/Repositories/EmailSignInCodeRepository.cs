@@ -15,6 +15,15 @@ namespace Authora.Infrastructure.Persistence.Repositories;
 public sealed class EmailSignInCodeRepository(AuthoraContext context) : IEmailSignInCodeRepository
 {
     /// <inheritdoc/>
+    public async Task<ITransaction> BeginIssueAsync(Guid lockId, CancellationToken cancellationToken = default)
+    {
+        return await context.BeginLockedTransactionAsync(
+            AdvisoryLockKeys.EmailSignInCodes,
+            TransactionExtensions.LockKey([lockId]),
+            cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task CreateCode(EmailSignInCode code, CancellationToken cancellationToken = default)
     {
         context.EmailSignInCodes.Add(code);
