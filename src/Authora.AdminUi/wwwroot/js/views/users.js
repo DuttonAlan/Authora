@@ -132,7 +132,10 @@ function createForm(context, canInvite, close) {
         { name: 'lastName', label: 'Last name', required: true, maxLength: 50 },
         {
             name: 'invite', label: 'Invite by email', type: 'checkbox', value: true,
-            help: 'The User gets a link to choose their own password. Turn it off to set a password yourself.'
+            help: context.me.passwordEnabled
+                ? 'The User gets a link to set up how they sign in. Turn it off to set a password yourself.'
+                : 'The User gets a link to set up how they sign in.',
+            disabled: !context.me.passwordEnabled
         },
         {
             name: 'password', label: 'Initial password', type: 'password', required: true, minLength: 12, maxLength: 128,
@@ -198,6 +201,7 @@ export async function detail(context, id) {
                         ? h('span', { class: 'badge-row' }, badge('Verified', 'ok'), formatDate(user.emailVerifiedAt))
                         : badge('Not verified', 'warn')],
                     ['Password', passwordBadge(user, 'ok', 'neutral')],
+                    ['Way to sign in', deleted || user.invitationPending ? '–' : user.hasSignInMethod ? badge('Available', 'ok') : badge('None', 'bad')],
                     ['Last sign-in', relativeTime(user.lastLoginAt)],
                     ['Failed sign-ins', String(user.failedLoginCount)],
                     ['Locked out until', formatDate(user.lockoutEndAt)],
@@ -232,7 +236,7 @@ export async function detail(context, id) {
                 }
             ], permissions, { empty: 'The User has no Permissions.' })),
         consentsPanel(context, user, consents),
-        !deleted && context.can('users.set-password') ? panel('Password', form([
+        !deleted && context.me.passwordEnabled && context.can('users.set-password') ? panel('Password', form([
             {
                 name: 'password', label: 'New password', type: 'password', required: true, minLength: 12, maxLength: 128,
                 autocomplete: 'new-password', help: 'Signs the User out everywhere and revokes all their tokens.'
@@ -296,6 +300,14 @@ function accessActions(context, user) {
         actions.push(button('Send invitation again', async () => {
             if (await confirmed('Send invitation', `Send a new invitation to ${user.email}? Earlier invitations stop working.`)) {
                 run(() => api('POST', `/users/${user.id}/invitation`), 'The invitation was sent.');
+            }
+        }));
+    }
+
+    if (!user.invitationPending && !user.hasSignInMethod && user.state !== 'Deactivated' && context.me.emailEnabled && context.can('users.create')) {
+        actions.push(button('Send setup link', async () => {
+            if (await confirmed('Send setup link', `Send ${user.email} a link to set up how they sign in? Earlier links stop working.`)) {
+                run(() => api('POST', `/users/${user.id}/invitation`), 'The setup link was sent.');
             }
         }));
     }
@@ -367,9 +379,9 @@ function mfaPanel(context, user, mfa, deleted) {
             }
         ], passkeys) : null,
         canReset ? [
-            hint('Resetting removes the authenticator app, the recovery codes and all passkeys, e.g. after the User lost their phone. The password alone then signs them in until they set up a new second factor.'),
+            hint('Resetting removes the authenticator app, the recovery codes and all passkeys, e.g. after the User lost their phone. They then sign in without a second step until they set up a new one. If the passkey was their only way to sign in, send them a setup link afterwards.'),
             h('div', { class: 'button-row panel-actions' }, button('Reset two-step verification', async () => {
-                if (await confirmed('Reset two-step verification', `Remove the authenticator app, the recovery codes and the passkeys of ${user.email}? The User is signed out everywhere and can then sign in with the password alone.`)) {
+                if (await confirmed('Reset two-step verification', `Remove the authenticator app, the recovery codes and the passkeys of ${user.email}? The User is signed out everywhere and can then sign in without a second step.`)) {
                     run(() => api('DELETE', `/users/${user.id}/mfa`), 'Two-step verification was reset.', context);
                 }
             }, 'destructive'))
@@ -378,22 +390,20 @@ function mfaPanel(context, user, mfa, deleted) {
 
 function linkedAccountsPanel(context, user, identities, deleted) {
     const canRemove = !deleted && context.can('users.manage-access');
-    // A User without a password keeps their last linked account, their only way to sign in.
-    const isLast = !user.hasPassword && identities.length <= 1;
 
     return panel('Linked accounts',
         hint(user.hasPassword
             ? 'Accounts at identity providers the User signs in with, in addition to the password.'
             : user.invitationPending
                 ? 'The User was invited and has not chosen a password yet. They can link accounts after their first sign-in.'
-                : 'The User has no password and signs in with these accounts. The last one cannot be removed until a password is set.'),
+                : 'The User has no password. An account that is their only way to sign in cannot be removed.'),
         table([
             { label: 'Provider', render: identity => identity.isProviderEnabled ? identity.providerName : h('span', { class: 'badge-row' }, identity.providerName, badge('Disabled', 'bad')) },
             { label: 'Email at link time', class: 'secondary', render: identity => identity.email ?? '–' },
             { label: 'Linked', render: identity => formatDate(identity.createdAt) },
             { label: 'Last used', render: identity => relativeTime(identity.lastUsedAt) },
             {
-                label: '', class: 'actions-cell', render: identity => canRemove && !isLast
+                label: '', class: 'actions-cell', render: identity => canRemove
                     ? button('Remove', async () => {
                         if (await confirmed('Remove linked account', `Remove the ${identity.providerName} account of ${user.email}? It can no longer be used to sign in. Existing Sessions stay; use "Sign out everywhere" to end them.`)) {
                             run(() => api('DELETE', `/users/${user.id}/external-identities/${identity.id}`), 'The linked account was removed.', context);

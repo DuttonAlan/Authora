@@ -11,8 +11,8 @@ using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
+using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -58,7 +58,6 @@ namespace Authora.Core.Application.ExternalSignIn.Complete;
 /// <param name="secretProtector">Decrypts the Client Secret of the provider.</param>
 /// <param name="secretGenerator">The generator for the Session token and the token of a pending sign-in.</param>
 /// <param name="secretHasher">The hasher for the stored tokens.</param>
-/// <param name="administratorMfaPolicy">Decides whether a User without a second factor must set one up right away.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout, the Session and the link.</param>
 /// <param name="oauthOptions">The OAuth settings with the Issuer of Authora, for the Redirect URI.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
@@ -66,6 +65,7 @@ namespace Authora.Core.Application.ExternalSignIn.Complete;
 /// <param name="auditLog">The audit log to record sign-ins, links and failures.</param>
 /// <param name="metrics">Counts sign-ins.</param>
 /// <param name="logger">The Logger to record sign-ins, links and failures.</param>
+/// <param name="secondStepPolicy">Whether the User needs multi-factor authentication.</param>
 public sealed class CompleteExternalSignInService(
     IIdentityProviderRepository providerRepository,
     IExternalIdentityRepository externalIdentityRepository,
@@ -78,7 +78,7 @@ public sealed class CompleteExternalSignInService(
     IProviderSecretProtector secretProtector,
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
-    AdministratorMfaPolicy administratorMfaPolicy,
+    SecondStepPolicy secondStepPolicy,
     TimeProvider timeProvider,
     IOptions<OAuthOptions> oauthOptions,
     SignInLockout lockout,
@@ -449,7 +449,7 @@ public sealed class CompleteExternalSignInService(
 
         logger.ExternalSignedIn(user.Id, provider.Slug, session.Id);
 
-        var mustEnroll = await administratorMfaPolicy.IsRequiredAsync(user.Id, cancellationToken);
+        var mustEnroll = await secondStepPolicy.IsRequiredAsync(user.Id, cancellationToken);
 
         if (mustEnroll)
         {

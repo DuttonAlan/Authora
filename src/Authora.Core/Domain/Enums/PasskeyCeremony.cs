@@ -18,5 +18,10 @@ public enum PasskeyCeremony
     /// <summary>
     ///     Signs in with a registered passkey (<c>navigator.credentials.get</c>).
     /// </summary>
-    Authentication = 1
+    Authentication = 1,
+
+    /// <summary>
+    ///     A sign-in with a passkey alone. The User is only known from the response.
+    /// </summary>
+    SignIn = 2
 }

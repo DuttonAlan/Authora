@@ -27,7 +27,7 @@ internal static partial class PasskeyLog
     public static partial void PasskeyVerified(this ILogger logger, Guid userId, Guid passkeyId);
 
     [LoggerMessage(EventId = 17006, Level = LogLevel.Warning, Message = "A passkey response of User {UserId} was rejected: {Reason}.")]
-    public static partial void PasskeyRejected(this ILogger logger, Guid userId, string reason);
+    public static partial void PasskeyRejected(this ILogger logger, Guid? userId, string reason);
 
     [LoggerMessage(EventId = 17007, Level = LogLevel.Warning, Message = "The signature counter of passkey {PasskeyId} of User {UserId} did not increase ({Received} after {Stored}). The authenticator may have been cloned.")]
     public static partial void PasskeySignCountDidNotIncrease(this ILogger logger, Guid userId, Guid passkeyId, long stored, long received);

@@ -103,9 +103,9 @@ public sealed class ChangeEmailModel(
     public bool LinkHeldBack { get; private set; }
 
     /// <summary>
-    ///     Whether the User has a password to confirm the change with.
+    ///     Whether the User confirms the change with their password, or with a recent sign-in.
     /// </summary>
-    public bool HasPassword { get; private set; } = true;
+    public bool ConfirmsWithPassword { get; private set; } = true;
 
     /// <summary>
     ///     Whether Authora sends emails, and so a link to confirm the new address.
@@ -124,7 +124,7 @@ public sealed class ChangeEmailModel(
     /// <returns>A Task that completes once the page is loaded.</returns>
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        HasPassword = (await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken)).HasPassword;
+        ConfirmsWithPassword = (await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken)).ConfirmsWithPassword;
     }
 
     /// <summary>
@@ -134,6 +134,14 @@ public sealed class ChangeEmailModel(
     /// <returns>The page with a confirmation or an error, or the sign-in page if the Session ended.</returns>
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
+        ConfirmsWithPassword = (await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken)).ConfirmsWithPassword;
+
+        if (!ConfirmsWithPassword)
+        {
+            // There is no password to enter; the service checks the Session instead.
+            ModelState.Remove(nameof(CurrentPassword));
+        }
+
         if (!ModelState.IsValid)
         {
             return Failed(ModelState.Values.SelectMany(entry => entry.Errors).First().ErrorMessage);
@@ -183,14 +191,11 @@ public sealed class ChangeEmailModel(
             case ChangeEmailResult.EmailTaken:
                 return Failed(EmailTakenMessage);
 
-            case ChangeEmailResult.NoPassword:
-                HasPassword = false;
-                CurrentPassword = string.Empty;
-
-                return Page();
+            case ChangeEmailResult.StepUpRequired:
+                return LocalRedirect($"{StepUpModel.PagePath}?returnUrl={Uri.EscapeDataString(PagePath)}");
 
             default:
-                // The Session ended in the meantime: sign in again.
+                // The Session ended in the meantime, or the last sign-in was too long ago: sign in again.
                 return Challenge();
         }
     }

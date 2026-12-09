@@ -29,6 +29,12 @@ public static class AuditEventTypes
         public const string SignInPending = "account.sign-in-pending";
 
         /// <summary>
+        ///     A code to sign in was requested, as the first step or after the password, and sent by email; failed with
+        ///     the reason if none was sent. An unknown Email is not recorded.
+        /// </summary>
+        public const string SignInCodeRequested = "account.sign-in-code-requested";
+
+        /// <summary>
         ///     A signed-in User completed an additional factor for their Session (<see cref="Domain.Enums.AuditOutcome.Succeeded"/>;
         ///     the Session got a new token), or the step-up failed (<see cref="Domain.Enums.AuditOutcome.Failed"/>,
         ///     with the reason in the Details).
@@ -544,6 +550,15 @@ public static class AuditEventTypes
 
         /// <summary>The background image was removed.</summary>
         public const string BackgroundRemoved = "branding.background-removed";
+    }
+
+    /// <summary>
+    ///     Changes to how Users sign in. The Target is the only policy, by its fixed Id.
+    /// </summary>
+    public static class SignInPolicy
+    {
+        /// <summary>The policy was changed; the Details list every setting.</summary>
+        public const string Updated = "sign-in-policy.updated";
     }
 
     /// <summary>

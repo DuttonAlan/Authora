@@ -5,6 +5,13 @@
     ViewData["Title"] = "Sign in";
 }
 
+@section Scripts {
+    @if (Model.OffersPasskey)
+    {
+        <script type="module" src="~/js/passkeys.js" asp-append-version="true"></script>
+    }
+}
+
 @* With a ReturnUrl, a signed-in User was sent here to sign in again, e.g. for prompt=login or max_age. *@
 @if (Model.IsSignedIn && Model.ReturnUrl is null && Model.ErrorMessage is null)
 {
@@ -38,7 +45,7 @@ else
         }
         else
         {
-            <p class="lede">Enter your email and password to continue.</p>
+            <p class="lede">@(Model.OffersPassword ? "Enter your email and password to continue." : Model.OffersEmailCode ? "Enter your email to get a code." : "Choose how to continue.")</p>
         }
     </div>
 
@@ -47,25 +54,54 @@ else
         <p class="error" role="alert">@Model.ErrorMessage</p>
     }
 
-    <form method="post">
-        <input type="hidden" asp-for="ReturnUrl" />
+    @if (Model.OffersPassword || Model.OffersEmailCode)
+    {
+        <form method="post" action="@(Model.OffersPassword ? "/account/login" : "/account/login?handler=EmailCode")" asp-antiforgery="true">
+            <input type="hidden" asp-for="ReturnUrl" />
 
-        <label asp-for="Email">Email</label>
-        <input asp-for="Email" type="email" autocomplete="username" placeholder="you@example.com" required autofocus />
+            <label asp-for="Email">Email</label>
+            <input asp-for="Email" type="email" autocomplete="username" placeholder="you@example.com" required autofocus />
 
-        <div class="label-row">
-            <label asp-for="Password">Password</label>
-            @if (Model.CanResetPassword)
+            @if (Model.OffersPassword)
             {
-                <a href="/account/forgot-password">Forgot password?</a>
-            }
-        </div>
-        <input asp-for="Password" type="password" autocomplete="current-password" required />
+                <div class="label-row">
+                    <label asp-for="Password">Password</label>
+                    @if (Model.CanResetPassword)
+                    {
+                        <a href="/account/forgot-password">Forgot password?</a>
+                    }
+                </div>
+                <input asp-for="Password" type="password" autocomplete="current-password" required />
 
-        <div class="actions">
-            <button type="submit" class="primary">Sign in</button>
-        </div>
-    </form>
+            }
+
+            <div class="actions">
+                @if (Model.OffersPassword)
+                {
+                    <button type="submit" class="primary">Sign in</button>
+                }
+                @if (Model.OffersEmailCode)
+                {
+                    @* formnovalidate: the password stays empty. The server checks the email address. *@
+                    <button type="submit" class="@(Model.OffersPassword ? null : "primary")" formaction="/account/login?handler=EmailCode" formnovalidate="@Model.OffersPassword">@(Model.OffersPassword ? "Email me a code" : "Send code")</button>
+                }
+            </div>
+        </form>
+    }
+
+    @if (Model.OffersPasskey)
+    {
+        @* js/passkeys.js gets the options, lets the browser sign the challenge and submits the response. *@
+        <form method="post" action="/account/login?handler=Passkey" asp-antiforgery="true" data-passkey="get" data-passkey-options="PasskeyOptions">
+            <input type="hidden" asp-for="ReturnUrl" />
+            <input type="hidden" name="Credential" value="" data-passkey-response />
+            <p class="error" role="alert" data-passkey-error hidden></p>
+            <p class="muted" data-passkey-unsupported hidden>This browser does not support passkeys.</p>
+            <div class="actions">
+                <button type="submit" class="@(Model.OffersPassword || Model.OffersEmailCode ? null : "primary")" data-passkey-start disabled>Sign in with a passkey</button>
+            </div>
+        </form>
+    }
 
     @if (Model.Providers.Count > 0)
     {

@@ -5,6 +5,7 @@
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.SignInPolicies;
 
 using Microsoft.Extensions.Logging;
 
@@ -16,8 +17,12 @@ namespace Authora.Core.Application.IdentityProviders.SetEnabled;
 /// <param name="providerRepository">An Instance of a IIdentityProviderRepository to load and save the provider.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
 /// <param name="logger">The Logger to record the change.</param>
+/// <param name="removalGuard">Keeps the last way to sign in.</param>
+/// <param name="userRepository">The repository with the lock that a change of the sign-in policy holds as well.</param>
 public sealed class SetIdentityProviderEnabledService(
     IIdentityProviderRepository providerRepository,
+    IUserRepository userRepository,
+    ProviderRemovalGuard removalGuard,
     IAuditLog auditLog,
     ILogger<SetIdentityProviderEnabledService> logger)
 {
@@ -43,12 +48,16 @@ public sealed class SetIdentityProviderEnabledService(
             return;
         }
 
+        // Held until the change is saved, see ProviderRemovalGuard.
+        await using var transaction = await userRepository.BeginPrivilegeChangeAsync(cancellationToken);
+
         if (enabled)
         {
             provider.Enable();
         }
         else
         {
+            await removalGuard.EnsureNotLastMethodAsync(provider.Id, cancellationToken);
             provider.Disable();
         }
 
@@ -58,6 +67,7 @@ public sealed class SetIdentityProviderEnabledService(
             $"Slug '{provider.Slug}'"));
 
         await providerRepository.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         if (enabled)
         {

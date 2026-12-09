@@ -14,10 +14,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Introspection has its own rate limit, `Authora:RateLimiting:IntrospectionPermitsPerMinute` (6000). If you raised `TokenPermitsPerMinute` for an API that introspects tokens, set the new setting instead.
 
 - Apply the new migration `KnownDevices`.
+- Apply the new migration `SignInPolicy`. Sign-in works as before until you change the settings. The new Permissions `sign-in-policy.read` and `sign-in-policy.update` are created at startup and given to the `admin` Role; only administrators can grant the second one.
 - **Administrators now need a second factor** (`Authora:Mfa:RequireForAdministrators` is on by default). Administrators without one set it up at their next sign-in. Scripts that call the admin API need a token from a sign-in with two factors; until then they get `403`. Set it to `false` to keep the old behaviour. Users who hold any Permission count as administrators here.
 
 ### Added
 
+- Choose how Users sign in, under **Security** → **Sign-in** in the admin interface or with `/api/sign-in-policy`: with a password, with a code by email, with a passkey alone, or with several of them. A second step can be required for everyone, and Users without one can get a code by email after the password. Authora refuses settings that lock you out and shows how many Users would have no way to sign in. Users who lost their only passkey get a setup link. New settings `Authora:SignIn:EmailCodeLifetime` and `Authora:SignIn:MaxEmailCodesPerHour`; audit events `sign-in-policy.updated` and `account.sign-in-code-requested`; log events 5034 – 5036, 8013, 28001 and 28002. See [Choose how Users sign in](docs/how-to/configure-sign-in.md).
 - Invitations by email: create a User without a password, and they get a link (7 days, `Authora:Invitations:LinkLifetime`) to choose it themselves, which also verifies their Email. The admin interface does this by default when email delivery is configured; setting an initial password stays possible. The admin API makes `password` optional in `POST /api/users`, which now also returns `invitationSent`, and adds `POST /api/users/{id}/invitation`, `invitationPending` on Users and `emailEnabled` in `GET /api/me`. Audit events `user.invitation-sent` and `account.invitation-accepted`; log events 1016, 5032 and 5033. See [Add a User](docs/how-to/manage-users-and-access.md#add-a-user).
 - The command `recover-admin <email>`, run on the server, lets an administrator back in who lost their second factor or password when no other administrator can help: it removes their second factors, ends their lockout, sessions and tokens, and prints a link to set a new password. See [Recover the only administrator](docs/how-to/require-multi-factor-authentication.md#recover-the-only-administrator). New audit event `system.administrator-recovered` and log event 1015.
 - Recovery codes for Users who have only passkeys. They get them with a new passkey, or generate them under **Security** → **Recovery codes**.
@@ -35,6 +37,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Users without a password can change their email address after a recent sign-in, with their second factor if they have one. Before, they had to set a password first.
+- `recover-admin` also turns password sign-in on, and the code by email after it off, if the sign-in settings would keep the administrator out.
 - The admin interface shows token lifetimes, back-channel logout, pushed authorization requests, DPoP and the token settings of APIs under **Advanced**, opened when one of these features is in use. The documentation has a section of its own for advanced guides.
 - Every change is tested with an upgrade from the previous release and with restored backups; releases are published only if that passes.
 - `/oauth/introspect` no longer shares the rate limit of `/oauth/token`, so a busy API cannot block the sign-ins of an application on the same server.

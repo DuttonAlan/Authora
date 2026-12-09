@@ -8,6 +8,7 @@ using Authora.Core.Application.Account.Sessions;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Domain.Entities;
@@ -37,6 +38,7 @@ namespace Authora.Core.Application.Users.RecoverAdministrator;
 /// <param name="oauthOptions">The settings with the Issuer, the base of the link.</param>
 /// <param name="auditLog">The audit log to record the recovery.</param>
 /// <param name="logger">The Logger to record the recovery.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
 public sealed class RecoverAdministratorService(
     IUserRepository userRepository,
     IMfaRepository mfaRepository,
@@ -44,6 +46,7 @@ public sealed class RecoverAdministratorService(
     IKnownDeviceRepository deviceRepository,
     SessionRevoker sessionRevoker,
     EmailTokenIssuer emailTokenIssuer,
+    ISignInPolicyRepository policyRepository,
     TimeProvider timeProvider,
     IOptions<PasswordResetOptions> passwordResetOptions,
     IOptions<OAuthOptions> oauthOptions,
@@ -97,6 +100,22 @@ public sealed class RecoverAdministratorService(
 
         auditLog.Record(AuditEntry.ForUser(AuditEventTypes.System.AdministratorRecovered, user.Id, removed ?? "No second factor to remove"));
 
+        // The link sets a password, so it must be enough to sign in, also if emails do not arrive.
+        var policy = await policyRepository.GetForUpdate(cancellationToken);
+        var policyChanged = !policy.PasswordEnabled || policy.EmailCodeAfterPassword;
+
+        if (policyChanged)
+        {
+            policy.Update(
+                passwordEnabled: true,
+                policy.EmailCodeEnabled,
+                policy.PasskeyEnabled,
+                policy.RequireMfa,
+                emailCodeAfterPassword: false);
+            auditLog.Record(AuditEntry.ForSignInPolicy(AuditEventTypes.SignInPolicy.Updated, $"By recover-admin. {policy.Describe()}"));
+            logger.SignInPolicyRecovered(policy.Describe());
+        }
+
         await userRepository.SaveChangesAsync(cancellationToken);
 
         // After the new security stamp, which the token is bound to.
@@ -107,7 +126,7 @@ public sealed class RecoverAdministratorService(
 
         logger.AdministratorRecovered(user.Id);
 
-        return new RecoverAdministratorResponse(PasswordResetLink.Create(oauthOptions.Value.Issuer, token), now + lifetime);
+        return new RecoverAdministratorResponse(PasswordResetLink.Create(oauthOptions.Value.Issuer, token), now + lifetime, policyChanged);
     }
 }
 
@@ -116,7 +135,8 @@ public sealed class RecoverAdministratorService(
 /// </summary>
 /// <param name="Link">The link. It works once.</param>
 /// <param name="ExpiresAt">When the link expires (UTC).</param>
-public sealed record RecoverAdministratorResponse(Uri Link, DateTime ExpiresAt)
+/// <param name="SignInPolicyChanged">Whether password sign-in was turned on, or the code by email after it off, for everyone.</param>
+public sealed record RecoverAdministratorResponse(Uri Link, DateTime ExpiresAt, bool SignInPolicyChanged = false)
 {
     /// <summary>
     ///     Leaves out the link, so it cannot end up in a log.

@@ -119,6 +119,16 @@ public sealed class SignInLockout(
         deviceAccessor.Remember(token, KnownDevice.Lifetime);
     }
 
+    /// <summary>
+    ///     Checks whether the User signed in before in the browser of the current request.
+    /// </summary>
+    /// <param name="userId">Id of the User.</param>
+    /// <param name="now">The current time in UTC.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns><see langword="true"/> if the browser is known.</returns>
+    public async Task<bool> IsKnownDeviceAsync(Guid userId, DateTime now, CancellationToken cancellationToken = default)
+        => await FindDeviceAsync(userId, now, cancellationToken) is not null;
+
     private async Task<KnownDevice?> FindDeviceAsync(Guid userId, DateTime now, CancellationToken cancellationToken)
     {
         return ReadToken() is { } token

@@ -111,6 +111,12 @@ public sealed class Passkey
     public bool IsBackedUp { get; private set; }
 
     /// <summary>
+    ///     Whether the passkey is known to work for a sign-in without the Email: it was registered while passkey sign-in
+    ///     was on, or was used for it. Older passkeys may work as well; it is set when they do.
+    /// </summary>
+    public bool CanSignIn { get; private set; }
+
+    /// <summary>
     ///     Point in time (UTC) when the User registered it.
     /// </summary>
     public DateTime CreatedAt { get; private set; }
@@ -144,6 +150,7 @@ public sealed class Passkey
     /// <param name="isBackupEligible">Whether it may be backed up.</param>
     /// <param name="isBackedUp">Whether it is backed up.</param>
     /// <param name="now">The current point in time (UTC).</param>
+    /// <param name="canSignIn">Whether the passkey works for a sign-in without Email and password.</param>
     /// <returns>The passkey.</returns>
     /// <exception cref="DomainValidationException">Thrown when the name is empty or too long.</exception>
     /// <exception cref="ArgumentException">Thrown when another value is missing or invalid.</exception>
@@ -157,7 +164,8 @@ public sealed class Passkey
         IEnumerable<string> transports,
         bool isBackupEligible,
         bool isBackedUp,
-        DateTime now)
+        DateTime now,
+        bool canSignIn = false)
     {
         ArgumentNullException.ThrowIfNull(credentialId);
         ArgumentNullException.ThrowIfNull(publicKey);
@@ -190,6 +198,7 @@ public sealed class Passkey
             Transports = FormatTransports(transports),
             IsBackupEligible = isBackupEligible,
             IsBackedUp = isBackedUp,
+            CanSignIn = canSignIn,
             CreatedAt = now
         };
     }

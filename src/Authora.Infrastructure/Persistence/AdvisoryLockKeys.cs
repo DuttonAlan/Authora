@@ -48,6 +48,12 @@ internal static class AdvisoryLockKeys
     public const int EmailTokens = 0x454D_4C54; // "EMLT"
 
     /// <summary>
+    ///     First key of the two-key locks that serialize issuing codes to sign in by email to one User, so the number
+    ///     per hour is counted and the new code saved in one step. The second key is derived from the User's Id.
+    /// </summary>
+    public const int EmailSignInCodes = 0x454D_4C43; // "EMLC"
+
+    /// <summary>
     ///     First key of the two-key locks that serialize changes to the Consent of one User for one Client. The second
     ///     key is derived from both Ids.
     /// </summary>

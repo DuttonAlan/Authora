@@ -15,6 +15,7 @@ using Authora.Core.Application.Passkeys.Register;
 using Authora.Core.Application.Passkeys.Remove;
 using Authora.Core.Application.Passkeys.Rename;
 using Authora.Core.Application.Passkeys.StartRegistration;
+using Authora.Core.Application.SignInPolicies.Get;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Exceptions;
 
@@ -47,12 +48,14 @@ namespace Authora.Api.Pages.Account;
 /// <param name="registerPasskeyService">The Service to verify and store a new passkey.</param>
 /// <param name="renamePasskeyService">The Service to rename a passkey.</param>
 /// <param name="removePasskeyService">The Service to remove a passkey.</param>
+/// <param name="getSignInPolicyService">The Service to get which ways to sign in are on.</param>
 [Authorize(Policy = AuthorizationPolicies.RecentAuthentication)]
 [EnableRateLimiting(RateLimitPolicies.SignIn)]
 [AllowScripts]
 public sealed class PasskeysModel(
     SecondFactorChangeGuard guard,
     GetMfaStatusService getMfaStatusService,
+    GetSignInPolicyService getSignInPolicyService,
     StartPasskeyRegistrationService startPasskeyRegistrationService,
     RegisterPasskeyService registerPasskeyService,
     RenamePasskeyService renamePasskeyService,
@@ -62,6 +65,16 @@ public sealed class PasskeysModel(
     ///     Path of the page.
     /// </summary>
     public const string PagePath = "/account/security/passkeys";
+
+    /// <summary>
+    ///     Shown when the User removes the passkey that is their only way to sign in.
+    /// </summary>
+    public const string LastSignInMethodMessage = "This passkey is your only way to sign in. Add another one first.";
+
+    /// <summary>
+    ///     Whether Users sign in with a passkey alone.
+    /// </summary>
+    public bool PasskeySignIn { get; private set; }
 
     /// <summary>
     ///     The message for a registration that was not accepted.
@@ -222,10 +235,11 @@ public sealed class PasskeysModel(
         }
 
         NewRecoveryCodes = result.RecoveryCodes;
+        PasskeySignIn = (await getSignInPolicyService.ExecuteAsync(cancellationToken)).PasskeyEnabled;
 
         return result.Status switch
         {
-            RegisterPasskeyStatus.Registered => await SucceededAsync($"Passkey \"{Name?.Trim()}\" added. You can use it after your password from now on.", cancellationToken),
+            RegisterPasskeyStatus.Registered => await SucceededAsync($"Passkey \"{Name?.Trim()}\" added. {(PasskeySignIn ? "You can sign in with it from now on." : "You can use it after your password from now on.")}", cancellationToken),
             RegisterPasskeyStatus.AlreadyRegistered => await FailedAsync(AlreadyRegisteredMessage, cancellationToken),
             RegisterPasskeyStatus.LimitReached => await FailedAsync(LimitReachedMessage, cancellationToken),
             RegisterPasskeyStatus.StepUpRequired => LocalRedirect(StepUpUrl),
@@ -288,6 +302,7 @@ public sealed class PasskeysModel(
         {
             RemovePasskeyResult.Removed => await SucceededAsync("Passkey removed. You were signed out everywhere else.", cancellationToken),
             RemovePasskeyResult.StepUpRequired => LocalRedirect(StepUpUrl),
+            RemovePasskeyResult.LastSignInMethod => await FailedAsync(LastSignInMethodMessage, cancellationToken),
             RemovePasskeyResult.SessionEnded => SessionEnded(),
             _ => await FailedAsync("The passkey no longer exists.", cancellationToken)
         };
@@ -303,6 +318,7 @@ public sealed class PasskeysModel(
         }
 
         NeedsStepUp = needsStepUp;
+        PasskeySignIn = (await getSignInPolicyService.ExecuteAsync(cancellationToken)).PasskeyEnabled;
         Passkeys = (await getMfaStatusService.ExecuteAsync(user.Id, cancellationToken)).Passkeys;
 
         return Page();

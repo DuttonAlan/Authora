@@ -45,7 +45,7 @@ public sealed class PasskeyChallenge
     /// <summary>
     ///     Id of the <see cref="User"/> the ceremony is for.
     /// </summary>
-    public Guid UserId { get; private set; }
+    public Guid? UserId { get; private set; }
 
     /// <summary>
     ///     The ceremony the challenge is for.
@@ -92,6 +92,26 @@ public sealed class PasskeyChallenge
             ChallengeHash = challengeHash,
             UserId = userId,
             Ceremony = ceremony,
+            CreatedAt = now,
+            ExpiresAt = now + Lifetime
+        };
+    }
+
+    /// <summary>
+    ///     Creates the challenge of a sign-in with a passkey alone, for which the User is not known yet.
+    /// </summary>
+    /// <param name="challengeHash">Hash of the challenge.</param>
+    /// <param name="now">The current time in UTC.</param>
+    /// <returns>The challenge.</returns>
+    public static PasskeyChallenge CreateForSignIn(SecretHash challengeHash, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(challengeHash);
+        UtcGuard.EnsureUtc(now);
+
+        return new PasskeyChallenge
+        {
+            ChallengeHash = challengeHash,
+            Ceremony = PasskeyCeremony.SignIn,
             CreatedAt = now,
             ExpiresAt = now + Lifetime
         };

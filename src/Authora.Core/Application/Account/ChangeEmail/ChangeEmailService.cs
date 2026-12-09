@@ -4,10 +4,12 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.Lockout;
+using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Users;
+using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Domain.Exceptions;
@@ -25,7 +27,8 @@ namespace Authora.Core.Application.Account.ChangeEmail;
 ///         The Email is the name the User signs in with, and a password reset link goes to it. Whoever controls it can
 ///         take over the account, so the change needs the current password, like a password change: a wrong one counts
 ///         as a failed sign-in attempt, so someone who took over a Session cannot guess it without locking the User
-///         out. A User without a password sets one first.
+///         out. A User who does not sign in with a password needs a recent sign-in instead, with their second factor if they
+///         have one.
 ///     </para>
 ///     <para>
 ///         The new address is not verified until the User opens the link sent to it. The old address gets a notice of
@@ -42,6 +45,8 @@ namespace Authora.Core.Application.Account.ChangeEmail;
 /// <param name="sessionRepository">An Instance of a ISessionRepository to check the current Session.</param>
 /// <param name="passwordHasher">The hasher to verify the current password.</param>
 /// <param name="emailTokenRepository">The repository to count the verification links already sent.</param>
+/// <param name="policyRepository">Tells whether Users sign in with a password.</param>
+/// <param name="secondFactors">The second factors a User without a password must have completed.</param>
 /// <param name="emailVerificationSender">Sends the link to confirm the new address.</param>
 /// <param name="emailQueue">Sends the notice to the old address in the background.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
@@ -56,6 +61,8 @@ public sealed class ChangeEmailService(
     ISessionRepository sessionRepository,
     IPasswordHasher passwordHasher,
     IEmailTokenRepository emailTokenRepository,
+    ISignInPolicyRepository policyRepository,
+    SecondFactorRegistry secondFactors,
     EmailVerificationSender emailVerificationSender,
     IEmailQueue emailQueue,
     IEmailSender emailSender,
@@ -84,7 +91,6 @@ public sealed class ChangeEmailService(
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.NewEmail);
-        ArgumentNullException.ThrowIfNull(request.CurrentPassword);
 
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var user = await userRepository.GetUserById(userId, cancellationToken);
@@ -109,12 +115,21 @@ public sealed class ChangeEmailService(
             return ChangeEmailResult.LockedOut;
         }
 
-        if (user.PasswordHash is not { } passwordHash)
+        if (user.PasswordHash is not { } passwordHash || !(await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled)
         {
-            return ChangeEmailResult.NoPassword;
-        }
+            if (now - session.AuthenticatedAt > options.Value.RecentAuthenticationWindow)
+            {
+                return ChangeEmailResult.SignInRequired;
+            }
 
-        if (passwordHasher.Verify(passwordHash, request.CurrentPassword) == PasswordVerification.Failed)
+            if (!AuthenticationMethods.IsMultiFactor(session.AuthenticationMethods)
+                && (await secondFactors.GetEnrolledAsync(user.Id, cancellationToken)).Count > 0)
+            {
+                return ChangeEmailResult.StepUpRequired;
+            }
+        }
+        else if (string.IsNullOrEmpty(request.CurrentPassword)
+            || passwordHasher.Verify(passwordHash, request.CurrentPassword) == PasswordVerification.Failed)
         {
             return await RecordWrongPasswordAsync(user.Id, session.Id, now, cancellationToken);
         }
@@ -234,8 +249,8 @@ public sealed class ChangeEmailService(
 ///     The new Email of a User and their current password to confirm the change.
 /// </summary>
 /// <param name="NewEmail">The new Email.</param>
-/// <param name="CurrentPassword">The current password of the User.</param>
-public sealed record ChangeEmailRequest(string NewEmail, string CurrentPassword)
+/// <param name="CurrentPassword">The current password of the User, or null if they do not sign in with one.</param>
+public sealed record ChangeEmailRequest(string NewEmail, string? CurrentPassword)
 {
     /// <summary>
     ///     Returns a description without the password, so it is not written to logs by accident.
@@ -275,9 +290,9 @@ public enum ChangeEmailResult
     SessionEnded = 4,
 
     /// <summary>
-    ///     The User has no password to confirm the change with; they set one first.
+    ///     The User does not sign in with a password and signed in too long ago; they sign in again first.
     /// </summary>
-    NoPassword = 5,
+    SignInRequired = 5,
 
     /// <summary>
     ///     Another User has the new Email.
@@ -288,5 +303,10 @@ public enum ChangeEmailResult
     ///     The Email was changed, but the link to confirm it was not sent, because the User got
     ///     <see cref="EmailVerificationOptions.MaxEmailsPerHour"/> links in the last hour. They request one later.
     /// </summary>
-    ChangedWithoutLink = 7
+    ChangedWithoutLink = 7,
+
+    /// <summary>
+    ///     The User does not sign in with a password and has a second factor, which they complete first.
+    /// </summary>
+    StepUpRequired = 8
 }

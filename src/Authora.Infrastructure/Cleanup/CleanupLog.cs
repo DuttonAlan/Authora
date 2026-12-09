@@ -54,4 +54,7 @@ internal static partial class CleanupLog
 
     [LoggerMessage(EventId = 8012, Level = LogLevel.Information, Message = "Deleted {Count} known browsers that expired before {Now}.")]
     public static partial void KnownDevicesDeleted(this ILogger logger, int count, DateTime now);
+
+    [LoggerMessage(EventId = 8013, Level = LogLevel.Information, Message = "Deleted {Count} codes to sign in that expired before {Cutoff:O}.")]
+    public static partial void EmailSignInCodesDeleted(this ILogger logger, int count, DateTime cutoff);
 }

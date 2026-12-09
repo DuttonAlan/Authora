@@ -34,6 +34,7 @@ Using Authora:
 - [Connect an application](how-to/connect-an-application.md)
 - [Protect an API with introspection](how-to/protect-an-api.md)
 - [Manage users and access](how-to/manage-users-and-access.md)
+- [Choose how Users sign in](how-to/configure-sign-in.md)
 - [Require multi-factor authentication](how-to/require-multi-factor-authentication.md)
 - [Sign in with Google](how-to/sign-in-with-google.md)
 - [Add an external identity provider](how-to/add-an-external-identity-provider.md)

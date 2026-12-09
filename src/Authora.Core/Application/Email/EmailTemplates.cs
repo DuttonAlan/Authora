@@ -50,17 +50,21 @@ public static class EmailTemplates
     /// <param name="issuer">The address of Authora, so the User knows what the account is for.</param>
     /// <param name="link">The link that contains the one-time token.</param>
     /// <param name="validFor">How long the link works.</param>
+    /// <param name="withPassword">Whether the User chooses a password, or sets up another way to sign in.</param>
     /// <returns>The email to send to the User.</returns>
     /// <exception cref="ArgumentException">Thrown when the link is not an absolute HTTP(S) URL.</exception>
-    public static EmailMessage Invitation(User user, string issuer, Uri link, TimeSpan validFor)
+    public static EmailMessage Invitation(User user, string issuer, Uri link, TimeSpan validFor, bool withPassword = true)
     {
         return Build(
             user,
             link,
             subject: "Set up your account",
-            intro: $"an account was created for you at {issuer}. You sign in with {user?.Email}. To choose your password, "
-                + $"open this link within {FormatDuration(validFor)}:",
-            buttonText: "Choose a password",
+            intro: withPassword
+                ? $"an account was created for you at {issuer}. You sign in with {user?.Email}. To choose your password, "
+                    + $"open this link within {FormatDuration(validFor)}:"
+                : $"you have an account {user?.Email} at {issuer}. To set up how you sign in, open this link within "
+                    + $"{FormatDuration(validFor)}:",
+            buttonText: withPassword ? "Choose a password" : "Set up your account",
             outro: "If you did not expect this email, ignore it.") with
         {
             Purpose = AuthoraMetrics.EmailPurposes.Invitation
@@ -157,6 +161,30 @@ public static class EmailTemplates
             outro: "If you did not change your email address, contact your administrator right away.");
 
         return message with { ToAddress = oldEmail, Purpose = AuthoraMetrics.EmailPurposes.EmailChanged };
+    }
+
+    /// <summary>
+    ///     Creates the email with a code to sign in. It has no link, so nothing in it can be clicked by mistake.
+    /// </summary>
+    /// <param name="user">The User who signs in.</param>
+    /// <param name="code">The code.</param>
+    /// <param name="validFor">How long the code works.</param>
+    /// <returns>The email.</returns>
+    public static EmailMessage SignInCode(User user, string code, TimeSpan validFor)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);
+
+        return Build(
+            user,
+            link: null,
+            subject: "Your code to sign in",
+            intro: $"your code to sign in as {user?.Email} is {code}. It works once, within {FormatDuration(validFor)}, "
+                + "in the browser where you asked for it.",
+            buttonText: null,
+            outro: "Never give this code to anyone. If you did not try to sign in, ignore this email.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.SignInCode
+        };
     }
 
     /// <summary>

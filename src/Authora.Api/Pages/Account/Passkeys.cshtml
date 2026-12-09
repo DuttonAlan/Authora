@@ -28,7 +28,7 @@
 
 @if (Model.NewRecoveryCodes.Count > 0)
 {
-    <p>If you lose your passkeys, sign in with one of these recovery codes instead. Each works once. Save them somewhere safe, e.g. in your password manager: they are not shown again.</p>
+    <p>@(Model.PasskeySignIn ? "If you lose your passkeys, one of these recovery codes replaces them in the second step." : "If you lose your passkeys, sign in with one of these recovery codes instead.") Each works once. Save them somewhere safe, e.g. in your password manager: they are not shown again.</p>
 
     <ul class="codes" aria-label="Recovery codes">
         @foreach (var code in Model.NewRecoveryCodes)
@@ -38,7 +38,7 @@
     </ul>
 }
 
-<p>After your password, a passkey confirms it is you with your fingerprint, face, screen lock or a security key. It only works on this site, so it cannot be phished.</p>
+<p>@(Model.PasskeySignIn ? "Sign in with a passkey instead of a password, or use it as the second step. It" : "After your password, a passkey") confirms it is you with your fingerprint, face, screen lock or a security key. It only works on this site, so it cannot be phished.</p>
 
 @if (Model.NeedsStepUp)
 {

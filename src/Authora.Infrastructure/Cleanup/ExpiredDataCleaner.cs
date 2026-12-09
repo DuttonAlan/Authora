@@ -170,6 +170,15 @@ public sealed class ExpiredDataCleaner(
 
         logger.PendingSignInsDeleted(pendingSignIns, now);
 
+        // Kept for an hour, because the number of codes per hour is counted from them.
+        var codeCutoff = now - TimeSpan.FromHours(1);
+        var emailSignInCodes = await DeleteInBatchesAsync(
+            context.EmailSignInCodes.Where(code => code.ExpiresAt < codeCutoff).Select(code => code.Id),
+            ids => context.EmailSignInCodes.Where(code => ids.Contains(code.Id)),
+            cancellationToken);
+
+        logger.EmailSignInCodesDeleted(emailSignInCodes, codeCutoff);
+
         // Without the retention as well: a forgotten browser is treated like an unknown one.
         var knownDevices = await DeleteInBatchesAsync(
             context.KnownDevices.Where(device => device.ExpiresAt < now).Select(device => device.Id),

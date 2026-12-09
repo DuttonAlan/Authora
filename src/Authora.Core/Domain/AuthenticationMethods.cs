@@ -41,8 +41,14 @@ public static class AuthenticationMethods
     public const string Federated = "fed";
 
     /// <summary>
+    ///     A code or setup link sent to the User's Email (<c>email</c>, not a value of RFC 8176, which allows others).
+    ///     Never a second factor: whoever controls the mailbox can also reset the password.
+    /// </summary>
+    public const string EmailCode = "email";
+
+    /// <summary>
     ///     Multiple-factor authentication (<c>mfa</c>): added to <c>amr</c> in ID Tokens when the User completed at
-    ///     least two methods. Never stored as a method of its own.
+    ///     least two factors. Only stored for a sign-in with a passkey alone, where the device also verified the User.
     /// </summary>
     public const string MultiFactor = "mfa";
 
@@ -104,8 +110,9 @@ public static class AuthenticationMethods
     }
 
     /// <summary>
-    ///     Checks whether the methods are a multi-factor authentication: at least two distinct methods, e.g. the
-    ///     password and a one-time code.
+    ///     Checks whether the methods are a multi-factor authentication: two factors, e.g. the password and a one-time
+    ///     code, or a passkey with which the device verified the User (<see cref="MultiFactor"/>). The password, a code
+    ///     by email and an external identity provider are first steps and count as one factor together.
     /// </summary>
     /// <param name="methods">The completed methods.</param>
     /// <returns><see langword="true"/> if at least two factors were completed.</returns>
@@ -113,10 +120,10 @@ public static class AuthenticationMethods
     {
         ArgumentNullException.ThrowIfNull(methods);
 
-        return methods
-            .Where(method => !string.Equals(method, MultiFactor, StringComparison.Ordinal))
-            .Distinct(StringComparer.Ordinal)
-            .Count() >= 2;
+        var distinct = methods.ToHashSet(StringComparer.Ordinal);
+
+        return distinct.Contains(MultiFactor)
+            || distinct.Select(method => method is EmailCode or Federated ? Password : method).Distinct(StringComparer.Ordinal).Count() >= 2;
     }
 
     /// <summary>

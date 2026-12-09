@@ -17,7 +17,8 @@ namespace Authora.Core.Application.Users.GetCurrent;
 /// </remarks>
 /// <param name="userRepository">An Instance of a IUserRepository to load the User with their Permissions.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
-public sealed class GetCurrentUserService(IUserRepository userRepository, IEmailSender emailSender)
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
+public sealed class GetCurrentUserService(IUserRepository userRepository, IEmailSender emailSender, ISignInPolicyRepository policyRepository)
 {
     /// <summary>
     ///     Gets the User and the Names of their effective Permissions.
@@ -47,6 +48,7 @@ public sealed class GetCurrentUserService(IUserRepository userRepository, IEmail
             user.FirstName,
             user.LastName,
             permissions.Distinct().Order(StringComparer.Ordinal).ToList(),
-            emailSender.IsEnabled);
+            emailSender.IsEnabled,
+            (await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled);
     }
 }

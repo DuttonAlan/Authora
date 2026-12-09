@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using Authora.Core.Domain.Entities;
+
 using Microsoft.Extensions.Options;
 
 namespace Authora.Core.Application.Account;
@@ -72,6 +74,20 @@ public sealed class SignInOptionsValidator : IValidateOptions<SignInOptions>
             failures.Add(
                 $"'{SignInOptions.SectionName}:{nameof(SignInOptions.RecentAuthenticationWindow)}' must be greater than 0 "
                 + $"and at most {SignInOptions.MaxRecentAuthenticationWindow}. {DurationHint}");
+        }
+
+        if (options.EmailCodeLifetime < TimeSpan.FromMinutes(1) || options.EmailCodeLifetime > EmailSignInCode.MaxLifetime)
+        {
+            failures.Add(
+                $"'{SignInOptions.SectionName}:{nameof(SignInOptions.EmailCodeLifetime)}' must be between 1 minute "
+                + $"and {EmailSignInCode.MaxLifetime}. {DurationHint}");
+        }
+
+        if (options.MaxEmailCodesPerHour is < 1 or > SignInOptions.MaxEmailCodesPerHourLimit)
+        {
+            failures.Add(
+                $"'{SignInOptions.SectionName}:{nameof(SignInOptions.MaxEmailCodesPerHour)}' must be between 1 "
+                + $"and {SignInOptions.MaxEmailCodesPerHourLimit}.");
         }
 
         return failures.Count > 0 ? ValidateOptionsResult.Fail(failures) : ValidateOptionsResult.Success;

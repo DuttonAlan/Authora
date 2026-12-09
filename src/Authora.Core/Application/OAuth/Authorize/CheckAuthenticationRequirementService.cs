@@ -5,6 +5,7 @@
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Authorization;
 using Authora.Core.Application.Mfa;
+using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Domain;
 
 using Microsoft.Extensions.Logging;
@@ -18,7 +19,7 @@ namespace Authora.Core.Application.OAuth.Authorize;
 /// <remarks>
 ///     <para>
 ///         Multi-factor authentication is <b>required</b> if the Client requires it
-///         (<see cref="Domain.Entities.Client.RequiresMfa"/>), or if the request contains the <c>authora.admin</c>
+///         (<see cref="Domain.Entities.Client.RequiresMfa"/>), if the sign-in policy requires it for everyone, or if the request contains the <c>authora.admin</c>
 ///         Scope and the User holds a Permission while <see cref="MfaOptions.RequireForAdministrators"/> is on. A User
 ///         without a second factor must then set one up.
 ///     </para>
@@ -31,9 +32,11 @@ namespace Authora.Core.Application.OAuth.Authorize;
 /// <param name="secondFactors">The second factors, to find those the User enrolled.</param>
 /// <param name="administratorMfaPolicy">Decides whether the User must use MFA because they hold a Permission.</param>
 /// <param name="logger">The Logger to record why the User is asked for more.</param>
+/// <param name="secondStepPolicy">Whether the User needs multi-factor authentication.</param>
 public sealed class CheckAuthenticationRequirementService(
     SecondFactorRegistry secondFactors,
     AdministratorMfaPolicy administratorMfaPolicy,
+    SecondStepPolicy secondStepPolicy,
     ILogger<CheckAuthenticationRequirementService> logger)
 {
     /// <summary>
@@ -58,7 +61,9 @@ public sealed class CheckAuthenticationRequirementService(
         var multiFactor = AuthenticationContextClasses.Rank(AuthenticationContextClasses.MultiFactor);
 
         var mfaRequired = current < multiFactor
-            && (request.Client.RequiresMfa || (RequestsAdminApi(request) && await administratorMfaPolicy.IsRequiredAsync(userId, cancellationToken)));
+            && (request.Client.RequiresMfa
+                || await secondStepPolicy.IsRequiredForEveryoneAsync(cancellationToken)
+                || (RequestsAdminApi(request) && await administratorMfaPolicy.IsRequiredAsync(userId, cancellationToken)));
 
         if (!mfaRequired && current >= requested)
         {

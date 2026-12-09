@@ -10,10 +10,10 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 2001 – 2005 | Roles |
 | 3001 – 3003 | Scopes |
 | 4001 – 4025 | Clients |
-| 5001 – 5031 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below) |
+| 5001 – 5036 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below), codes to sign in by email (5034 – 5035) and setup links used without a password (5036) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8012 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in |
+| 8001 – 8013 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in |
 | 9001 – 9005 | Signing keys from key files |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
@@ -33,6 +33,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 25001 – 25006, 25011 – 25016 | Signing keys Authora manages itself, see below |
 | 26001 | Metrics and traces, see below |
 | 27001 – 27007, 27101, 27103 – 27106 | Webhooks: changes and test events through the admin API, and the deliveries, see below |
+| 28001 – 28002 | Sign-in policy: changed through the admin API (28001) or by the command `recover-admin` (28002, warning) |
 
 ## Email
 
@@ -68,6 +69,9 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 1016 | Information | An invitation was sent to User … | The mail server accepted the email. If it did not, 14004 has the reason. |
 | 5032 | Information | User … accepted their invitation and chose a password | Their Email is verified from now on. |
 | 5033 | Warning | An invitation was not accepted: … | 14013 or 14014 has the reason. |
+| 5034 | Information | A code to sign in was sent to User … by email | As the first step or after the password. |
+| 5035 | Warning | No code to sign in was sent to User …: … | Unknown Email (without a User), not verified, locked out, or too many codes in the last hour. |
+| 5036 | Information | User … used their invitation or setup link to continue without a password | Their Email is verified from now on. |
 
 ## Password reset
 
@@ -107,7 +111,7 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 5021 | Information | Pending sign-in … was not completed: … | It was already completed, expired, its User cannot sign in or has a new security stamp, no factor is left, or the Session of a step-up ended. The User signs in again. |
 | 5022 | Information | User … started a step-up … of Session … | At `/account/step-up`. |
 | 5023 | Information | User … completed … for Session …, which got a new token | The step-up is complete. |
-| 5024 | Information | User … holds a Permission and must set up a second factor … | `Authora:Mfa:RequireForAdministrators` is on; the User is sent to set up an authenticator app after the password. |
+| 5024 | Information | User … must set up a second factor … | `Authora:Mfa:RequireForAdministrators` is on and the User holds a Permission, or the sign-in policy requires a second step for everyone. The User is sent to set up an authenticator app. |
 | 6017 | Information | Authorization request of Client … requires multi-factor authentication, which the Session of User … lacks: … | `StepUp` or `Enrollment`: the Client or the admin Scope requires a second factor. |
 | 6018 | Information | Authorization request of Client … asks for acr …, so User … is asked for another factor | `acr_values` asks for a level the User can reach with a factor the Session lacks. |
 | 6019 | Information | Authorization Code … was rejected, because Client … requires multi-factor authentication … | The code was issued before *Require MFA* was turned on for the Client. |

@@ -46,6 +46,14 @@ public interface IPasskeyRepository
     public Task<Passkey?> FindPasskeyByCredentialId(Guid userId, byte[] credentialId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    ///     Get a passkey of any User by its credential Id without tracking it, for a sign-in with a passkey alone.
+    /// </summary>
+    /// <param name="credentialId">The credential Id from the response.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The passkey, or null if nobody registered it.</returns>
+    public Task<Passkey?> FindPasskeyByCredentialId(byte[] credentialId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     ///     Checks whether a User has at least one passkey.
     /// </summary>
     /// <param name="userId">Id of the User.</param>
@@ -81,9 +89,16 @@ public interface IPasskeyRepository
     /// <param name="signCount">The signature counter of the response.</param>
     /// <param name="isBackedUp">Whether the passkey is backed up now.</param>
     /// <param name="now">The current point in time (UTC).</param>
+    /// <param name="forSignIn">Whether it was used to sign in without Email and password, which proves that it can.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns><see langword="true"/> if the use was recorded; <see langword="false"/> if the passkey is gone or the counter did not increase.</returns>
-    public Task<bool> TryRecordUse(Guid passkeyId, uint signCount, bool isBackedUp, DateTime now, CancellationToken cancellationToken = default);
+    public Task<bool> TryRecordUse(
+        Guid passkeyId,
+        uint signCount,
+        bool isBackedUp,
+        DateTime now,
+        bool forSignIn = false,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Saves a new challenge at once.
@@ -97,14 +112,14 @@ public interface IPasskeyRepository
     ///     Consumes a challenge in a single atomic update, so of two concurrent responses to it only one succeeds.
     /// </summary>
     /// <param name="challengeHash">Hash of the challenge the response signed.</param>
-    /// <param name="userId">Id of the User the response is for.</param>
+    /// <param name="userId">Id of the User the response is for, or null for a sign-in with a passkey alone.</param>
     /// <param name="ceremony">The ceremony the response is for.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns><see langword="true"/> if an unused, unexpired challenge of the User for the ceremony matched and is now used.</returns>
     public Task<bool> TryConsumeChallenge(
         SecretHash challengeHash,
-        Guid userId,
+        Guid? userId,
         PasskeyCeremony ceremony,
         DateTime now,
         CancellationToken cancellationToken = default);

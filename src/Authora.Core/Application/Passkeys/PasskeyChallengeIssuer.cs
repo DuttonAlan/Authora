@@ -69,5 +69,39 @@ public sealed class PasskeyChallengeIssuer(
             cancellationToken);
     }
 
+    /// <summary>
+    ///     Issues the challenge of a sign-in with a passkey alone.
+    /// </summary>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The challenge.</returns>
+    public async Task<byte[]> IssueForSignInAsync(CancellationToken cancellationToken = default)
+    {
+        var challenge = RandomNumberGenerator.GetBytes(PasskeyChallenge.Length);
+
+        await passkeyRepository.CreateChallenge(
+            PasskeyChallenge.CreateForSignIn(Hash(challenge), timeProvider.GetUtcNow().UtcDateTime),
+            cancellationToken);
+
+        return challenge;
+    }
+
+    /// <summary>
+    ///     Uses up the challenge of a sign-in with a passkey alone.
+    /// </summary>
+    /// <param name="challenge">The challenge in the response.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns><see langword="false"/> if it is unknown, used or expired.</returns>
+    public Task<bool> TryConsumeForSignInAsync(byte[] challenge, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(challenge);
+
+        return passkeyRepository.TryConsumeChallenge(
+            Hash(challenge),
+            userId: null,
+            PasskeyCeremony.SignIn,
+            timeProvider.GetUtcNow().UtcDateTime,
+            cancellationToken);
+    }
+
     private SecretHash Hash(byte[] challenge) => secretHasher.Hash(Base64Url.EncodeToString(challenge));
 }

@@ -99,6 +99,16 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<SignInChallenge> SignInChallenges => Set<SignInChallenge>();
 
     /// <summary>
+    ///     The codes sent by email to sign in, in the <c>auth</c> schema.
+    /// </summary>
+    public DbSet<EmailSignInCode> EmailSignInCodes => Set<EmailSignInCode>();
+
+    /// <summary>
+    ///     How Users sign in, a table with at most one row.
+    /// </summary>
+    public DbSet<SignInPolicy> SignInPolicies => Set<SignInPolicy>();
+
+    /// <summary>
     ///     The browsers in which Users signed in before.
     /// </summary>
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();

@@ -126,7 +126,14 @@ public sealed class PasswordModel(
     /// <returns>The page, or the sign-in page if a User without a password did not authenticate recently.</returns>
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        IsSettingPassword = !(await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken)).HasPassword;
+        var methods = await getSignInMethodsService.ExecuteAsync(User.GetUserId(), cancellationToken);
+
+        if (!methods.PasswordEnabled)
+        {
+            return NotFound();
+        }
+
+        IsSettingPassword = !methods.HasPassword;
 
         return IsSettingPassword && !await IsRecentlyAuthenticatedAsync() ? Forbid() : Page();
     }
@@ -140,7 +147,14 @@ public sealed class PasswordModel(
     {
         var userId = User.GetUserId();
 
-        IsSettingPassword = !(await getSignInMethodsService.ExecuteAsync(userId, cancellationToken)).HasPassword;
+        var methods = await getSignInMethodsService.ExecuteAsync(userId, cancellationToken);
+
+        if (!methods.PasswordEnabled)
+        {
+            return NotFound();
+        }
+
+        IsSettingPassword = !methods.HasPassword;
 
         if (IsSettingPassword)
         {

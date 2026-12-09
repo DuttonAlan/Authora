@@ -5,11 +5,12 @@
 using System.Diagnostics;
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.Account.EmailCode;
 using Authora.Core.Application.Account.Lockout;
 using Authora.Core.Application.Account.SecondFactors;
 using Authora.Core.Application.Audit;
 using Authora.Core.Application.Exceptions;
-using Authora.Core.Application.Mfa;
+using Authora.Core.Application.SignInPolicies;
 using Authora.Core.Domain;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -45,10 +46,12 @@ namespace Authora.Core.Application.Account.SignIn;
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session lifetime.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
 /// <param name="options">The sign-in settings.</param>
-/// <param name="administratorMfaPolicy">Decides whether a User without a second factor must set one up right away.</param>
 /// <param name="auditLog">The audit log to record sign-ins and lockouts.</param>
 /// <param name="metrics">Counts sign-ins and lockouts.</param>
 /// <param name="logger">The Logger to record sign-ins.</param>
+/// <param name="emailCodeIssuer">Sends the code by email after the password, if the sign-in policy asks for it.</param>
+/// <param name="policyRepository">The repository of the sign-in policy.</param>
+/// <param name="secondStepPolicy">Whether the User needs multi-factor authentication.</param>
 public sealed class SignInService(
     IUserRepository userRepository,
     ISessionRepository sessionRepository,
@@ -60,7 +63,9 @@ public sealed class SignInService(
     TimeProvider timeProvider,
     SignInLockout lockout,
     IOptions<SignInOptions> options,
-    AdministratorMfaPolicy administratorMfaPolicy,
+    SecondStepPolicy secondStepPolicy,
+    ISignInPolicyRepository policyRepository,
+    EmailCodeIssuer emailCodeIssuer,
     IAuditLog auditLog,
     AuthoraMetrics metrics,
     ILogger<SignInService> logger)
@@ -121,6 +126,15 @@ public sealed class SignInService(
     // Returns the result and its outcome for the metrics, one of AuthoraMetrics.SignInResults.
     private async Task<(SignInResult Result, string Outcome)> TrySignInAsync(string email, string password, CancellationToken cancellationToken)
     {
+        var policy = await policyRepository.GetCurrent(cancellationToken);
+
+        if (!policy.PasswordEnabled)
+        {
+            await RecordFailureAsync(userId: null, "Sign-in with a password is turned off", cancellationToken);
+
+            return (SignInResult.Failed, AuthoraMetrics.SignInResults.Failed);
+        }
+
         var user = await userRepository.GetUserByNormalizedEmail(User.Normalize(email), cancellationToken);
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
@@ -190,6 +204,17 @@ public sealed class SignInService(
             return (await StartPendingSignInAsync(user, now, cancellationToken), AuthoraMetrics.SignInResults.PendingSecondFactor);
         }
 
+        if (policy.EmailCodeAfterPassword)
+        {
+            // Saves a rehashed password; throws a ConflictException if the User was changed since it was loaded. The
+            // failed attempts are not reset until the code is entered.
+            await userRepository.SaveChangesAsync(cancellationToken);
+
+            return (
+                SignInResult.EmailCodeSent(await emailCodeIssuer.IssueAfterPasswordAsync(user, cancellationToken)),
+                AuthoraMetrics.SignInResults.PendingSecondFactor);
+        }
+
         user.RecordSuccessfulSignIn(now);
 
         // Throws a ConflictException if the User was changed since it was loaded.
@@ -209,7 +234,7 @@ public sealed class SignInService(
 
         // The User has no second factor (otherwise the sign-in would be pending), but must use one: they set it up
         // right away, with this Session, so nobody is locked out by turning the requirement on.
-        var mustEnroll = await administratorMfaPolicy.IsRequiredAsync(user.Id, cancellationToken);
+        var mustEnroll = await secondStepPolicy.IsRequiredAsync(user.Id, cancellationToken);
 
         if (mustEnroll)
         {
@@ -302,6 +327,11 @@ public sealed record SignInResult
     public bool IsPending => ChallengeToken is not null;
 
     /// <summary>
+    ///     The token for the cookie of the browser that waits for a code sent by email after the password, or null.
+    /// </summary>
+    public string? EmailCodeToken { get; private init; }
+
+    /// <summary>
     ///     Creates the result of a completed sign-in.
     /// </summary>
     /// <param name="sessionToken">The plain-text token of the new Session.</param>
@@ -319,6 +349,13 @@ public sealed record SignInResult
     /// <param name="challengeToken">The plain-text token of the pending sign-in.</param>
     /// <returns>The result.</returns>
     public static SignInResult Pending(string challengeToken) => new() { ChallengeToken = challengeToken };
+
+    /// <summary>
+    ///     The password was correct, and the User enters a code sent by email next.
+    /// </summary>
+    /// <param name="emailCodeToken">The token for the cookie of the browser.</param>
+    /// <returns>The result.</returns>
+    public static SignInResult EmailCodeSent(string emailCodeToken) => new() { EmailCodeToken = emailCodeToken };
 
     /// <summary>
     ///     Returns a description without the tokens, so they are not written to logs by accident.

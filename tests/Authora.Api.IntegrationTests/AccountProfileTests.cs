@@ -218,10 +218,11 @@ public sealed class AccountProfileTests(AuthoraApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task ChangeEmail_WithoutPassword_AsksToSetOneFirst()
+    public async Task ChangeEmail_WithoutPassword_NeedsARecentSignInInstead()
     {
         Guid userId;
         string email;
+        var newEmail = $"{Guid.NewGuid():N}@example.org";
 
         await using (var scope = factory.Services.CreateAsyncScope())
         {
@@ -234,22 +235,20 @@ public sealed class AccountProfileTests(AuthoraApiFactory factory) : IClassFixtu
             (userId, email) = (user.Id, user.Email);
         }
 
+        var old = await factory.CreateSessionAsync(userId, DateTime.UtcNow.AddMinutes(-20));
+        var (oldStatus, _) = await PostAsync(ChangeEmailModel.PagePath, old, [new("NewEmail", newEmail)]);
+
+        Assert.Equal(HttpStatusCode.Redirect, oldStatus);
+        Assert.Equal(email, (await GetUserAsync(userId)).Email);
+
         var session = await factory.CreateSessionAsync(userId);
+        var (_, page) = await GetAsync(ChangeEmailModel.PagePath, session);
+        Assert.DoesNotContain("name=\"CurrentPassword\"", page, StringComparison.Ordinal);
 
-        var (pageStatus, page) = await GetAsync(ChangeEmailModel.PagePath, session);
-        Assert.Equal(HttpStatusCode.OK, pageStatus);
-        Assert.Contains($"href=\"{PasswordModel.PagePath}\"", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("name=\"NewEmail\"", page, StringComparison.Ordinal);
-
-        // A crafted request changes nothing either. The page has no form, so the antiforgery token comes from another.
-        var (status, _) = await PostAsync(
-            ChangeEmailModel.PagePath,
-            session,
-            [new("NewEmail", $"{Guid.NewGuid():N}@example.org"), new("CurrentPassword", "anything")],
-            tokenPath: AccountModel.PagePath);
+        var (status, _) = await PostAsync(ChangeEmailModel.PagePath, session, [new("NewEmail", newEmail)]);
 
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal(email, (await GetUserAsync(userId)).Email);
+        Assert.Equal(newEmail, (await GetUserAsync(userId)).Email);
     }
 
     private async Task<(HttpStatusCode Status, string Html)> GetAsync(string path, string sessionToken)

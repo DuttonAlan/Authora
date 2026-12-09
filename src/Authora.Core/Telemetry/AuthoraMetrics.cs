@@ -397,6 +397,12 @@ public sealed class AuthoraMetrics
 
         /// <summary>An external identity provider.</summary>
         public const string External = "external";
+
+        /// <summary>A code sent by email.</summary>
+        public const string EmailCode = "email_code";
+
+        /// <summary>A passkey alone.</summary>
+        public const string Passkey = "passkey";
     }
 
     /// <summary>
@@ -533,6 +539,9 @@ public sealed class AuthoraMetrics
 
         /// <summary>The notice to the old address that the Email was changed.</summary>
         public const string EmailChanged = "email_changed";
+
+        /// <summary>A code to sign in.</summary>
+        public const string SignInCode = "sign_in_code";
 
         /// <summary>An email not created from one of the templates.</summary>
         public const string Other = "other";

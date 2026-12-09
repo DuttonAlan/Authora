@@ -44,6 +44,16 @@ public sealed class PasskeyRepository(AuthoraContext context) : IPasskeyReposito
     }
 
     /// <inheritdoc/>
+    public async Task<Passkey?> FindPasskeyByCredentialId(byte[] credentialId, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(credentialId);
+
+        return await context.Passkeys
+            .AsNoTracking()
+            .FirstOrDefaultAsync(passkey => passkey.CredentialId == credentialId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<bool> HasPasskeys(Guid userId, CancellationToken cancellationToken = default)
     {
         return await context.Passkeys.AnyAsync(passkey => passkey.UserId == userId, cancellationToken);
@@ -70,7 +80,13 @@ public sealed class PasskeyRepository(AuthoraContext context) : IPasskeyReposito
     }
 
     /// <inheritdoc/>
-    public async Task<bool> TryRecordUse(Guid passkeyId, uint signCount, bool isBackedUp, DateTime now, CancellationToken cancellationToken = default)
+    public async Task<bool> TryRecordUse(
+        Guid passkeyId,
+        uint signCount,
+        bool isBackedUp,
+        DateTime now,
+        bool forSignIn = false,
+        CancellationToken cancellationToken = default)
     {
         long count = signCount;
 
@@ -83,6 +99,7 @@ public sealed class PasskeyRepository(AuthoraContext context) : IPasskeyReposito
                 setters => setters
                     .SetProperty(passkey => passkey.SignCount, count)
                     .SetProperty(passkey => passkey.IsBackedUp, isBackedUp)
+                    .SetProperty(passkey => passkey.CanSignIn, passkey => passkey.CanSignIn || forSignIn)
                     .SetProperty(passkey => passkey.LastUsedAt, now),
                 cancellationToken);
 
@@ -99,7 +116,7 @@ public sealed class PasskeyRepository(AuthoraContext context) : IPasskeyReposito
     /// <inheritdoc/>
     public async Task<bool> TryConsumeChallenge(
         SecretHash challengeHash,
-        Guid userId,
+        Guid? userId,
         PasskeyCeremony ceremony,
         DateTime now,
         CancellationToken cancellationToken = default)

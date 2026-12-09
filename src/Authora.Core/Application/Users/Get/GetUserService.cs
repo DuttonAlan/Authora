@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using Authora.Core.Abstractions;
+using Authora.Core.Application.SignInPolicies;
 
 namespace Authora.Core.Application.Users.Get;
 
@@ -11,7 +12,11 @@ namespace Authora.Core.Application.Users.Get;
 /// </summary>
 /// <param name="userRepository">An Instance of a IUserRepository to get an User.</param>
 /// <param name="deviceRepository">An Instance of a IKnownDeviceRepository to get lockouts in known browsers.</param>
-public sealed class GetUserService(IUserRepository userRepository, IKnownDeviceRepository deviceRepository)
+/// <param name="signInMethodChecker">Checks whether the User has a way to sign in.</param>
+public sealed class GetUserService(
+    IUserRepository userRepository,
+    IKnownDeviceRepository deviceRepository,
+    SignInMethodChecker signInMethodChecker)
 {
     /// <summary>
     ///     Gets a User based on the Id, including its directly assigned Roles.
@@ -46,6 +51,7 @@ public sealed class GetUserService(IUserRepository userRepository, IKnownDeviceR
             user.EmailVerifiedAt,
             user.HasPassword,
             user.IsInvitationPending,
+            await signInMethodChecker.CanSignInAsync(user.Id, cancellationToken: cancellationToken),
             user.FirstName,
             user.LastName,
             user.State,
