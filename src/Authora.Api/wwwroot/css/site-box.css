@@ -1,0 +1,356 @@
+/*
+ * The "Box" design of the sign-in and account pages, the counterpart of the admin interface's admin-box.css. Loaded
+ * by _Layout.cshtml only while the Branding's design is Box (Settings > Appearance), which then also sets
+ * <html data-design="box">: warm paper, square boxes drawn with hairlines and corner marks,
+ * numbered mono card titles ("01/ PROFILE") and mono labels and buttons. The grid behind the content is the
+ * background pattern of the Branding (site.css), in either design.
+ * /branding.css sets its colors on the body (.flow-shell, .account-shell), so these rules name the body too and win by
+ * specificity. The accent stays the Branding's. A Light or Dark color scheme fixed by the Branding reaches this file
+ * as <html data-scheme>; without one the page follows the system.
+ */
+
+html[data-design="box"] :is(.flow-shell, .account-shell) {
+    --background: #f3f1ea;
+    --surface: #fbfaf6;
+    --surface-2: #efede5;
+    --text: #151512;          /* 17.5:1 on --surface */
+    --muted: #57554c;         /* 7.2:1 on --surface */
+    --border: #d9d5c8;
+    --border-strong: #a8a493;
+    --ink: #151512;
+    --radius: 0px;
+    --shadow-sm: none;
+}
+
+html[data-design="box"][data-scheme="dark"] :is(.flow-shell, .account-shell) {
+    --background: #0e0e0d;
+    --surface: #151514;
+    --surface-2: #1d1d1b;
+    --text: #ecebe4;          /* 15.6:1 on --surface */
+    --muted: #a7a496;         /* 7.4:1 on --surface */
+    --border: #2c2b27;
+    --border-strong: #4b4940;
+    --ink: #ecebe4;
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-design="box"]:not([data-scheme="light"]) :is(.flow-shell, .account-shell) {
+        --background: #0e0e0d;
+        --surface: #151514;
+        --surface-2: #1d1d1b;
+        --text: #ecebe4;
+        --muted: #a7a496;
+        --border: #2c2b27;
+        --border-strong: #4b4940;
+        --ink: #ecebe4;
+    }
+}
+
+@media (prefers-contrast: more) {
+    html[data-design="box"] :is(.flow-shell, .account-shell) {
+        --muted: #3f3d36;
+        --border: #b3ae9e;
+        --border-strong: #858170;
+    }
+
+    html[data-design="box"][data-scheme="dark"] :is(.flow-shell, .account-shell) {
+        --muted: #cfccc0;
+        --border: #4d4b43;
+        --border-strong: #6d6a5f;
+    }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+    html[data-design="box"]:not([data-scheme="light"]) :is(.flow-shell, .account-shell) {
+        --muted: #cfccc0;
+        --border: #4d4b43;
+        --border-strong: #6d6a5f;
+    }
+}
+
+/* Square everything but radio buttons. */
+html[data-design="box"] :where(*):not(input[type="radio"]) {
+    border-radius: 0;
+}
+
+html[data-design="box"] h1 {
+    font-size: 1.9rem;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
+
+html[data-design="box"] .brand {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .page-head {
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-strong);
+}
+
+/* Shell of the account pages */
+
+html[data-design="box"] .topbar {
+    border-bottom-color: var(--border-strong);
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+html[data-design="box"] .account-nav a {
+    border: 1px solid transparent;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .account-nav a[aria-current="page"] {
+    border-color: var(--border-strong);
+    background: var(--surface);
+    box-shadow: inset 3px 0 0 var(--accent);
+    color: var(--text);
+}
+
+html[data-design="box"] .account-nav .account-nav-out {
+    border-top: 1px dashed var(--border);
+}
+
+html[data-design="box"] .avatar {
+    border: 1px solid var(--accent);
+    font-family: var(--mono);
+}
+
+html[data-design="box"] .account-shell .site-footer {
+    border-top-color: var(--border-strong);
+}
+
+/* Boxes: the account panel, the cards and the card of the Card layout, with ink marks at the corners. */
+
+html[data-design="box"] :is(.account-panel, .card, .layout-card .flow-main) {
+    position: relative;
+    border-color: var(--border-strong);
+    box-shadow: none;
+}
+
+html[data-design="box"] .layout-card .flow-main {
+    background: var(--surface);
+}
+
+html[data-design="box"] :is(.account-panel, .card, .layout-card .flow-main)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    --mark: 10px;
+    background:
+        linear-gradient(var(--ink), var(--ink)) left top / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) left top / 2px var(--mark),
+        linear-gradient(var(--ink), var(--ink)) right top / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) right top / 2px var(--mark),
+        linear-gradient(var(--ink), var(--ink)) left bottom / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) left bottom / 2px var(--mark),
+        linear-gradient(var(--ink), var(--ink)) right bottom / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) right bottom / 2px var(--mark);
+    background-repeat: no-repeat;
+}
+
+/* The cards of a page are numbered like the sections of a catalog: 01/ PROFILE, 02/ EMAIL. */
+html[data-design="box"] .account-main {
+    counter-reset: card;
+}
+
+html[data-design="box"] .card {
+    counter-increment: card;
+}
+
+html[data-design="box"] .card-head {
+    padding-bottom: 14px;
+    border-bottom: 1px dashed var(--border);
+}
+
+html[data-design="box"] :is(.card-head h2, .account-panel h2) {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .card-head h2::before {
+    content: counter(card, decimal-leading-zero) "/ ";
+    color: var(--accent);
+}
+
+html[data-design="box"] .account-panel h2::before {
+    content: "[ ";
+    color: var(--muted);
+    font-weight: 400;
+}
+
+html[data-design="box"] .account-panel h2::after {
+    content: " ]";
+    color: var(--muted);
+    font-weight: 400;
+}
+
+html[data-design="box"] .row + .row {
+    border-top-style: dashed;
+}
+
+html[data-design="box"] :is(.row-icon, .monogram, .sign-in-target-monogram, .sign-in-target-logo) {
+    border: 1px solid var(--border-strong);
+}
+
+html[data-design="box"] :is(.monogram, .sign-in-target-monogram) {
+    border-color: var(--ink);
+    font-family: var(--mono);
+}
+
+/* The application the User signs in to: a dashed box instead of a filled tile. */
+html[data-design="box"] .sign-in-target {
+    border: 1px dashed var(--border-strong);
+    background: var(--surface);
+}
+
+html[data-design="box"] .sign-in-target-label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+/* Forms */
+
+html[data-design="box"] label,
+html[data-design="box"] .choices legend {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .choices label {
+    font-family: inherit;
+    font-size: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+html[data-design="box"] :is(input[type="email"], input[type="password"], input[type="text"]) {
+    border-color: var(--border-strong);
+}
+
+html[data-design="box"] :is(input[type="email"], input[type="password"], input[type="text"]):focus {
+    border-color: var(--ink);
+    outline: none;
+    box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Buttons */
+
+html[data-design="box"] :is(button, a.button, a.provider) {
+    border-color: var(--ink);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: box-shadow 0.12s ease, transform 0.12s ease;
+}
+
+html[data-design="box"] :is(button, a.button, a.provider):hover:not(:disabled) {
+    box-shadow: 3px 3px 0 var(--ink);
+    transform: translate(-1px, -1px);
+}
+
+html[data-design="box"] :is(button, a.button, a.provider):active {
+    box-shadow: none;
+    transform: none;
+}
+
+html[data-design="box"] :is(button.primary, a.button.primary) {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--surface);
+}
+
+html[data-design="box"] :is(button.primary:hover:not(:disabled), a.button.primary:hover) {
+    border-color: var(--ink);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+html[data-design="box"] button.danger:hover:not(:disabled) {
+    box-shadow: 3px 3px 0 var(--ink);
+}
+
+/* Subtle buttons stay quiet. */
+html[data-design="box"] :is(button.subtle, a.button.subtle) {
+    border-color: transparent;
+}
+
+html[data-design="box"] :is(button.subtle, a.button.subtle):hover:not(:disabled) {
+    border-color: var(--bad);
+    box-shadow: none;
+    transform: none;
+}
+
+/* Messages and states */
+
+html[data-design="box"] :is(.error, .success, .notice) {
+    border-left: 3px solid currentColor;
+}
+
+html[data-design="box"] .notice {
+    border-left-color: var(--warn);
+}
+
+html[data-design="box"] :is(.state, .chips li) {
+    border: 1px solid currentColor;
+    background: transparent;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .state.on {
+    border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+    background: var(--ok-soft);
+}
+
+html[data-design="box"] .state.off {
+    border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+    background: var(--warn-soft);
+}
+
+html[data-design="box"] :is(.secret, .codes) {
+    border-style: dashed;
+    border-color: var(--border-strong);
+}
+
+html[data-design="box"] .divider {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .divider::before,
+html[data-design="box"] .divider::after {
+    height: 0;
+    border-top: 1px dashed var(--border-strong);
+    background: none;
+}
+
+html[data-design="box"] .powered-by {
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+}

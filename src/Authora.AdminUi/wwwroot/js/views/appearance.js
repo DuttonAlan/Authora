@@ -5,6 +5,7 @@
 import { api } from '../api.js';
 import { basePath } from '../auth.js';
 import { button, formatDate, h, hint, pageHeader, panel, replace } from '../dom.js';
+import { icon } from '../icons.js';
 import { auditLink, confirmed, emptyToNull, imageField, run } from './common.js';
 
 // The same rule as the server (Branding.MinimumAccentContrast): white text on the accent must stay readable.
@@ -17,6 +18,21 @@ const tones = {
     Cool: { background: '#f5f7fa', surface: '#ffffff', surface2: '#eef1f5', text: '#171b22', muted: '#5a6270', border: '#dfe3ea', borderStrong: '#c9cfd9' }
 };
 const radii = { Sharp: '2px', Rounded: '8px', Round: '14px' };
+
+// Accent colors offered with one click; white text on each reaches at least 4.5:1.
+const suggestedAccents = [
+    ['#3451b2', 'Indigo'],
+    ['#1d4ed8', 'Blue'],
+    ['#0f766e', 'Teal'],
+    ['#15803d', 'Green'],
+    ['#7e22ce', 'Purple'],
+    ['#be123c', 'Rose'],
+    ['#b45309', 'Amber'],
+    ['#334155', 'Slate']
+];
+
+// The Box design has its own greys and square corners (site-box.css), whatever the tone and corners say.
+const boxGreys = { background: '#f3f1ea', surface: '#fbfaf6', surface2: '#efede5', text: '#151512', muted: '#57554c', border: '#d9d5c8', borderStrong: '#a8a493' };
 
 /**
  * The appearance of the sign-in and account pages, with a preview that follows every change before it is saved.
@@ -55,7 +71,8 @@ export async function show(context) {
                     path: '/branding/background',
                     noun: 'background image'
                 })),
-            panel('Preview', hint('The light appearance of the sign-in page on a wide screen, as Users see it once you save.'), preview.element)));
+            h('div', { class: 'appearance-preview' },
+                panel('Preview', hint('The sign-in page in its light appearance, as Users see it once you save. It follows every change.'), preview.element))));
 }
 
 function stylePanel(context, branding, canUpdate, preview) {
@@ -63,22 +80,100 @@ function stylePanel(context, branding, canUpdate, preview) {
     const colorPicker = h('input', { id: 'branding-accent-picker', type: 'color', value: branding.accentColor, disabled: !canUpdate, 'aria-label': 'Pick the accent color' });
     const colorText = h('input', { id: 'branding-accent', name: 'accentColor', required: true, pattern: '#[0-9a-fA-F]{6}', maxlength: 7, value: branding.accentColor, disabled: !canUpdate, 'aria-describedby': 'branding-contrast' });
     const contrast = h('p', { class: 'help', id: 'branding-contrast', role: 'status' });
-    const tone = select('neutralTone', branding.neutralTone, [['Warm', 'Warm, like paper'], ['Neutral', 'Neutral grey'], ['Cool', 'Cool, slightly blue']], canUpdate);
-    const corners = select('cornerStyle', branding.cornerStyle, [['Sharp', 'Sharp'], ['Rounded', 'Rounded'], ['Round', 'Round']], canUpdate);
-    const scheme = select('colorScheme', branding.colorScheme, [['System', 'Follow the system'], ['Light', 'Always light'], ['Dark', 'Always dark']], canUpdate);
-    const layout = select('layout', branding.layout, [['Centered', 'Centered column'], ['Card', 'Card on the background'], ['Split', 'Split with the background']], canUpdate);
+    // Older servers do not send the design and the pattern; theirs are the default ones.
+    const design = tiles({
+        name: 'design', legend: 'Design', size: 'large', value: branding.design ?? 'Default', canUpdate,
+        help: 'For the admin interface and the sign-in, consent and account pages.',
+        options: [
+            { value: 'Default', label: 'Default', hint: 'Soft cards with rounded corners, in the greys and corners you choose.', visual: () => designThumbnail('default') },
+            { value: 'Box', label: 'Box', hint: 'Square boxes drawn with thin lines on warm paper, with numbered labels.', visual: () => designThumbnail('box') }
+        ]
+    });
+    const pattern = tiles({
+        name: 'backgroundPattern', legend: 'Background', value: branding.backgroundPattern ?? 'None', canUpdate,
+        help: 'Behind the content, in either design. A background image of the Card layout covers it.',
+        options: [
+            { value: 'None', label: 'Plain', hint: 'Nothing behind the content.', visual: () => patternThumbnail(false) },
+            { value: 'Grid', label: 'Grid', hint: 'A faint grid of squares, like drafting paper.', visual: () => patternThumbnail(true) }
+        ]
+    });
+    const scheme = tiles({
+        name: 'colorScheme', legend: 'Light or dark', size: 'compact', value: branding.colorScheme, canUpdate,
+        help: 'For the sign-in, consent and account pages. The admin interface always follows the system.',
+        options: [['System', 'System'], ['Light', 'Light'], ['Dark', 'Dark']].map(([value, label]) =>
+            ({ value, label, visual: () => h('span', { class: `scheme-thumb scheme-${value.toLowerCase()}` }, h('span'), h('span'), h('span')) }))
+    });
+    const tone = tiles({
+        name: 'neutralTone', legend: 'Greys', size: 'compact', value: branding.neutralTone, canUpdate,
+        help: 'The tone of backgrounds, lines and secondary text.',
+        options: [['Warm', 'Warm'], ['Neutral', 'Neutral'], ['Cool', 'Cool']].map(([value, label]) => ({ value, label, visual: () => toneSwatch(tones[value]) }))
+    });
+    const corners = tiles({
+        name: 'cornerStyle', legend: 'Corners', size: 'compact', value: branding.cornerStyle, canUpdate,
+        options: [['Sharp', 'Sharp'], ['Rounded', 'Rounded'], ['Round', 'Round']].map(([value, label]) =>
+            ({ value, label, visual: () => h('span', { class: `corner-thumb corner-${value.toLowerCase()}` }) }))
+    });
+    const layout = tiles({
+        name: 'layout', legend: 'Layout', size: 'compact', value: branding.layout, canUpdate,
+        help: 'For the sign-in, consent and sign-out pages. On narrow screens, Split shows the column only.',
+        options: [['Centered', 'Centered'], ['Card', 'Card'], ['Split', 'Split']].map(([value, label]) =>
+            ({ value, label, visual: () => h('span', { class: `layout-thumb layout-${value.toLowerCase()}` }, h('span', { class: 'layout-thumb-aside' }), h('span', { class: 'layout-thumb-column' }, h('span'), h('span'), h('span'))) }))
+    });
+    const boxNote = h('p', { class: 'hint locked', text: 'The Box design brings its own warm greys and square corners, so Greys and Corners do not apply to it.' });
     const privacy = link('privacyUrl', branding.privacyUrl, 'https://example.com/privacy', canUpdate);
     const terms = link('termsUrl', branding.termsUrl, 'https://example.com/terms', canUpdate);
     const support = link('supportUrl', branding.supportUrl, 'https://example.com/help or mailto:help@example.com', canUpdate);
     const showTarget = checkbox('showSignInTarget', branding.showSignInTarget, canUpdate);
 
-    const update = () => {
+    // Accents that are readable with white text, one click away; any other color can still be picked or written.
+    const swatches = h('div', { class: 'accent-swatches', role: 'group', 'aria-label': 'Suggested accent colors' },
+        suggestedAccents.map(([color, label]) => {
+            const swatch = h('button', { type: 'button', class: 'accent-swatch', title: `${label} ${color}`, 'aria-label': `${label}, ${color}`, disabled: !canUpdate, onClick: () => {
+                colorText.value = color;
+                update();
+            } });
+            swatch.style.setProperty('--swatch', color);
+            return swatch;
+        }));
+
+    const values = () => ({
+        productName: productName.value,
+        accentColor: colorText.value.trim(),
+        neutralTone: tone.value,
+        cornerStyle: corners.value,
+        colorScheme: scheme.value,
+        layout: layout.value,
+        design: design.value,
+        backgroundPattern: pattern.value,
+        privacyUrl: emptyToNull(privacy.value),
+        termsUrl: emptyToNull(terms.value),
+        supportUrl: emptyToNull(support.value),
+        showSignInTarget: showTarget.checked
+    });
+
+    const saved = JSON.stringify(values());
+    const status = h('span', { class: 'savebar-status', role: 'status' });
+    const saveButton = h('button', { type: 'submit', class: 'primary' }, 'Save');
+    const discardButton = h('button', { type: 'button', onClick: () => context.reload() }, 'Discard');
+    const savebar = canUpdate ? h('div', { class: 'savebar' }, status, h('div', { class: 'button-row' }, discardButton, saveButton)) : null;
+
+    function update() {
         const accent = colorText.value.trim().toLowerCase();
         const valid = /^#[0-9a-f]{6}$/.test(accent);
+        const isBox = design.value === 'Box';
 
         if (valid) {
             colorPicker.value = accent;
         }
+
+        for (const swatch of swatches.children) {
+            swatch.setAttribute('aria-pressed', String(valid && swatch.title.endsWith(accent)));
+        }
+
+        // Box has its own greys and corners: they stay as they are, but cannot be changed while it is chosen.
+        tone.disabled = !canUpdate || isBox;
+        corners.disabled = !canUpdate || isBox;
+        boxNote.hidden = !isBox;
 
         preview.update({
             productName: productName.value.trim() || branding.productName,
@@ -86,6 +181,8 @@ function stylePanel(context, branding, canUpdate, preview) {
             tone: tone.value,
             corners: corners.value,
             layout: layout.value,
+            design: design.value,
+            pattern: pattern.value,
             links: [[privacy, 'Privacy'], [terms, 'Terms'], [support, 'Help']].filter(([input]) => input.value.trim()).map(([, label]) => label),
             showTarget: showTarget.checked
         });
@@ -93,59 +190,89 @@ function stylePanel(context, branding, canUpdate, preview) {
             colorText.value = suggestion;
             update();
         });
-    };
+
+        if (savebar) {
+            const dirty = JSON.stringify(values()) !== saved;
+            savebar.classList.toggle('dirty', dirty);
+            replace(status, dirty ? 'Unsaved changes' : 'No changes');
+            saveButton.disabled = !dirty;
+            discardButton.disabled = !dirty;
+        }
+    }
 
     colorPicker.addEventListener('input', () => {
         colorText.value = colorPicker.value;
         update();
     });
 
-    for (const input of [productName, colorText, tone, corners, scheme, layout, privacy, terms, support, showTarget]) {
+    for (const input of [productName, colorText, tone.element, corners.element, scheme.element, layout.element, design.element, pattern.element, privacy, terms, support, showTarget]) {
         input.addEventListener('input', update);
     }
 
-    update();
-
-    const element = h('form', { class: 'form' },
-        field('branding-name', 'Organization or product name', productName, 'Replaces "Authora" at the top of every page and in the browser tab, e.g. the name of your company. "Powered by Authora" stays at the bottom of every page.'),
-        h('div', { class: 'field' },
-            h('label', { for: 'branding-accent', text: 'Accent color' }),
-            h('div', { class: 'inline color-field' }, colorPicker, colorText),
-            contrast),
-        field(tone.id, 'Greys', tone, 'The tone of backgrounds, lines and secondary text.'),
-        field(corners.id, 'Corners', corners),
-        field(scheme.id, 'Light or dark', scheme, 'The admin interface always follows the system.'),
-        field(layout.id, 'Layout', layout, 'For the sign-in, consent and sign-out pages. On narrow screens, Split shows the column only.'),
-        h('div', { class: 'subsection' },
-            h('h3', { text: 'Application on the sign-in page' }),
+    const element = h('form', { class: 'form appearance-form' },
+        section('Brand', 'The name and the color Users recognize you by.',
+            field('branding-name', 'Organization or product name', productName, 'Replaces "Authora" at the top of every page and in the browser tab, e.g. the name of your company. "Powered by Authora" stays at the bottom of every page.'),
+            h('div', { class: 'field' },
+                h('label', { for: 'branding-accent', text: 'Accent color' }),
+                h('div', { class: 'inline color-field' }, colorPicker, colorText),
+                swatches,
+                contrast)),
+        section('Look', 'The design applies to the admin interface too; the rest to the sign-in, consent and account pages.',
+            design.element,
+            pattern.element,
+            scheme.element,
+            boxNote,
+            h('div', { class: 'tile-row' }, tone.element, corners.element)),
+        section('Sign-in pages', null,
+            layout.element,
             checkField(showTarget, 'Name the application on the sign-in page',
                 'When a User comes from an application, the sign-in and two-step verification pages show its logo, name and address. The consent screen always names it, because the User decides there.')),
-        h('div', { class: 'subsection' },
-            h('h3', { text: 'Links at the bottom of every page' }),
+        section('Links at the bottom of every page', null,
             field(privacy.id, 'Privacy policy', privacy),
             field(terms.id, 'Terms of use', terms),
             field(support.id, 'Help', support, 'HTTPS links; Help may also be a mailto: address. Leave a field empty to hide the link.')),
-        canUpdate ? h('div', { class: 'button-row form-actions' }, h('button', { type: 'submit', class: 'primary' }, 'Save')) : null);
+        savebar);
+
+    update();
 
     element.addEventListener('submit', event => {
         event.preventDefault();
-        run(() => api('PUT', '/branding', {
-            productName: productName.value,
-            accentColor: colorText.value.trim(),
-            neutralTone: tone.value,
-            cornerStyle: corners.value,
-            colorScheme: scheme.value,
-            layout: layout.value,
-            privacyUrl: emptyToNull(privacy.value),
-            termsUrl: emptyToNull(terms.value),
-            supportUrl: emptyToNull(support.value),
-            showSignInTarget: showTarget.checked
-        }), 'The appearance was saved. The pages show it at once.', context);
+        const request = values();
+
+        run(async () => {
+            await api('PUT', '/branding', request);
+
+            // The admin interface follows at once; on later visits js/design.js reads both from /branding.css.
+            applyToAdmin(request.design, request.backgroundPattern);
+        }, 'The appearance was saved. The pages show it at once.', context);
     });
 
     return panel('Style',
         branding.modifiedAt ? hint(`Last changed ${formatDate(branding.modifiedAt)}.`) : hint('The defaults of Authora apply.'),
         element);
+}
+
+function applyToAdmin(design, pattern) {
+    const root = document.documentElement;
+
+    if (design === 'Box') {
+        root.dataset.design = 'box';
+    } else {
+        delete root.dataset.design;
+    }
+
+    if (pattern === 'Grid') {
+        root.dataset.pattern = 'grid';
+    } else {
+        delete root.dataset.pattern;
+    }
+}
+
+// A group of settings with a heading, so the long form reads in steps.
+function section(title, text, ...children) {
+    return h('section', { class: 'form-section' },
+        h('div', { class: 'form-section-head' }, h('h3', { text: title }), text ? h('p', { class: 'hint', text }) : null),
+        children);
 }
 
 // The logo or the background image: the current one, a file field to replace it, and a button to remove it.
@@ -215,21 +342,24 @@ function previewCard(branding) {
 
     return {
         element,
-        update({ productName, accent, tone, corners, layout, links, showTarget }) {
+        update({ productName, accent, tone, corners, layout, design, pattern, links, showTarget }) {
+            const isBox = design === 'Box';
             name.textContent = productName;
             asideName.textContent = productName;
             replace(footerLinks, links.join(' · '));
             footerLinks.hidden = links.length === 0;
             target.hidden = !showTarget;
             element.className = `brand-preview-frame preview-${layout.toLowerCase()}`;
+            element.classList.toggle('preview-design-box', isBox);
+            element.classList.toggle('preview-pattern-grid', pattern === 'Grid');
 
-            const greys = tones[tone] ?? tones.Cool;
+            const greys = isBox ? boxGreys : tones[tone] ?? tones.Cool;
 
             for (const [key, value] of Object.entries(greys)) {
                 element.style.setProperty(`--p-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, value);
             }
 
-            element.style.setProperty('--p-radius', radii[corners] ?? radii.Rounded);
+            element.style.setProperty('--p-radius', isBox ? '0px' : radii[corners] ?? radii.Rounded);
 
             if (accent) {
                 element.style.setProperty('--p-accent', accent);
@@ -260,6 +390,84 @@ function showContrast(element, accent, apply) {
     element.className = 'help warning';
 }
 
+/**
+ * A choice as tiles with a small picture each, like the theme picker of a developer portal, instead of a list. The
+ * tiles are labels of radio buttons, so arrow keys move between them and screen readers name the choice.
+ * @param {object} options The choice.
+ * @param {string} options.name The name of the value, e.g. "design".
+ * @param {string} options.legend The label of the choice.
+ * @param {string} [options.help] A sentence below the tiles.
+ * @param {string} options.value The current value.
+ * @param {boolean} options.canUpdate Whether the value can be changed.
+ * @param {'large' | 'normal' | 'compact'} [options.size] How large the tiles and their pictures are.
+ * @param {{ value: string, label: string, hint?: string, visual: () => Node }[]} options.options The values.
+ * @returns {{ element: HTMLFieldSetElement, readonly value: string, disabled: boolean }} The tiles and the value.
+ */
+function tiles({ name, legend, help, value, canUpdate, size = 'normal', options }) {
+    const inputs = options.map(option => h('input', {
+        type: 'radio', name, value: option.value, class: 'visually-hidden', checked: option.value === value,
+        'aria-describedby': option.hint ? `branding-${name}-${option.value.toLowerCase()}` : null
+    }));
+
+    const element = h('fieldset', { class: `field tile-picker ${size}`, disabled: !canUpdate },
+        h('legend', { text: legend }),
+        h('div', { class: 'tile-options' }, options.map((option, index) =>
+            h('label', { class: 'tile' },
+                inputs[index],
+                h('span', { class: 'tile-visual', 'aria-hidden': 'true' }, option.visual()),
+                h('span', { class: 'tile-text' },
+                    h('span', { class: 'tile-name' }, h('span', { text: option.label }), h('span', { class: 'tile-check', 'aria-hidden': 'true' }, icon('check'))),
+                    option.hint ? h('span', { class: 'tile-hint', id: `branding-${name}-${option.value.toLowerCase()}`, text: option.hint }) : null)))),
+        help ? h('p', { class: 'help', text: help }) : null);
+
+    return {
+        element,
+        get value() {
+            return inputs.find(input => input.checked)?.value ?? value;
+        },
+        get disabled() {
+            return element.disabled;
+        },
+        set disabled(disabled) {
+            element.disabled = disabled;
+        }
+    };
+}
+
+// The background behind a small card: plain, or with the grid.
+function patternThumbnail(grid) {
+    return h('span', { class: `pattern-thumb${grid ? ' grid' : ''}` }, h('span', { class: 'pattern-thumb-card' }, h('span'), h('span')));
+}
+
+// The greys of a tone: the background, a card on it with a line, and the secondary text.
+function toneSwatch(greys) {
+    const swatch = h('span', { class: 'tone-thumb' }, h('span', { class: 'tone-thumb-card' }, h('span'), h('span')));
+
+    for (const [key, value] of Object.entries(greys)) {
+        swatch.style.setProperty(`--t-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, value);
+    }
+
+    return swatch;
+}
+
+// A small admin interface in the design: the navigation with the current page, the top bar, two cards and a button.
+function designThumbnail(name) {
+    const card = () => h('span', { class: 'thumb-card' }, h('span', { class: 'thumb-line strong' }), h('span', { class: 'thumb-line' }), h('span', { class: 'thumb-line short' }));
+
+    return h('span', { class: `design-thumb design-thumb-${name.toLowerCase()}`, 'aria-hidden': 'true' },
+        h('span', { class: 'thumb-sidebar' },
+            h('span', { class: 'thumb-logo' }),
+            h('span', { class: 'thumb-nav active' }),
+            h('span', { class: 'thumb-nav' }),
+            h('span', { class: 'thumb-nav' }),
+            h('span', { class: 'thumb-nav' })),
+        h('span', { class: 'thumb-main' },
+            h('span', { class: 'thumb-bar' }),
+            h('span', { class: 'thumb-title' }),
+            h('span', { class: 'thumb-cards' }, card(), card()),
+            h('span', { class: 'thumb-button' })));
+}
+
 function field(id, label, input, help) {
     return h('div', { class: 'field' },
         h('label', { for: id, text: label }),
@@ -282,10 +490,6 @@ function link(name, value, placeholder, canUpdate) {
     return h('input', { id: `branding-${name}`, name, type: 'text', inputmode: 'url', maxlength: 2048, value: value ?? '', placeholder, disabled: !canUpdate });
 }
 
-function select(name, value, options, canUpdate) {
-    return h('select', { id: `branding-${name}`, name, disabled: !canUpdate },
-        options.map(([optionValue, label]) => h('option', { value: optionValue, selected: optionValue === value }, label)));
-}
 
 // WCAG 2 contrast, as RgbColor.ContrastWith on the server.
 function contrast(first, second) {

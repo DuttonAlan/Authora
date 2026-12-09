@@ -27,6 +27,8 @@ namespace Authora.Core.Application.Appearance.Update;
 /// <param name="TermsUrl" example="https://example.com/terms">The terms of use linked at the bottom of every page: an absolute HTTPS link, or null for none.</param>
 /// <param name="SupportUrl" example="mailto:help@example.com">Where Users get help, linked at the bottom of every page: an absolute HTTPS link or a mailto: address, or null for none.</param>
 /// <param name="ShowSignInTarget" example="true">Whether the sign-in and two-step verification pages name the application the User signs in to. Defaults to true. The consent screen always names it.</param>
+/// <param name="Design" example="Default">The design of the admin interface and of the sign-in, consent and account pages: Default or Box. Defaults to Default.</param>
+/// <param name="BackgroundPattern" example="None">The pattern behind the content of the admin interface and of the pages: None or Grid. Defaults to None.</param>
 public sealed record UpdateBrandingRequest(
     [Required, StringLength(Branding.ProductNameMaxLength, MinimumLength = 1)] string ProductName,
     [Required, RegularExpression("^#[0-9a-fA-F]{6}$")] string AccentColor,
@@ -37,4 +39,6 @@ public sealed record UpdateBrandingRequest(
     [StringLength(WebLink.MaxLength)] string? PrivacyUrl = null,
     [StringLength(WebLink.MaxLength)] string? TermsUrl = null,
     [StringLength(WebLink.MaxLength)] string? SupportUrl = null,
-    bool ShowSignInTarget = true);
+    bool ShowSignInTarget = true,
+    PageDesign Design = PageDesign.Default,
+    BackgroundPattern BackgroundPattern = BackgroundPattern.None);

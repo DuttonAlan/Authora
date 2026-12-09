@@ -31,6 +31,17 @@ public static class BrandingStylesheet
     private const string MoreContrastMedia = "@media (prefers-contrast: more)";
 
     /// <summary>
+    ///     The custom property with the design, <c>default</c> or <c>box</c>, which the admin interface reads.
+    /// </summary>
+    private const string DesignProperty = "--authora-design";
+
+    /// <summary>
+    ///     The custom property with the background pattern, <c>none</c> or <c>grid</c>, which the admin interface reads.
+    /// </summary>
+    private const string PatternProperty = "--authora-pattern";
+
+
+    /// <summary>
     ///     Writes the stylesheet.
     /// </summary>
     /// <param name="branding">The Branding.</param>
@@ -46,8 +57,14 @@ public static class BrandingStylesheet
         css.AppendLine("/* The Branding of Authora, generated. Changed in the admin interface under Appearance. */");
 
         // The admin interface: the accent and the greys, so it looks like the account pages. Light or dark as the
-        // system is, whatever the Branding chose for the pages.
-        AppendBlock(css, ":root", [.. AdminNeutrals(light), .. Accent(light)]);
+        // system is, whatever the Branding chose for the pages. Its static page cannot be rendered with the design,
+        // so it reads the design and the pattern from these properties (js/design.js) and sets <html data-design> and
+        // <html data-pattern> itself.
+        AppendBlock(css, ":root", [
+            .. AdminNeutrals(light),
+            .. Accent(light),
+            (DesignProperty, DesignValue(branding.Design)),
+            (PatternProperty, PatternValue(branding.BackgroundPattern))]);
         css.Append(DarkMedia).AppendLine(" {");
         AppendBlock(css, ":root", [.. AdminNeutrals(dark), .. Accent(dark)]);
         css.AppendLine("}");
@@ -100,6 +117,23 @@ public static class BrandingStylesheet
         css.Append(media).AppendLine(" {");
         AppendBlock(css, PagesSelector, declarations);
         css.AppendLine("}");
+    }
+
+    /// <summary>
+    ///     The name of a design as the pages use it: the value of <c>data-design</c> and of <see cref="DesignProperty"/>.
+    /// </summary>
+    private static string DesignValue(PageDesign design)
+    {
+        return design == PageDesign.Box ? "box" : "default";
+    }
+
+    /// <summary>
+    ///     The name of a background pattern as the pages use it: the value of <c>data-pattern</c> and of
+    ///     <see cref="PatternProperty"/>.
+    /// </summary>
+    private static string PatternValue(BackgroundPattern pattern)
+    {
+        return pattern == BackgroundPattern.Grid ? "grid" : "none";
     }
 
     private static int Radius(CornerStyle cornerStyle)

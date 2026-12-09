@@ -100,6 +100,16 @@ public sealed class Branding
     public PageLayout Layout { get; private set; } = PageLayout.Centered;
 
     /// <summary>
+    ///     The design of the admin interface and of the sign-in, consent and account pages.
+    /// </summary>
+    public PageDesign Design { get; private set; } = PageDesign.Default;
+
+    /// <summary>
+    ///     The pattern behind the content of the admin interface and of the sign-in, consent and account pages.
+    /// </summary>
+    public BackgroundPattern BackgroundPattern { get; private set; } = BackgroundPattern.None;
+
+    /// <summary>
     ///     Whether the sign-in and two-step verification pages name the application the User signs in to, with its
     ///     logo and the address they return to. The consent screen always names it, because the User decides there.
     /// </summary>
@@ -226,6 +236,24 @@ public sealed class Branding
         CornerStyle = cornerStyle;
         ColorScheme = colorScheme;
         Layout = layout;
+    }
+
+    /// <summary>
+    ///     Sets the design of the admin interface and of the sign-in, consent and account pages, and the pattern behind
+    ///     their content.
+    /// </summary>
+    /// <param name="design">The design.</param>
+    /// <param name="backgroundPattern">The pattern behind the content.</param>
+    /// <exception cref="DomainValidationException">Thrown when the design or the pattern is not defined.</exception>
+    public void SetDesign(PageDesign design, BackgroundPattern backgroundPattern)
+    {
+        if (!Enum.IsDefined(design) || !Enum.IsDefined(backgroundPattern))
+        {
+            throw new DomainValidationException("Design or background pattern is not supported.");
+        }
+
+        Design = design;
+        BackgroundPattern = backgroundPattern;
     }
 
     /// <summary>

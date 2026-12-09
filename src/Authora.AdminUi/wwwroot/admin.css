@@ -124,6 +124,18 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
+/* The background pattern of the Branding (Settings > Appearance), in either design: a faint grid like drafting
+   paper behind the content, while <html data-pattern="grid"> (set by js/design.js). */
+html[data-pattern="grid"] body {
+    --grid-line: color-mix(in srgb, var(--text) 4.5%, transparent);
+
+    background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-attachment: fixed;
+}
+
 a {
     color: var(--accent);
     text-decoration: none;
@@ -2451,6 +2463,665 @@ a.bar-list-row:hover {
 
 .field .help.warning {
     color: var(--warn);
+}
+
+/* The style form in steps: Brand, Look, Sign-in pages, Links; each a heading and its fields. */
+.appearance-form {
+    gap: 0;
+}
+
+.form-section {
+    display: grid;
+    gap: 16px;
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+}
+
+.form-section:first-child {
+    padding-top: 4px;
+    border-top: none;
+}
+
+.form-section-head {
+    display: grid;
+    gap: 2px;
+}
+
+.form-section-head h3 {
+    font-size: 14px;
+}
+
+/* Saving stays in reach at the bottom of the window while the form scrolls, and says whether anything changed. */
+.savebar {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin: 0 -20px -20px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.savebar-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-2);
+    font-size: 13px;
+}
+
+.savebar-status::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--line-strong);
+    transition: background-color 0.2s ease;
+}
+
+.savebar.dirty {
+    border-top-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    background: color-mix(in srgb, var(--accent-soft) 85%, transparent);
+}
+
+.savebar.dirty .savebar-status {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.savebar.dirty .savebar-status::before {
+    background: var(--accent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .savebar, .savebar.dirty {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .savebar {
+        background: var(--surface);
+    }
+
+    .savebar.dirty {
+        background: var(--accent-soft);
+    }
+}
+
+/* Accent colors one click away; the chosen one gets a ring. */
+.accent-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+button.accent-swatch {
+    width: 26px;
+    min-height: 26px;
+    padding: 0;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: 0 0 0 1px var(--line-strong);
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+button.accent-swatch:hover {
+    border-color: var(--surface);
+    background: var(--swatch);
+    transform: scale(1.12);
+}
+
+button.accent-swatch[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px var(--text);
+}
+
+/* The preview stays in view next to the form on wide screens. */
+.appearance-preview {
+    position: sticky;
+    top: calc(var(--bar-height) + 20px);
+}
+
+@media (max-width: 999px) {
+    .appearance-preview {
+        position: static;
+    }
+}
+
+/* The preview follows the choices smoothly instead of jumping. */
+.brand-preview-frame,
+.brand-preview-frame * {
+    transition: background-color 0.2s ease, border-color 0.2s ease, border-radius 0.2s ease, color 0.2s ease;
+}
+
+.brand-preview-frame.preview-pattern-grid {
+    background-image:
+        linear-gradient(color-mix(in srgb, var(--p-text) 6%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--p-text) 6%, transparent) 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+/* The card layout keeps its background image on top of the grid. */
+.brand-preview-frame.preview-pattern-grid.preview-card {
+    background-image:
+        var(--p-background-image),
+        linear-gradient(color-mix(in srgb, var(--p-text) 6%, transparent) 1px, transparent 1px),
+        linear-gradient(90deg, color-mix(in srgb, var(--p-text) 6%, transparent) 1px, transparent 1px);
+    background-position: center, 0 0, 0 0;
+    background-size: cover, 20px 20px, 20px 20px;
+    background-repeat: no-repeat, repeat, repeat;
+}
+
+/*
+ * Choices as tiles (js/views/appearance.js), each with a small picture: the design, the background, light or dark,
+ * the greys, the corners and the layout. The pictures keep their own light colors, so each shows its choice whichever
+ * design is active; only the accent is the current one. The chosen tile is framed in the accent with a check mark.
+ */
+.tile-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 10px;
+}
+
+.tile-picker.large .tile-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 12px;
+}
+
+.tile-picker.compact .tile-options {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 84px), 1fr));
+    gap: 8px;
+}
+
+.field label.tile {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.tile:hover {
+    border-color: var(--text-3);
+    transform: translateY(-1px);
+}
+
+.tile:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.tile:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* A disabled choice, e.g. the greys while the Box design is chosen: still readable, clearly not for now. */
+.tile-picker:disabled .tile {
+    opacity: 0.5;
+    cursor: default;
+    transform: none;
+}
+
+.tile-picker:disabled .tile:hover {
+    border-color: var(--line-strong);
+}
+
+.tile-picker:disabled .tile:has(input:checked) {
+    border-color: var(--line-strong);
+    box-shadow: none;
+}
+
+.tile-visual {
+    display: grid;
+    overflow: hidden;
+    background: var(--surface-2);
+}
+
+.tile-text {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    padding: 8px 10px 10px;
+    border-top: 1px solid var(--line);
+}
+
+.tile-picker.compact .tile-text {
+    padding: 6px 8px 7px;
+}
+
+.tile-name {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-weight: 600;
+}
+
+.tile-picker.compact .tile-name {
+    font-size: 12.5px;
+}
+
+.tile-check {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    transform: scale(0.4);
+    opacity: 0;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.tile-check .icon {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2.5;
+}
+
+.tile:has(input:checked) .tile-check {
+    transform: none;
+    opacity: 1;
+}
+
+.tile-picker:disabled .tile:has(input:checked) .tile-check {
+    background: var(--text-3);
+}
+
+.tile-hint {
+    color: var(--text-2);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.tile-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 16px;
+}
+
+/* The pictures of the small choices. They use fixed light colors, see above. */
+:where(.tile-visual) span {
+    display: block;
+}
+
+/* Background: a card on plain paper or on the grid. */
+.pattern-thumb {
+    display: grid;
+    place-items: center;
+    height: 64px;
+    background-color: #f5f7fa;
+}
+
+.pattern-thumb.grid {
+    background-image:
+        linear-gradient(rgb(23 27 34 / 0.09) 1px, transparent 1px),
+        linear-gradient(90deg, rgb(23 27 34 / 0.09) 1px, transparent 1px);
+    background-size: 8px 8px;
+}
+
+.pattern-thumb-card {
+    display: grid;
+    gap: 4px;
+    width: 46%;
+    padding: 7px;
+    border: 1px solid #dfe3ea;
+    border-radius: 4px;
+    background: #ffffff;
+}
+
+.pattern-thumb-card span {
+    height: 4px;
+    border-radius: 2px;
+    background: #c9cfd9;
+}
+
+.pattern-thumb-card span + span {
+    width: 60%;
+    background: var(--accent);
+}
+
+/* Light or dark: three lines on a light, a dark, or a half-light, half-dark page. */
+.scheme-thumb {
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    height: 44px;
+    padding: 0 12px;
+    background: #f5f7fa;
+}
+
+.scheme-thumb.scheme-dark {
+    background: #0f1217;
+}
+
+.scheme-thumb.scheme-system {
+    background: linear-gradient(135deg, #f5f7fa 50%, #0f1217 50%);
+}
+
+.scheme-thumb span {
+    height: 4px;
+    border-radius: 2px;
+    background: #c9cfd9;
+}
+
+.scheme-thumb span:first-child {
+    width: 70%;
+    background: var(--accent);
+}
+
+.scheme-thumb span:last-child {
+    width: 45%;
+}
+
+.scheme-thumb.scheme-dark span {
+    background: #39414e;
+}
+
+.scheme-thumb.scheme-dark span:first-child {
+    background: color-mix(in srgb, var(--accent) 55%, #ffffff);
+}
+
+/* Greys: the background of the tone with a card and its lines (set from js/views/appearance.js). */
+.tone-thumb {
+    display: grid;
+    place-items: center;
+    height: 44px;
+    background: var(--t-background);
+}
+
+.tone-thumb-card {
+    display: grid;
+    gap: 4px;
+    width: 60%;
+    padding: 5px 6px;
+    border: 1px solid var(--t-border-strong);
+    border-radius: 3px;
+    background: var(--t-surface);
+}
+
+.tone-thumb-card span {
+    height: 3px;
+    border-radius: 2px;
+    background: var(--t-text);
+}
+
+.tone-thumb-card span + span {
+    width: 60%;
+    background: var(--t-muted);
+}
+
+/* Corners: one corner of a box, drawn large. */
+.corner-thumb {
+    position: relative;
+    height: 44px;
+    background: #f5f7fa;
+}
+
+.corner-thumb::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    left: 18px;
+    width: 64px;
+    height: 48px;
+    border: 2px solid var(--accent);
+    background: #ffffff;
+}
+
+.corner-sharp::before {
+    border-radius: 2px 0 0;
+}
+
+.corner-rounded::before {
+    border-radius: 9px 0 0;
+}
+
+.corner-round::before {
+    border-radius: 18px 0 0;
+}
+
+/* Layout: the column in the middle, on a card over an image, or beside the image. */
+.layout-thumb {
+    display: grid;
+    grid-template-columns: 0 1fr;
+    height: 44px;
+    background: #f5f7fa;
+}
+
+.layout-thumb-column {
+    display: grid;
+    align-content: center;
+    justify-self: center;
+    gap: 3px;
+    width: 40%;
+    padding: 4px;
+}
+
+.layout-thumb-column span {
+    height: 3px;
+    border-radius: 2px;
+    background: #c9cfd9;
+}
+
+.layout-thumb-column span:last-child {
+    background: var(--accent);
+}
+
+.layout-thumb.layout-card {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, #f5f7fa), #f5f7fa);
+}
+
+.layout-thumb.layout-card .layout-thumb-column {
+    border: 1px solid #dfe3ea;
+    border-radius: 3px;
+    background: #ffffff;
+}
+
+.layout-thumb.layout-split {
+    grid-template-columns: 45% 1fr;
+}
+
+.layout-thumb.layout-split .layout-thumb-aside {
+    background: var(--accent);
+}
+
+.layout-thumb.layout-split .layout-thumb-column {
+    width: 60%;
+}
+
+/* The design: a small admin interface. */
+.tile-visual .design-thumb {
+    height: 104px;
+}
+
+/* The picture: a sidebar with the current page, a top bar, a title, two cards and a button. */
+.design-thumb {
+    --t-bg: #f5f7fa;
+    --t-surface: #ffffff;
+    --t-line: #dfe3ea;
+    --t-ink: #c9cfd9;
+    --t-text: #5a6270;
+
+    display: grid;
+    grid-template-columns: 26% minmax(0, 1fr);
+    height: 104px;
+    background: var(--t-bg);
+    color-scheme: light;
+}
+
+/* Without specificity of its own, so the grids below win. */
+:where(.design-thumb) span {
+    display: block;
+}
+
+.thumb-sidebar {
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    padding: 8px 6px;
+    border-right: 1px solid var(--t-line);
+}
+
+.thumb-logo {
+    width: 60%;
+    height: 6px;
+    margin-bottom: 4px;
+    border-radius: 3px;
+    background: var(--t-text);
+}
+
+.thumb-nav {
+    height: 7px;
+    border-radius: 3px;
+    background: var(--t-line);
+}
+
+.thumb-nav.active {
+    background: color-mix(in srgb, var(--accent) 35%, var(--t-surface));
+}
+
+.thumb-main {
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 8px 8px;
+}
+
+.thumb-bar {
+    height: 12px;
+    margin: 0 -8px;
+    border-bottom: 1px solid var(--t-line);
+    background: var(--t-surface);
+}
+
+.thumb-title {
+    width: 45%;
+    height: 7px;
+    border-radius: 3px;
+    background: var(--t-text);
+}
+
+.thumb-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    min-height: 0;
+}
+
+.thumb-card {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid var(--t-line);
+    border-radius: 4px;
+    background: var(--t-surface);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.08);
+}
+
+.thumb-line {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--t-line);
+}
+
+.thumb-line.strong {
+    width: 70%;
+    background: var(--t-ink);
+}
+
+.thumb-line.short {
+    width: 50%;
+}
+
+.thumb-button {
+    justify-self: end;
+    width: 34%;
+    height: 9px;
+    border-radius: 3px;
+    background: var(--accent);
+}
+
+/* Box: warm paper, square hairline boxes with corner marks, a black button. */
+.design-thumb-box {
+    --t-bg: #f3f1ea;
+    --t-surface: #fbfaf6;
+    --t-line: #d9d5c8;
+    --t-ink: #151512;
+    --t-text: #151512;
+}
+
+.design-thumb-box .thumb-sidebar {
+    border-right-color: #a8a493;
+    background: #f8f7f2;
+}
+
+.design-thumb-box .thumb-bar {
+    border-bottom-color: #a8a493;
+    background: #f8f7f2;
+}
+
+.design-thumb-box :is(.thumb-logo, .thumb-nav, .thumb-title, .thumb-card, .thumb-line, .thumb-button) {
+    border-radius: 0;
+}
+
+.design-thumb-box .thumb-nav.active {
+    border-left: 2px solid var(--accent);
+    background: var(--t-surface);
+    box-shadow: inset 0 0 0 1px #a8a493;
+}
+
+.design-thumb-box .thumb-card {
+    border-color: #a8a493;
+    box-shadow: none;
+}
+
+.design-thumb-box .thumb-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(var(--t-ink), var(--t-ink)) left top / 5px 1px,
+        linear-gradient(var(--t-ink), var(--t-ink)) left top / 1px 5px,
+        linear-gradient(var(--t-ink), var(--t-ink)) right top / 5px 1px,
+        linear-gradient(var(--t-ink), var(--t-ink)) right top / 1px 5px,
+        linear-gradient(var(--t-ink), var(--t-ink)) left bottom / 5px 1px,
+        linear-gradient(var(--t-ink), var(--t-ink)) left bottom / 1px 5px,
+        linear-gradient(var(--t-ink), var(--t-ink)) right bottom / 5px 1px,
+        linear-gradient(var(--t-ink), var(--t-ink)) right bottom / 1px 5px;
+    background-repeat: no-repeat;
+}
+
+.design-thumb-box .thumb-line.strong {
+    width: 55%;
+    height: 3px;
+}
+
+.design-thumb-box .thumb-button {
+    background: var(--t-ink);
 }
 
 .logo-current {
