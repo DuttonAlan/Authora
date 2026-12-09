@@ -1,0 +1,525 @@
+/*
+    Copyright(c) Alan Dutton.
+    Licensed under the MIT License.
+    See the LICENSE file in the project root for license information.
+*/
+
+/*
+ * The "Box" design: a second look for the admin interface, switched in the toolbar (js/design.js) and only active
+ * while <html data-design="box">. It replaces the soft cards with a technical, editorial look: warm paper, square
+ * boxes drawn with hairlines and corner marks, a faint drafting grid behind the content, numbered mono section labels
+ * ("01/DIRECTORY") and bracketed panel titles ("[ RECENT EVENTS ]").
+ * Every rule is scoped to html[data-design="box"], which is more specific than the :root of admin.css and of
+ * /branding.css, so this file only has to name what differs. The accent and the colors of the charts are not
+ * replaced: the accent is the one of Settings > Appearance (or Authora's indigo), as in the default design.
+ */
+
+html[data-design="box"] {
+    --bg: #f3f1ea;
+    --sidebar: #f8f7f2;
+    --surface: #fbfaf6;
+    --surface-2: #efede5;
+    --text: #151512;          /* 17.5:1 on --surface */
+    --text-2: #57554c;        /* 7.2:1 on --surface */
+    --text-3: #6b685d;        /* 5.3:1 on --surface */
+    --line: #d9d5c8;
+    --line-strong: #a8a493;
+    --ink: #151512;           /* the corner marks */
+    --shadow: none;
+    --shadow-raised: 6px 6px 0 color-mix(in srgb, var(--ink) 14%, transparent);
+    --toolbar: var(--sidebar);
+    --grid-line: color-mix(in srgb, var(--text) 4.5%, transparent);
+    --radius: 0;
+    --radius-sm: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+    html[data-design="box"] {
+        --bg: #0e0e0d;
+        --sidebar: #121211;
+        --surface: #151514;
+        --surface-2: #1d1d1b;
+        --text: #ecebe4;      /* 15.6:1 on --surface */
+        --text-2: #a7a496;    /* 7.4:1 on --surface */
+        --text-3: #8f8c7f;    /* 5.4:1 on --surface */
+        --line: #2c2b27;
+        --line-strong: #4b4940;
+        --ink: #ecebe4;
+        --grid-line: color-mix(in srgb, var(--text) 4%, transparent);
+    }
+}
+
+@media (prefers-contrast: more) {
+    html[data-design="box"] {
+        --text-2: #3f3d36;
+        --text-3: #3f3d36;
+        --line: #b3ae9e;
+        --line-strong: #858170;
+    }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+    html[data-design="box"] {
+        --text-2: #cfccc0;
+        --text-3: #cfccc0;
+        --line: #4d4b43;
+        --line-strong: #6d6a5f;
+    }
+}
+
+/* Square everything, except what has to stay round: the spinner, radio buttons and the preview of the sign-in page,
+   which shows the Branding's own corners. */
+html[data-design="box"] :where(*):not(.spinner, input[type="radio"], .brand-preview-frame, .brand-preview-frame *) {
+    border-radius: 0;
+}
+
+html[data-design="box"] .badge.status::before {
+    border-radius: 0;
+}
+
+/* The drafting grid behind the content. */
+html[data-design="box"] body {
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-attachment: fixed;
+}
+
+html[data-design="box"] h1 {
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
+
+html[data-design="box"] code,
+html[data-design="box"] .mono {
+    font-size: 12px;
+}
+
+/* Shell */
+
+html[data-design="box"] .sidebar {
+    border-right-color: var(--line-strong);
+}
+
+html[data-design="box"] .brand {
+    border-bottom-color: var(--line-strong);
+}
+
+html[data-design="box"] .brand-text {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .brand-sub::before {
+    content: "/ ";
+    color: var(--text-3);
+}
+
+/* The groups of the navigation are numbered like the sections of a catalog: 01/DIRECTORY, 02/APPLICATIONS. */
+html[data-design="box"] #navigation {
+    counter-reset: nav-group;
+}
+
+html[data-design="box"] .nav-heading {
+    counter-increment: nav-group;
+    margin: 0 0 6px;
+    padding: 0 10px 6px;
+    border-bottom: 1px dashed var(--line);
+}
+
+html[data-design="box"] .nav-heading::before {
+    content: counter(nav-group, decimal-leading-zero) "/";
+    color: var(--accent);
+}
+
+html[data-design="box"] .sidebar nav a {
+    border: 1px solid transparent;
+}
+
+html[data-design="box"] .sidebar nav a.active {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    box-shadow: inset 3px 0 0 var(--accent);
+    color: var(--text);
+}
+
+html[data-design="box"] .toolbar {
+    border-bottom-color: var(--line-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-design="box"] .breadcrumb ol {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .breadcrumb [aria-current] {
+    font-weight: 600;
+}
+
+/* Page headers: a ruled title block. */
+
+html[data-design="box"] .page-header,
+html[data-design="box"] .entity-header {
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line-strong);
+}
+
+html[data-design="box"] .entity-kind,
+html[data-design="box"] .back-link {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .monogram {
+    border-color: var(--line-strong);
+    font-family: var(--mono);
+}
+
+/* Panels: hairline boxes with ink marks at the corners. */
+
+html[data-design="box"] .panel {
+    position: relative;
+    border-color: var(--line-strong);
+}
+
+html[data-design="box"] .panel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    --mark: 10px;
+    background:
+        linear-gradient(var(--ink), var(--ink)) left top / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) left top / 2px var(--mark),
+        linear-gradient(var(--ink), var(--ink)) right top / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) right top / 2px var(--mark),
+        linear-gradient(var(--ink), var(--ink)) left bottom / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) left bottom / 2px var(--mark),
+        linear-gradient(var(--ink), var(--ink)) right bottom / var(--mark) 2px,
+        linear-gradient(var(--ink), var(--ink)) right bottom / 2px var(--mark);
+    background-repeat: no-repeat;
+}
+
+html[data-design="box"] .panel h2 {
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .panel h2::before {
+    content: "[ ";
+    color: var(--text-3);
+    font-weight: 400;
+}
+
+html[data-design="box"] .panel h2::after {
+    content: " ]";
+    color: var(--text-3);
+    font-weight: 400;
+}
+
+html[data-design="box"] .panel > .card-header,
+html[data-design="box"] .panel.flush > .padded:first-child {
+    padding-bottom: 14px;
+    border-bottom: 1px dashed var(--line);
+}
+
+html[data-design="box"] .subsection,
+html[data-design="box"] .panel-actions {
+    border-top-style: dashed;
+}
+
+html[data-design="box"] .hint.locked {
+    border: 1px dashed var(--line-strong);
+    background: transparent;
+}
+
+/* Tables */
+
+html[data-design="box"] th {
+    color: var(--text-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] thead th {
+    border-bottom-color: var(--line-strong);
+}
+
+html[data-design="box"] .panel.flush thead th {
+    background: var(--surface-2);
+}
+
+html[data-design="box"] tr.clickable:hover td {
+    background: var(--accent-soft);
+}
+
+/* Controls */
+
+html[data-design="box"] input,
+html[data-design="box"] select,
+html[data-design="box"] textarea {
+    border-color: var(--line-strong);
+    background-color: var(--surface);
+}
+
+html[data-design="box"] input:focus,
+html[data-design="box"] select:focus,
+html[data-design="box"] textarea:focus {
+    border-color: var(--ink);
+    box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+html[data-design="box"] .field label,
+html[data-design="box"] fieldset.field legend {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .field label.check {
+    font-family: inherit;
+    font-size: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+html[data-design="box"] button,
+html[data-design="box"] a.button {
+    border-color: var(--ink);
+    box-shadow: none;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] button:hover,
+html[data-design="box"] a.button:hover {
+    background: var(--surface-2);
+    border-color: var(--ink);
+    box-shadow: 3px 3px 0 var(--ink);
+    transform: translate(-1px, -1px);
+}
+
+html[data-design="box"] button:active {
+    box-shadow: none;
+    transform: none;
+}
+
+html[data-design="box"] button.primary {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--surface);
+}
+
+html[data-design="box"] button.primary:hover {
+    background: var(--accent);
+    border-color: var(--ink);
+    color: var(--on-accent);
+}
+
+html[data-design="box"] button.destructive {
+    border-color: var(--bad);
+}
+
+html[data-design="box"] button.destructive:hover {
+    box-shadow: 3px 3px 0 var(--bad);
+}
+
+html[data-design="box"] button.danger:hover {
+    border-color: var(--ink);
+}
+
+html[data-design="box"] button:disabled,
+html[data-design="box"] button:disabled:hover {
+    box-shadow: none;
+    transform: none;
+}
+
+/* Plain-looking buttons keep their quiet look. */
+html[data-design="box"] button.link,
+html[data-design="box"] .icon-button,
+html[data-design="box"] .segmented button,
+html[data-design="box"] .copyable .icon-button {
+    border-color: transparent;
+    font-family: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+html[data-design="box"] button.link:hover,
+html[data-design="box"] .icon-button:hover {
+    border-color: transparent;
+    box-shadow: none;
+    transform: none;
+}
+
+html[data-design="box"] .icon-button:hover {
+    background: var(--hover);
+}
+
+html[data-design="box"] button.link:hover {
+    background: none;
+}
+
+html[data-design="box"] .segmented,
+html[data-design="box"] .range-picker {
+    border-color: var(--line-strong);
+}
+
+html[data-design="box"] .range-picker a,
+html[data-design="box"] .segmented span {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .range-picker a[aria-current] {
+    background: var(--ink);
+    color: var(--surface);
+    box-shadow: none;
+}
+
+/* Badges and tokens */
+
+html[data-design="box"] .badge {
+    border-color: currentColor;
+    background: transparent;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+html[data-design="box"] .badge.ok {
+    background: var(--ok-soft);
+    border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+}
+
+html[data-design="box"] .badge.bad {
+    background: var(--bad-soft);
+    border-color: color-mix(in srgb, var(--bad) 55%, transparent);
+}
+
+html[data-design="box"] .badge.warn {
+    background: var(--warn-soft);
+    border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+}
+
+html[data-design="box"] code.token,
+html[data-design="box"] .copyable {
+    border-style: dashed;
+    border-color: var(--line-strong);
+}
+
+/* Notices, dialogs and toasts */
+
+html[data-design="box"] .notice,
+html[data-design="box"] .banner {
+    border-left: 3px solid currentColor;
+}
+
+html[data-design="box"] .dialog {
+    border: 1px solid var(--ink);
+    box-shadow: var(--shadow-raised);
+}
+
+html[data-design="box"] .dialog-header {
+    border-bottom: 1px dashed var(--line-strong);
+}
+
+html[data-design="box"] .toast {
+    border: 1px solid var(--ink);
+    box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+/* Overview */
+
+html[data-design="box"] .kpis {
+    border-color: var(--line-strong);
+    background: var(--line-strong);
+}
+
+html[data-design="box"] .kpis-frame {
+    counter-reset: kpi;
+}
+
+html[data-design="box"] .kpi {
+    counter-increment: kpi;
+}
+
+html[data-design="box"] .kpi-label::before {
+    content: counter(kpi, decimal-leading-zero) " / ";
+    color: var(--accent);
+}
+
+html[data-design="box"] .kpi-value {
+    font-size: 34px;
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+}
+
+html[data-design="box"] a.kpi:hover {
+    background: var(--accent-soft);
+}
+
+html[data-design="box"] .sparkline-area {
+    opacity: 0.14;
+}
+
+html[data-design="box"] .nav-list a:hover,
+html[data-design="box"] a.bar-list-row:hover {
+    background: var(--accent-soft);
+}
+
+/* The switch between the designs in the toolbar. */
+
+.design-switch {
+    display: inline-flex;
+    flex: none;
+}
+
+.design-switch::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+}
+
+.design-switch[aria-pressed="true"]::before {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+@media (max-width: 599px) {
+    .design-switch .design-switch-text {
+        display: none;
+    }
+}
