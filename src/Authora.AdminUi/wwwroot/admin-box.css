@@ -339,8 +339,12 @@ html[data-design="box"] button.destructive:hover {
     box-shadow: 3px 3px 0 var(--bad);
 }
 
+/* Keeps the red of the confirming button on hover: the general hover above would give it the pale surface under its
+   pale text. */
 html[data-design="box"] button.danger:hover {
+    background: color-mix(in srgb, var(--bad) 88%, var(--text));
     border-color: var(--ink);
+    color: var(--surface);
 }
 
 html[data-design="box"] button:disabled,
