@@ -25,10 +25,10 @@ Configure the load balancer or reverse proxy like a single reverse proxy, see [C
 
 Authora's rate limits (`Authora:RateLimiting:*`) count per instance, in memory. Behind a load balancer that spreads requests evenly, a client gets up to *number of instances × configured limit* requests per minute. Either lower the settings accordingly, or, better, limit at the proxy, where one counter sees all requests:
 
-- the sign-in, second-factor and password pages (`POST /account/*`), the forgot-password and email-verification pages,
+- the sign-in, second-factor and password pages (`POST /account/*`), the forgot-password, registration and email-verification pages,
 - the token, revocation and introspection endpoints (`/oauth/token`, `/oauth/revoke`, `/oauth/introspect`).
 
-Keep Authora's own limits as well, as a second line per instance. The per-account limits that are stored in the database, such as the lockout after failed sign-ins and `Authora:PasswordReset:MaxEmailsPerHour`, hold across all instances.
+Keep Authora's own limits as well, as a second line per instance. The per-account limits that are stored in the database, such as the lockout after failed sign-ins, `Authora:PasswordReset:MaxEmailsPerHour` and `Authora:Registration:MaxEmailsPerHour`, hold across all instances.
 
 ## 4. Let instances shut down cleanly
 

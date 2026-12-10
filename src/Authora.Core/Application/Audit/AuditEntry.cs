@@ -134,4 +134,13 @@ public sealed record AuditEntry(
     /// <returns>The entry.</returns>
     public static AuditEntry ForSignInPolicy(string type, string? details = null)
         => new(type, AuditTargetTypes.SignInPolicy, Domain.Entities.SignInPolicy.SingletonId.ToString(), details);
+
+    /// <summary>
+    ///     Creates an entry about the registration policy.
+    /// </summary>
+    /// <param name="type">What happened.</param>
+    /// <param name="details">A short description, or null.</param>
+    /// <returns>The entry.</returns>
+    public static AuditEntry ForRegistrationPolicy(string type, string? details = null)
+        => new(type, AuditTargetTypes.RegistrationPolicy, Domain.Entities.RegistrationPolicy.SingletonId.ToString(), details);
 }

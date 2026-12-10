@@ -13,6 +13,8 @@ using Authora.Core.Application.Account.SignIn;
 using Authora.Core.Application.ExternalSignIn;
 using Authora.Core.Application.ExternalSignIn.GetProviders;
 using Authora.Core.Application.Passkeys.SignIn;
+using Authora.Core.Application.Registration;
+using Authora.Core.Application.Registration.Request;
 using Authora.Core.Application.SignInPolicies.Get;
 using Authora.Core.Application.Users.SetPassword;
 using UserEntity = Authora.Core.Domain.Entities.User;
@@ -37,6 +39,7 @@ namespace Authora.Api.Pages.Account;
 /// <param name="passkeySignInService">The Service to sign in with a passkey.</param>
 /// <param name="startPasskeySignInService">The Service to start a sign-in with a passkey.</param>
 /// <param name="requestEmailCodeService">The Service to send a code by email.</param>
+/// <param name="requestRegistrationService">Tells whether the page offers "Create an account".</param>
 /// <remarks>
 ///     A User who enrolled a second factor is sent on to <see cref="SecondFactorModel"/> after the password, with a
 ///     pending sign-in in its own cookie instead of a Session.
@@ -51,8 +54,24 @@ public sealed class LoginModel(
     SignInContinuation continuation,
     RequestPasswordResetService requestPasswordResetService,
     RequestEmailVerificationService requestEmailVerificationService,
-    GetSignInProvidersService getSignInProvidersService) : PageModel
+    GetSignInProvidersService getSignInProvidersService,
+    RequestRegistrationService requestRegistrationService) : PageModel
 {
+    /// <summary>
+    ///     Whether the page links to the registration page: registration is enabled and email delivery is configured.
+    /// </summary>
+    public bool CanRegister { get; private set; }
+
+    /// <summary>
+    ///     The registration page, with the way back to the <see cref="ReturnUrl"/>.
+    /// </summary>
+    /// <remarks>
+    ///     Without a <see cref="ReturnUrl"/>, the person continues to their account once it is created.
+    /// </remarks>
+    public string RegisterUrl => !string.IsNullOrEmpty(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)
+        ? $"{RegistrationLink.RegisterPath}?returnUrl={Uri.EscapeDataString(ReturnUrl)}"
+        : RegistrationLink.RegisterPath;
+
     /// <summary>
     ///     Whether the page links to the "Forgot password?" page: email delivery is configured and the self-service reset
     ///     is enabled.
@@ -235,6 +254,7 @@ public sealed class LoginModel(
         OffersEmailCode = policy.EmailCodeEnabled && policy.EmailEnabled;
         OffersPasskey = policy.PasskeyEnabled;
         Providers = await getSignInProvidersService.ExecuteAsync(cancellationToken);
+        CanRegister = await requestRegistrationService.IsAvailableAsync(cancellationToken);
 
         if (OffersPasskey)
         {

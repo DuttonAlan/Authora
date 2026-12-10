@@ -13,6 +13,7 @@ using Authora.Core.Application.Mfa.GetStatus;
 using Authora.Core.Application.Paging;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.Activate;
+using Authora.Core.Application.Users.Approve;
 using Authora.Core.Application.Users.AssignApiRole;
 using Authora.Core.Application.Users.AssignRole;
 using Authora.Core.Application.Users.Create;
@@ -49,6 +50,7 @@ namespace Authora.Api.Controllers;
 ///     Provides the Endpoints to do User related operations.
 /// </summary>
 /// <param name="activateUserService">The Service to activate the User.</param>
+/// <param name="approveUserService">The Service to approve a self-registered User.</param>
 /// <param name="assignRoleService">The Service to assign a Role to the User.</param>
 /// <param name="assignUserApiRoleService">The Service to assign an API Role to the User.</param>
 /// <param name="createUserService">The Service to create the User.</param>
@@ -83,6 +85,7 @@ namespace Authora.Api.Controllers;
 [Tags("Users")]
 public sealed class UsersController(
     ActivateUserService activateUserService,
+    ApproveUserService approveUserService,
     AssignRoleService assignRoleService,
     AssignUserApiRoleService assignUserApiRoleService,
     CreateUserService createUserService,
@@ -321,7 +324,8 @@ public sealed class UsersController(
     ///     Activates the User based on the given Id.
     /// </summary>
     /// <remarks>
-    ///     Activating a User that is already active also succeeds. Deleted Users cannot be activated.
+    ///     Activating a User that is already active also succeeds. Deleted Users cannot be activated, and Users who wait
+    ///     for approval are approved instead (<c>POST /api/users/{id}/approve</c>).
     /// </remarks>
     /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
@@ -329,7 +333,7 @@ public sealed class UsersController(
     /// <response code="204">Responds with no content once the User was activated.</response>
     /// <response code="403">Responds with problem details if the User has the administrator Role or Permissions that the caller does not hold. Administrators are exempt.</response>
     /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
-    /// <response code="409">Responds with problem details if the User is deleted.</response>
+    /// <response code="409">Responds with problem details if the User is deleted or waits for approval.</response>
     /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
     [HttpPost("{id:guid}/activate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -343,6 +347,37 @@ public sealed class UsersController(
         CancellationToken cancellationToken)
     {
         await activateUserService.ExecuteAsync(id, cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    ///     Approves a self-registered User who waits for approval, so they can sign in.
+    /// </summary>
+    /// <remarks>
+    ///     Only for Users in the state <c>PendingApproval</c>; activating them is refused. The User is told by email if
+    ///     email delivery is configured. To reject a registration, delete the User.
+    /// </remarks>
+    /// <param name="id" example="3fa85f64-5717-4562-b3fc-2c963f66afa6">Id of the User.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>204 No Content once the User is approved.</returns>
+    /// <response code="204">Responds with no content once the User was approved.</response>
+    /// <response code="403">Responds with problem details if the User has Permissions that the caller does not hold. Administrators are exempt.</response>
+    /// <response code="404">Responds with problem details if no User with the given Id exists.</response>
+    /// <response code="409">Responds with problem details if the User does not wait for approval.</response>
+    /// <response code="500">Responds with problem details if an unexpected error occurred.</response>
+    [HttpPost("{id:guid}/approve")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
+    [Authorize(PermissionNames.Users.ManageAccess)]
+    public async Task<IActionResult> Approve(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        await approveUserService.ExecuteAsync(id, cancellationToken);
 
         return NoContent();
     }

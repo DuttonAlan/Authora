@@ -19,7 +19,7 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 
 | Endpoint | Permission | Description |
 |---|---|---|
-| `GET /api/users` | `users.read` | List; filter by `state` and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword` and `invitationPending`. |
+| `GET /api/users` | `users.read` | List; filter by `state` (`Active`, `Inactive`, `PendingApproval`, `Deactivated`, `Deleted`) and `search` (part of the Email, first or last name). `pageSize` 1 to 100, default 25. Each item has `hasPassword` and `invitationPending`. |
 | `GET /api/users/{id}` | `users.read` | Details, including `emailVerified` and `emailVerifiedAt` (`null` while the Email is not verified), and `hasPassword` (`false` for a User who signed up through an identity provider and has not set a password), and `invitationPending` (`true` until an invited User has chosen a password). `hasSignInMethod` is `false` if the User has no way to sign in under the [sign-in policy](#sign-in-policy); send them a setup link with `POST /api/users/{id}/invitation`. |
 | `POST /api/users` | `users.create` | Create, with `email`, `firstName`, `lastName` and optionally an initial `password` (12 to 128 characters, not a common one). Without `password`, the User is [invited by email](oauth-endpoints.md#invitations) to choose it (`400` if email delivery is not configured). The response has the `id` and `invitationSent`: `true`, `false` if the User was created but the mail server did not accept the email, or `null` with a password. With a password, a verification link is sent in the background (see [Email verification](oauth-endpoints.md#email-verification)). |
 | `POST /api/users/{id}/invitation` | `users.create` | Send the invitation again; earlier ones stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or already has a password or signed in; `502` if the mail server could not be reached or rejected the email. Also sends a setup link to a User who has no way to sign in anymore, e.g. after their passkey was removed. |
@@ -27,8 +27,9 @@ The admin API under `/api/*` manages Authora. The admin interface uses it, and s
 | `POST /api/users/{id}/email-verification` | `users.update` | Email the User a link to confirm their address (see [Email verification](configuration.md#email-verification)); earlier links stop working. `204` once the mail server accepted the email; `409` if email delivery is not configured, the User is deactivated or deleted, or the Email is already verified; `502` if the mail server could not be reached or rejected the email. |
 | `POST /api/users/{id}/email-verified` | `users.update` | Mark the Email as verified without a link, so `email_verified` becomes `true`. Applications may trust a verified Email to belong to the User, so only mark addresses the User is known to own. Open verification links stop working. Idempotent; `409` if the User is deleted. |
 | `DELETE /api/users/{id}` | `users.delete` | Delete; ends all Sessions and tokens. |
-| `POST /api/users/{id}/deactivate` | `users.manage-access` | Block sign-in and end all Sessions and tokens. |
-| `POST /api/users/{id}/activate` | `users.manage-access` | Allow sign-in again. |
+| `POST /api/users/{id}/deactivate` | `users.manage-access` | Block sign-in and end all Sessions and tokens. `409` for a User who waits for approval: approve them, or delete them to reject the registration. |
+| `POST /api/users/{id}/activate` | `users.manage-access` | Allow sign-in again. `409` for a User who waits for approval: approve them instead. |
+| `POST /api/users/{id}/approve` | `users.manage-access` | Approve a [self-registered](#registration) User in the state `PendingApproval`, so they can sign in. They get an email that says so, if email delivery is configured. `409` if the User does not wait for approval. To reject a registration, delete the User. |
 | `POST /api/users/{id}/unlock` | `users.manage-access` | End a lockout after failed sign-ins, also in browsers that count on their own. `lockoutEndAt` of the User is the latest of these lockouts. |
 | `POST /api/users/{id}/revoke-sessions` | `users.manage-access` | Sign out everywhere: end all Sessions and tokens. |
 | `PUT /api/users/{id}/password` | `users.set-password` | Set a new password; ends all Sessions and tokens. |
@@ -173,6 +174,17 @@ How every User signs in, see [Choose how Users sign in](../how-to/configure-sign
 
 While password, email code and passkey are all off, the last enabled identity provider cannot be disabled or deleted (`409`).
 
+## Registration
+
+Whether people can create their own account on the sign-in page, see [Allow self-registration](../how-to/allow-self-registration.md).
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/registration-policy` | `registration.read` | `enabled` and `requireApproval` (both default `false`), `emailEnabled` (whether email delivery is configured; without it, registration is not offered even when enabled) and `modifiedAt`. |
+| `PUT /api/registration-policy` | `registration.update` | Replace both settings, both required. `400` if `enabled` is `true` while email delivery is not configured. |
+
+Self-registered Users who wait for approval have the state `PendingApproval`; list them with `GET /api/users?state=PendingApproval`, approve them with `POST /api/users/{id}/approve`, or delete them to reject the registration.
+
 ## Signing keys
 
 The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
@@ -227,6 +239,7 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Identity providers | `identity-providers.read`, `identity-providers.manage` |
 | Branding | `branding.read`, `branding.update` |
 | Sign-in policy | `sign-in-policy.read`, `sign-in-policy.update` |
+| Registration | `registration.read`, `registration.update` |
 | Signing keys | `signing-keys.read`, `signing-keys.rotate` |
 | Webhooks | `webhooks.read`, `webhooks.manage` |
 | Health | `health.read` |
@@ -240,14 +253,16 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 
 **`sign-in-policy.update` decides how everyone signs in.** It can weaken every account, so only an administrator can grant it or assign a Role that has it.
 
+**`registration.update` decides who can get an account.** Turning on registration lets anyone with an email address create one, so only an administrator can grant it or assign a Role that has it.
+
 ## Nobody grants more than they hold
 
 A caller who is not an administrator (has no `admin` Role) can never give out more rights than they hold, and can never act on a User who has more rights than they do. "Rights" are the effective Permissions, from direct Roles and Groups.
 
 | Action | Allowed for a caller who is not an administrator, if … |
 |---|---|
-| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `webhooks.manage` and `sign-in-policy.update`, the caller holds every Permission of the Role, and the rule below holds for the User. |
-| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `webhooks.manage` and `sign-in-policy.update`. |
+| `PUT /api/users/{id}/roles/{roleId}` | the Role is not `admin` and has none of `clients.manage-first-party`, `webhooks.manage`, `sign-in-policy.update` and `registration.update`, the caller holds every Permission of the Role, and the rule below holds for the User. |
+| `PUT /api/roles/{id}/permissions/{permissionId}` | the caller holds the Permission, and it is none of `clients.manage-first-party`, `webhooks.manage`, `sign-in-policy.update` and `registration.update`. |
 | `PUT /api/groups/{id}/roles/{roleId}` | the caller holds every Permission of the Role. |
 | `PUT /api/groups/{id}/members/{userId}` | the caller holds every Permission of all Roles of the Group, and the rule below holds for the User. If the Group has API Roles, the caller also holds `groups.assign-api-roles` and is not the User. |
 | `PUT /api/users/{id}/api-roles/{apiRoleId}` | the caller is not the User, and the rule below holds for the User. API Roles hold no Permissions, so there is nothing else to compare, but nobody except an administrator gives themselves rights in an application. |

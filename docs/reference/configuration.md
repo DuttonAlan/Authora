@@ -110,6 +110,7 @@ Per client IP address (for IPv6 per /64 network, because one connection usually 
 | `Authora:RateLimiting:IntrospectionPermitsPerMinute` | `6000` | 1 to 100000 | Requests to `/oauth/introspect` per minute. Counted separately, so a busy API cannot block the sign-ins of an application on the same server. |
 | `Authora:RateLimiting:PasswordResetPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/forgot-password`, `/account/reset-password`, `/account/invitation` and `/account/verify-email` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:PasswordReset:MaxEmailsPerHour` links. |
 | `Authora:RateLimiting:EmailVerificationPermitsPerMinute` | `5` | 1 to 100000 | Requests for a new email verification link at `/account/email-verification` per minute. Opening the page is not limited. Each User also gets at most `Authora:EmailVerification:MaxEmailsPerHour` links. |
+| `Authora:RateLimiting:RegistrationPermitsPerMinute` | `5` | 1 to 100000 | Submissions of `/account/register` and `/account/register/confirm` per minute, together. Opening the pages is not limited. Each address also gets at most `Authora:Registration:MaxEmailsPerHour` registration emails. |
 | `Authora:RateLimiting:AuditExportPermitsPerMinute` | `10` | 1 to 100000 | Requests to `GET /api/audit-events/export` per minute. Each export reads every event of its range, so the limit is low. |
 
 Requests over the limit get `429 Too Many Requests`.
@@ -169,6 +170,15 @@ Users who forgot their password ask for a reset link on the sign-in page, and ad
 | `Authora:PasswordReset:SelfServiceEnabled` | `true` | | Whether the sign-in page offers "Forgot password?". With `false`, `/account/forgot-password` returns `404`; links sent by an administrator still work. |
 | `Authora:PasswordReset:LinkLifetime` | `00:30:00` | 1 minute to 24 hours | How long a reset link works. A newer link of the same User replaces an older one right away. |
 | `Authora:PasswordReset:MaxEmailsPerHour` | `3` | 1 to 100 | Reset links the sign-in page sends to one address per hour. Further requests get the same answer but send nothing, so a mailbox cannot be flooded. Links sent by an administrator are not limited but count towards it. The limit is per address, so anyone who knows the address can use it up and delay the User's own reset by up to an hour; an administrator can still send a link. |
+
+## Registration
+
+Whether people can create their own account is decided in the admin interface (Security › Registration) or with `PUT /api/registration-policy`, not here (see [Allow self-registration](../how-to/allow-self-registration.md)). Registration needs email delivery (`Authora:Email:Host`): the account is only created once the person opens the link sent to `{Issuer}/account/register/confirm`.
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Registration:LinkLifetime` | `1.00:00:00` | 15 minutes to 7 days | How long the link to confirm a registration works. An expired registration is deleted by the cleanup. |
+| `Authora:Registration:MaxEmailsPerHour` | `3` | 1 to 100 | Registration emails one address gets per hour: links and notices that an account exists, together. Further registrations get the same answer on the page but send nothing, so a mailbox cannot be flooded. |
 
 ## Email verification
 

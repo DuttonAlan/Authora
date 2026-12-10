@@ -543,6 +543,15 @@ public sealed class AuthoraMetrics
         /// <summary>A code to sign in.</summary>
         public const string SignInCode = "sign_in_code";
 
+        /// <summary>A link to confirm a self-registration.</summary>
+        public const string Registration = "registration";
+
+        /// <summary>The notice to a registration's address that an account with it exists already.</summary>
+        public const string AlreadyRegistered = "already_registered";
+
+        /// <summary>The notice that an administrator approved a self-registered account.</summary>
+        public const string AccountApproved = "account_approved";
+
         /// <summary>An email not created from one of the templates.</summary>
         public const string Other = "other";
     }

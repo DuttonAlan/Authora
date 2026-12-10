@@ -13,13 +13,13 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 5001 – 5036 | Sign-in, sign-out (also at the request of a Client), lockout, Sessions, password changes by the User (5011: the notification email could not be sent), password reset by email (5012 – 5016, see below), email verification (5017 – 5018 and 5025 – 5026, see below), second factor and step-up (5019 – 5024, see below), a first password set by a User who had none (5027), name and Email changes by the User (5028 – 5031, see below), codes to sign in by email (5034 – 5035) and setup links used without a password (5036) |
 | 6001 – 6024 | Codes, Grants (6002, 6003 and 6014 name the audience of the Access Token), refreshes, reuse detection, revocation, Client authentication, rejected authorization and logout requests, `resource` values rejected with `invalid_target` (6020), codes of ended Sessions, Grants of codes whose Consent was revoked meanwhile (6016), required multi-factor authentication and `acr_values` (6017 – 6019 and 6024, see below), pushed authorization requests (6021 – 6023, see below) |
 | 7001 – 7009 | Seeding at startup |
-| 8001 – 8013 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in |
+| 8001 – 8014 | Cleanup of expired data (including email tokens and, as 8005 – 8008, pending sign-ins, passkey challenges, pushed authorization requests and the records of used DPoP proofs) and audit events; 8009: a run skipped because another instance is running it, see below; 8010: removed signing keys deleted after `Authora:Cleanup:AuditRetention`; 8011: delivered and given-up webhook deliveries deleted after the same retention; 8012: known browsers deleted 180 days after the last sign-in; 8013: expired codes to sign in; 8014: expired self-registrations and the records of registration emails after an hour |
 | 9001 – 9005 | Signing keys from key files |
 | 10001 – 10007 | Groups |
 | 11001 – 11011 | Hash chain of the audit log |
 | 12001 – 12002 | Admin interface sign-in and refresh |
 | 13001 | Admin API changes denied because they exceed the caller's rights |
-| 14001 – 14006, 14011 – 14014, 14021 – 14030 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests, also while the server stops |
+| 14001 – 14006, 14011 – 14014, 14021 – 14035 | Email delivery; one-time tokens of email links; background delivery and background handling of reset requests (14024 – 14030) and of registrations (14031 – 14035), also while the server stops |
 | 15001 – 15002 | Consents granted on the consent screen and revoked by the User or an administrator |
 | 16001 – 16010 | Multi-factor authentication: authenticator app and recovery codes, see below |
 | 17001 – 17009 | Passkeys, see below |
@@ -34,6 +34,7 @@ Authora writes structured logs through the standard .NET logging. Every message 
 | 26001 | Metrics and traces, see below |
 | 27001 – 27007, 27101, 27103 – 27106 | Webhooks: changes and test events through the admin API, and the deliveries, see below |
 | 28001 – 28002 | Sign-in policy: changed through the admin API (28001) or by the command `recover-admin` (28002, warning) |
+| 29001 – 29009 | Self-registration: the policy, registrations and their emails, new accounts and approvals, see below |
 
 ## Email
 
@@ -61,6 +62,11 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 14028 | Information | The server is stopping. Handling the … queued password reset requests first | Logged when the server stops with requests in the queue; it accepts no new ones. Their links are sent within the shutdown timeout. |
 | 14029 | Error | The email "…" is not sent, because the server is stopping and the email queue is closed | Queued after the server began to stop. Not expected, because the server completes its requests before it closes the queue. |
 | 14030 | Error | A password reset request is dropped, because the server is stopping and its queue is closed | As 14029, for a request at `/account/forgot-password`. |
+| 14031 | Error | The queue of registration requests is full (… requests). The request is dropped | Registrations at `/account/register` wait in memory until the background handling looks up the address and sends the link or the notice. Nothing is stored or counted for a dropped request. |
+| 14032 | Error | A queued registration request failed and is not retried | E.g. the database was unavailable. The exception has the details. |
+| 14033 | Warning | … queued registration requests were not handled, because the shutdown timeout passed before the queue was empty | As 14026, for registrations. |
+| 14034 | Information | The server is stopping. Handling the … queued registration requests first | As 14028, for registrations. |
+| 14035 | Error | A registration request is dropped, because the server is stopping and its queue is closed | As 14030, for a request at `/account/register`. |
 
 ## Invitations
 
@@ -83,6 +89,22 @@ Addresses, content, tokens and SMTP credentials are never logged. Emails appear 
 | 5015 | Information | User … set a new password with a reset link | All Sessions and tokens of the User were revoked, a lockout ended. |
 | 5016 | Warning | A password reset link was not accepted: … | 14013 or 14014 has the reason. |
 | 1009 | Information | A password reset link was sent to User … at the request of an administrator | `POST /api/users/{id}/password-reset`. |
+
+## Registration
+
+Registrations and their emails are only logged, never audited: anyone can send them without signing in. Neither addresses nor tokens are logged. See [Allow self-registration](../how-to/allow-self-registration.md).
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 29001 | Information | The registration policy was changed: … | Through the admin API; also recorded as `registration-policy.updated`. |
+| 29002 | Information | Sent a link to confirm registration request …, valid until … | Logged by the background handling once the mail server accepted the email. |
+| 29003 | Information | A registration was requested for the Email of User … | The address has an account, so it got the notice "You already have an account" instead of a link. Many in a row for one User suggest someone probing for accounts. |
+| 29004 | Warning | A registration email was not sent: … | The address got `Authora:Registration:MaxEmailsPerHour` emails in the last hour, or the email could not be sent (14004 has the reason). |
+| 29005 | Information | User … registered themselves (waiting for approval: …) | The link was used and the account created; also recorded as `user.registered`. |
+| 29006 | Warning | A registration link was rejected: … | Unknown, expired or used link, or an account with the address was created meanwhile. |
+| 29007 | Information | User … was approved | Through the admin API; also recorded as `user.approved`. |
+| 29008 | Warning | The email that tells User … about the approval was not queued, because the email queue is full | The approval stands; tell the User yourself. |
+| 29009 | Information | A registration request was not stored, because registration was turned off meanwhile | It waited in the queue while registration was turned off, or email delivery stopped. |
 
 ## Email verification
 
@@ -339,6 +361,7 @@ See [Stream audit events](../how-to/stream-audit-events.md). The log never conta
 | 14024 | Error | The queue of password reset requests is full | Requests at `/account/forgot-password` are dropped until the background handling catches up. |
 | 14025 | Error | A queued password reset request failed | E.g. the database was unavailable; the User asks again. |
 | 14023, 14026 | Warning | … queued emails / password reset requests were not sent / handled … | A server stopped before its queue was empty; give it more time to stop. |
+| 14031, 14032 | Error | The queue of registration requests is full / A queued registration request failed | Registrations are dropped; the person registers again. |
 | 24001 | Warning | 'Authora:DataProtection:KeysPath' is not set … | With several instances, sign-in forms and admin cookies fail across instances. |
 | 13001 | Warning | User … was denied a change of … | A User tried to give out or act on more rights than they hold, see [Admin API](admin-api.md#nobody-grants-more-than-they-hold). Possibly a compromised account. |
 | 11002 | Error | Sealing the audit events failed | Retried with the next run. |

@@ -10,7 +10,9 @@ import { auditLink, confirmed, run } from './common.js';
 
 const pageSize = 25;
 
-const states = ['Active', 'Inactive', 'Deactivated', 'Deleted'];
+const states = ['Active', 'Inactive', 'PendingApproval', 'Deactivated', 'Deleted'];
+
+const stateLabels = { PendingApproval: 'Awaiting approval' };
 
 /**
  * A badge for the State of a User.
@@ -18,7 +20,9 @@ const states = ['Active', 'Inactive', 'Deactivated', 'Deleted'];
  * @returns {HTMLElement} The badge.
  */
 export function stateBadge(state) {
-    return badge(state, state === 'Active' ? 'ok' : state === 'Inactive' ? 'neutral' : 'bad');
+    const kind = state === 'Active' ? 'ok' : state === 'Inactive' ? 'neutral' : state === 'PendingApproval' ? 'warn' : 'bad';
+
+    return badge(stateLabels[state] ?? state, kind);
 }
 
 function passwordBadge(user, setKind, noneKind) {
@@ -69,7 +73,7 @@ export async function list(context) {
     const searchInput = h('input', { type: 'search', value: search, placeholder: 'Search by email or name', 'aria-label': 'Search' });
     const stateSelect = h('select', { 'aria-label': 'State', onChange: () => show({ search: searchInput.value.trim(), state: stateSelect.value }) },
         h('option', { value: '' }, 'All but deleted'),
-        states.map(value => h('option', { value, selected: value === state }, value)));
+        states.map(value => h('option', { value, selected: value === state }, stateLabels[value] ?? value)));
 
     return h('div', { class: 'stack' },
         pageHeader('Users', 'People who sign in with Authora.',
@@ -249,7 +253,7 @@ export async function detail(context, id) {
 }
 
 function passwordResetActions(user) {
-    if (user.state === 'Deactivated' || user.invitationPending) {
+    if (user.state === 'Deactivated' || user.state === 'PendingApproval' || user.invitationPending) {
         return null;
     }
 
@@ -271,7 +275,7 @@ function emailVerificationActions(context, user) {
     const actions = [];
 
     // The invitation verifies the address too.
-    if (user.state !== 'Deactivated' && !user.invitationPending) {
+    if (user.state !== 'Deactivated' && user.state !== 'PendingApproval' && !user.invitationPending) {
         actions.push(button('Send verification link', async () => {
             if (await confirmed('Send verification link', `Send a link to confirm ${user.email}? Earlier links stop working.`)) {
                 run(() => api('POST', `/users/${user.id}/email-verification`), 'The verification link was sent.');
@@ -294,6 +298,10 @@ function emailVerificationActions(context, user) {
 }
 
 function accessActions(context, user) {
+    if (user.state === 'PendingApproval') {
+        return approvalActions(context, user);
+    }
+
     const actions = [];
 
     if (user.invitationPending && user.state !== 'Deactivated' && context.me.emailEnabled && context.can('users.create')) {
@@ -344,6 +352,35 @@ function accessActions(context, user) {
     }
 
     return actions.length > 0 ? h('div', { class: 'button-row panel-actions' }, actions) : null;
+}
+
+// A self-registered User who waits for approval is approved, or rejected by deleting the account.
+function approvalActions(context, user) {
+    const actions = [];
+
+    if (context.can('users.manage-access')) {
+        actions.push(button('Approve', async () => {
+            const notice = context.me.emailEnabled ? ' They get an email that they can sign in now.' : '';
+
+            if (await confirmed('Approve', `Approve ${user.email}? The User can sign in from now on.${notice}`)) {
+                run(() => api('POST', `/users/${user.id}/approve`), 'The User was approved.', context);
+            }
+        }, 'primary'));
+    }
+
+    if (context.can('users.delete')) {
+        actions.push(button('Reject and delete', async () => {
+            if (await confirmed('Reject and delete', `Reject the registration of ${user.email} and delete the account? This cannot be undone. The person is not told.`)) {
+                run(() => api('DELETE', `/users/${user.id}`), 'The registration was rejected and the User deleted.')
+                    .then(result => result !== undefined && context.navigate('/users'));
+            }
+        }, 'destructive'));
+    }
+
+    return [
+        hint('The User registered themselves and cannot sign in until an administrator approves the account.'),
+        actions.length > 0 ? h('div', { class: 'button-row panel-actions' }, actions) : null
+    ];
 }
 
 function mfaPanel(context, user, mfa, deleted) {

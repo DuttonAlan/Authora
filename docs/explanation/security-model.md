@@ -69,7 +69,7 @@ Authora sends HTTP requests to three kinds of addresses that administrators choo
 
 ### Sign-in does not leak who has an account
 
-Every failed sign-in shows the same message, and unknown Emails still go through a password check, so neither the message nor the response time reveals whether an account exists. The one exception is the prompt to link an account at an external identity provider, which only the owner of a verified Email at the provider sees, see [An Email never links an account](#an-email-never-links-an-account). The lockout after repeated failures is short (15 minutes by default, at most 1 hour), because anyone who knows an Email can trigger it.
+Every failed sign-in shows the same message, and unknown Emails still go through a password check, so neither the message nor the response time reveals whether an account exists. The registration page answers every address the same way too, see [Registration starts with the mailbox](#registration-starts-with-the-mailbox). The one exception is the prompt to link an account at an external identity provider, which only the owner of a verified Email at the provider sees, see [An Email never links an account](#an-email-never-links-an-account). The lockout after repeated failures is short (15 minutes by default, at most 1 hour), because anyone who knows an Email can trigger it.
 
 ### A stranger cannot lock you out of your own browser
 
@@ -100,6 +100,14 @@ The prompt does tell the person that a User with this Email exists. Only someone
 ### Sign-up only for verified Emails in allowed domains
 
 A provider can create Users on their first sign-in. It is off by default, and needs an Email the provider verified (`email_verified=true`); allowed domains limit it further, matched exactly. For Google, sign-up needs at least one domain, checked against the `hd` claim, which Google sets only for accounts of a Google Workspace: personal Gmail accounts cannot sign up even with an address that looks like the domain. For other providers the domains are optional, so a provider that lets anyone register lets anyone sign up when no domain is set. New Users get no password, and the password sign-in fails for them exactly like a wrong password (same message, timing, lockout count and audit reason), so it does not reveal how they sign in. They cannot unlink their last account while they have no password; setting one needs a recent authentication instead of a current password.
+
+### Registration starts with the mailbox
+
+Self-registration is off by default and needs email delivery, because the address is proven before anything is created: the registration page only sends a link, and the User is created once the link is used. Until then, the registration is a row in `auth.registration_requests` with a hash of the token, which expires and is deleted. So bots that submit the form fill no list of Users, and a stranger who registers someone else's address neither gets the account nor blocks the address for its owner.
+
+The page answers every address the same way and only queues the request; the background handling sends a new address the link and an address with an account a notice that it exists, so neither the page nor its response time reveals who has an account. Only the owner of the mailbox learns it, from the email. Each address gets a few registration emails per hour at most, and the form has a rate limit per IP address. Registrations are not written to the audit log: anyone can send them, and the audit log keeps its events, so they could flood it. They are logged instead; the audit log records the account once it exists (`user.registered`).
+
+Two links for the same address create one User at most: confirming holds a lock on the address, checks again that no User has it, and removes the other registrations. With approval required, the new User is in a state of their own that every way to sign in refuses exactly like a deactivated account, so the sign-in page does not reveal that an account waits for approval.
 
 ### Password reset proves control of the mailbox, nothing more
 

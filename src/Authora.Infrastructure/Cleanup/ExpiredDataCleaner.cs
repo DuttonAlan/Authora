@@ -179,6 +179,21 @@ public sealed class ExpiredDataCleaner(
 
         logger.EmailSignInCodesDeleted(emailSignInCodes, codeCutoff);
 
+        // Without the retention as well: an expired registration can never be confirmed, and it holds the address and
+        // Name of someone who may not have an account.
+        var registrations = await DeleteInBatchesAsync(
+            context.PendingRegistrations.Where(request => request.ExpiresAt < now).Select(request => request.Id),
+            ids => context.PendingRegistrations.Where(request => ids.Contains(request.Id)),
+            cancellationToken);
+
+        // Kept for an hour, because the number of registration emails per hour is counted from them.
+        var registrationEmails = await DeleteInBatchesAsync(
+            context.RegistrationEmails.Where(email => email.SentAt < codeCutoff).Select(email => email.Id),
+            ids => context.RegistrationEmails.Where(email => ids.Contains(email.Id)),
+            cancellationToken);
+
+        logger.RegistrationsDeleted(registrations, registrationEmails, now);
+
         // Without the retention as well: a forgotten browser is treated like an unknown one.
         var knownDevices = await DeleteInBatchesAsync(
             context.KnownDevices.Where(device => device.ExpiresAt < now).Select(device => device.Id),

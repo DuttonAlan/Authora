@@ -109,6 +109,21 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<SignInPolicy> SignInPolicies => Set<SignInPolicy>();
 
     /// <summary>
+    ///     Whether people can create their own account, a table with at most one row.
+    /// </summary>
+    public DbSet<RegistrationPolicy> RegistrationPolicies => Set<RegistrationPolicy>();
+
+    /// <summary>
+    ///     The self-registrations that wait for the link to be opened, in the <c>auth</c> schema.
+    /// </summary>
+    public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
+
+    /// <summary>
+    ///     The registration emails sent in the last hour, counted per address, in the <c>auth</c> schema.
+    /// </summary>
+    public DbSet<RegistrationEmail> RegistrationEmails => Set<RegistrationEmail>();
+
+    /// <summary>
     ///     The browsers in which Users signed in before.
     /// </summary>
     public DbSet<KnownDevice> KnownDevices => Set<KnownDevice>();

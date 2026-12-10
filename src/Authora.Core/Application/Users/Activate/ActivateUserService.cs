@@ -32,7 +32,7 @@ public sealed class ActivateUserService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the User is activated.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
-    /// <exception cref="ConflictException">Thrown when the User is deleted.</exception>
+    /// <exception cref="ConflictException">Thrown when the User is deleted or waits for approval.</exception>
     /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task ExecuteAsync(
         Guid id,
@@ -46,6 +46,12 @@ public sealed class ActivateUserService(
         if (user.State == UserState.Deleted)
         {
             throw new ConflictException("A deleted User cannot be activated.");
+        }
+
+        // Approved instead, so the audit log tells an approval from an activation.
+        if (user.State == UserState.PendingApproval)
+        {
+            throw new ConflictException("The User waits for approval. Approve the User instead.");
         }
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.Activated, user.Id);

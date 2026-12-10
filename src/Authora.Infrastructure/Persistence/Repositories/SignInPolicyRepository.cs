@@ -60,7 +60,7 @@ public sealed class SignInPolicyRepository(AuthoraContext context) : ISignInPoli
         return await context.Users
             .Where(user => user.State == UserState.Active || user.State == UserState.Inactive)
             // Same rule as User.IsInvitationPending.
-            .Where(user => user.PasswordHash != null || user.LastLoginAt != null)
+            .Where(user => user.PasswordHash != null || user.LastLoginAt != null || user.IsSelfRegistered)
             .CountAsync(user => !withSignIn.Any(other => other.Id == user.Id), cancellationToken);
     }
 

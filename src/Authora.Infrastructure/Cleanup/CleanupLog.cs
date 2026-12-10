@@ -57,4 +57,7 @@ internal static partial class CleanupLog
 
     [LoggerMessage(EventId = 8013, Level = LogLevel.Information, Message = "Deleted {Count} codes to sign in that expired before {Cutoff:O}.")]
     public static partial void EmailSignInCodesDeleted(this ILogger logger, int count, DateTime cutoff);
+
+    [LoggerMessage(EventId = 8014, Level = LogLevel.Information, Message = "Deleted {Registrations} registrations that expired before {Now:O} and {Emails} records of registration emails older than an hour.")]
+    public static partial void RegistrationsDeleted(this ILogger logger, int registrations, int emails, DateTime now);
 }

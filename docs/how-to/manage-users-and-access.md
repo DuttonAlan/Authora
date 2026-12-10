@@ -93,6 +93,10 @@ Applications can also learn which Groups a User is in, e.g. to show a team's das
 
 The application then gets the claim `groups` with the Names of the User's released Groups in the ID Token and at UserInfo, and APIs get it at introspection and in JWT Access Tokens of such Grants. Groups that are not released never appear.
 
+## Approve self-registered Users
+
+If [self-registration](allow-self-registration.md) requires approval, new accounts wait in the state *Awaiting approval*: filter the Users list by it. On the page of the User, **Approve** (`users.manage-access`) lets them sign in and emails them; **Reject and delete** (`users.delete`) removes the account.
+
 ## Lock someone out
 
 | Task | Action | Effect |

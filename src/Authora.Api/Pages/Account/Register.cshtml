@@ -1,0 +1,44 @@
+@page "/account/register"
+@using UserEntity = Authora.Core.Domain.Entities.User
+@model Authora.Api.Pages.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create an account";
+}
+
+<h1>Create an account</h1>
+
+@if (Model.Sent)
+{
+    <p class="success" role="status">@Authora.Api.Pages.Account.RegisterModel.SentMessage</p>
+    <p>If the address is new, the email has a link to create your account. It works for @Model.LinkLifetime and only once. If you already have an account, the email says how to sign in.</p>
+    <p class="muted">No email? Check the address and your spam folder.</p>
+    <p><a href="@Model.SignInUrl">Back to sign-in</a></p>
+}
+else
+{
+    <p class="lede">Enter your email address and name. We send you a link to confirm the address and create your account.</p>
+
+    @if (Model.ErrorMessage is not null)
+    {
+        <p class="error" role="alert">@Model.ErrorMessage</p>
+    }
+
+    <form method="post" asp-antiforgery="true">
+        <input type="hidden" asp-for="ReturnUrl" />
+
+        <label asp-for="Email">Email</label>
+        <input asp-for="Email" type="email" autocomplete="email" placeholder="you@example.com" required autofocus maxlength="@UserEntity.EmailMaxLength" />
+
+        <label asp-for="FirstName">First name</label>
+        <input asp-for="FirstName" type="text" autocomplete="given-name" required maxlength="@UserEntity.NameMaxLength" />
+
+        <label asp-for="LastName">Last name</label>
+        <input asp-for="LastName" type="text" autocomplete="family-name" required maxlength="@UserEntity.NameMaxLength" />
+
+        <div class="actions">
+            <button type="submit" class="primary">Send link</button>
+        </div>
+    </form>
+
+    <p class="muted">Already have an account? <a href="@Model.SignInUrl">Sign in</a></p>
+}

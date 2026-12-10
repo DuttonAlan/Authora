@@ -30,6 +30,8 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET/POST /account/invitation` | Browser | The page of an invitation, where a new User chooses their password. See [Invitations](#invitations). |
 | `GET/POST /account/forgot-password` | Browser | A User who forgot their password asks for a reset link by email. See [Password reset](#password-reset). |
 | `GET/POST /account/reset-password` | Browser | The page of a reset link, where the User chooses a new password. See [Password reset](#password-reset). |
+| `GET/POST /account/register` | Browser | A person asks for a link to create their own account. `404` while registration is off. See [Registration](#registration). |
+| `GET/POST /account/register/confirm` | Browser | The page of a registration link, where the person creates the account. See [Registration](#registration). |
 | `GET/POST /account/consents` | Browser | *Connected applications*: a signed-in User sees and withdraws their Consents. See [Consent](#consent). |
 | `GET/POST /oauth/logout` | Browser | End-session endpoint: a Client signs the User out (RP-initiated logout). See [Logout](openid-connect.md#logout). |
 
@@ -366,6 +368,20 @@ A User who forgot their password follows **Forgot password?** on the sign-in pag
 - The new password follows the usual policy (12 to 128 characters, not a common one). It rotates the User's security stamp: every Session and every Grant of the User, with its Access and Refresh Tokens, ends. A lockout ends too. The User then signs in with the new password.
 - The User gets an email that the password was reset.
 - Recorded as audit events `account.password-reset-requested` and `account.password-reset` (and `user.password-reset-sent` for links sent by an administrator).
+
+## Registration
+
+While self-registration is on (see [Allow self-registration](../how-to/allow-self-registration.md)), the sign-in page links to `/account/register` with its `returnUrl`. The person enters their Email and name; the link in the email opens `/account/register/confirm?token=…`, where they create the account. Settings: [Registration](configuration.md#registration).
+
+- Offered only while the registration policy is on and email delivery is configured; otherwise the link is hidden and both pages return `404`. Links sent earlier stop working while it is off.
+- Every address gets the same answer. The page only queues the request; the address is looked up and the email sent in the background. A new address gets the link; an address that already has an account gets an email that says so, with links to sign in and to **Forgot password?**, and nothing is stored. While the queue is full (1,000 requests), requests are dropped (log event 14031).
+- No User exists until the link is used: the registration is kept in `auth.registration_requests`, with only the hash of the token, and deleted by the cleanup once it expired. An unfinished registration does not take the Email.
+- At most `Authora:Registration:MaxEmailsPerHour` (3) registration emails per address and hour. Submissions of both pages share a rate limit per IP address (`Authora:RateLimiting:RegistrationPermitsPerMinute`, 5).
+- The link works for `Authora:Registration:LinkLifetime` (24 hours) and only once. Opening it does not use it up, so mail scanners that follow links do not create the account; the form does. Several links for one address can exist; the first one used creates the User and the others stop working. If an account with the address was created meanwhile, nothing is created.
+- With passwords on in the [sign-in policy](admin-api.md#sign-in-policy), the person chooses one (the usual policy: 12 to 128 characters, not a common one; an invalid one does not use up the link). With passwords off, they confirm without one and sign in later with a code by email or a passkey.
+- The Email of the new User is verified. Without approval, they are signed in like after a code by email: a second factor is asked for or set up as the sign-in policy requires, then the browser continues to the stored `returnUrl` (e.g. the authorization request it came from) or to `/account`.
+- With approval, the User is created in the state `PendingApproval` and nobody is signed in. Every way to sign in refuses them like a deactivated User, with the same message. An administrator approves them (`POST /api/users/{id}/approve`), which sends them an email, or deletes them.
+- Recorded as audit events `user.registered` and `user.approved`. Requests and their emails are only logged (29002 – 29004).
 
 ## Profile and email change
 

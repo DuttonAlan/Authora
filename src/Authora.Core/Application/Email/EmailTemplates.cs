@@ -188,6 +188,87 @@ public static class EmailTemplates
     }
 
     /// <summary>
+    ///     The email with a link to confirm a self-registration and create the account.
+    /// </summary>
+    /// <param name="request">The registration, with the address and the Name entered.</param>
+    /// <param name="issuer">The address of Authora, so the person knows what the account is for.</param>
+    /// <param name="link">The link that contains the one-time token.</param>
+    /// <param name="validFor">How long the link works.</param>
+    /// <returns>The email to send to the address of the registration.</returns>
+    /// <exception cref="ArgumentException">Thrown when the link is not an absolute HTTP(S) URL.</exception>
+    public static EmailMessage Registration(PendingRegistration request, string issuer, Uri link, TimeSpan validFor)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return Build(
+            request.Email,
+            request.FirstName,
+            request.LastName,
+            link,
+            subject: "Confirm your email address to create your account",
+            intro: $"someone asked to create an account at {issuer} with {request.Email}. To confirm that this is your "
+                + $"email address and create the account, open this link within {FormatDuration(validFor)}:",
+            buttonText: "Create my account",
+            outro: "If you did not ask for an account, ignore this email. No account is created.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.Registration
+        };
+    }
+
+    /// <summary>
+    ///     The email to the address of a registration that an account with it exists already. It replaces the
+    ///     confirmation link, so the registration page does not reveal which addresses have an account.
+    /// </summary>
+    /// <param name="user">The User who has the address.</param>
+    /// <param name="issuer">The address of Authora.</param>
+    /// <param name="signInLink">The link to the sign-in page.</param>
+    /// <param name="resetLink">The link to the "Forgot password?" page, or null if it is not offered.</param>
+    /// <returns>The email to send to the User.</returns>
+    /// <exception cref="ArgumentException">Thrown when a link is not an absolute HTTP(S) URL.</exception>
+    public static EmailMessage AlreadyRegistered(User user, string issuer, Uri signInLink, Uri? resetLink)
+    {
+        EnsureHttpLink(resetLink);
+
+        var forgot = resetLink is null
+            ? string.Empty
+            : $" If you forgot your password, choose a new one at {resetLink.AbsoluteUri}.";
+
+        return Build(
+            user,
+            signInLink,
+            subject: "You already have an account",
+            intro: $"someone asked to create an account at {issuer} with {user?.Email}, but you already have one. "
+                + $"Sign in with this address instead.{forgot}",
+            buttonText: "Sign in",
+            outro: "If you did not ask for an account, ignore this email. Nothing was changed.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.AlreadyRegistered
+        };
+    }
+
+    /// <summary>
+    ///     The email that tells a self-registered User that an administrator approved their account.
+    /// </summary>
+    /// <param name="user">The approved User.</param>
+    /// <param name="issuer">The address of Authora.</param>
+    /// <param name="signInLink">The link to the sign-in page.</param>
+    /// <returns>The email to send to the User.</returns>
+    /// <exception cref="ArgumentException">Thrown when the link is not an absolute HTTP(S) URL.</exception>
+    public static EmailMessage AccountApproved(User user, string issuer, Uri signInLink)
+    {
+        return Build(
+            user,
+            signInLink,
+            subject: "Your account was approved",
+            intro: $"an administrator approved your account {user?.Email} at {issuer}. You can sign in now:",
+            buttonText: "Sign in",
+            outro: "If you did not create an account, contact the administrator.") with
+        {
+            Purpose = AuthoraMetrics.EmailPurposes.AccountApproved
+        };
+    }
+
+    /// <summary>
     ///     Formats a duration for an email, e.g. <c>30 minutes</c>, <c>24 hours</c> or <c>7 days</c>.
     /// </summary>
     /// <param name="duration">The duration, at least one minute.</param>
@@ -218,13 +299,31 @@ public static class EmailTemplates
     {
         ArgumentNullException.ThrowIfNull(user);
 
+        return Build(user.Email, user.FirstName, user.LastName, link, subject, intro, buttonText, outro);
+    }
+
+    private static void EnsureHttpLink(Uri? link)
+    {
         if (link is not null
             && (!link.IsAbsoluteUri || (link.Scheme != Uri.UriSchemeHttps && link.Scheme != Uri.UriSchemeHttp)))
         {
             throw new ArgumentException("The link must be an absolute HTTP(S) URL.", nameof(link));
         }
+    }
 
-        var greeting = $"Hello {user.FirstName},";
+    private static EmailMessage Build(
+        string toAddress,
+        string firstName,
+        string lastName,
+        Uri? link,
+        string subject,
+        string intro,
+        string? buttonText,
+        string outro)
+    {
+        EnsureHttpLink(link);
+
+        var greeting = $"Hello {firstName},";
         var url = link?.AbsoluteUri;
 
         var text = new StringBuilder()
@@ -259,7 +358,7 @@ public static class EmailTemplates
         html.Append("<p>").Append(Encode(outro)).Append("</p>\r\n")
             .Append("</div>\r\n</body>\r\n</html>\r\n");
 
-        return new EmailMessage(user.Email, $"{user.FirstName} {user.LastName}", subject, text.ToString(), html.ToString());
+        return new EmailMessage(toAddress, $"{firstName} {lastName}", subject, text.ToString(), html.ToString());
     }
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);

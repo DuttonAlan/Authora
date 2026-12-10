@@ -116,6 +116,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddSingleton<BackgroundPasswordResetQueue>();
         serviceCollection.AddSingleton<IPasswordResetRequestQueue>(serviceProvider => serviceProvider.GetRequiredService<BackgroundPasswordResetQueue>());
         serviceCollection.AddHostedService<BackgroundPasswordResetService>();
+        serviceCollection.AddSingleton<BackgroundRegistrationQueue>();
+        serviceCollection.AddSingleton<IRegistrationRequestQueue>(serviceProvider => serviceProvider.GetRequiredService<BackgroundRegistrationQueue>());
+        serviceCollection.AddHostedService<BackgroundRegistrationService>();
 
         // The actor comes from the host, e.g. the HTTP request, see IAuditActorAccessor.
         serviceCollection.AddScoped<IAuditLog, AuditLog>();
@@ -142,6 +145,8 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ISessionRepository, SessionRepository>();
         serviceCollection.AddTransient<ISignInChallengeRepository, SignInChallengeRepository>();
         serviceCollection.AddTransient<ISignInPolicyRepository, SignInPolicyRepository>();
+        serviceCollection.AddTransient<IRegistrationPolicyRepository, RegistrationPolicyRepository>();
+        serviceCollection.AddTransient<IPendingRegistrationRepository, PendingRegistrationRepository>();
         serviceCollection.AddTransient<IEmailSignInCodeRepository, EmailSignInCodeRepository>();
         serviceCollection.AddTransient<IKnownDeviceRepository, KnownDeviceRepository>();
         serviceCollection.AddTransient<ITokenRepository, TokenRepository>();
