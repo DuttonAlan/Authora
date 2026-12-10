@@ -121,14 +121,23 @@ internal sealed record DiscoveryDocument
     [JsonPropertyName("dpop_signing_alg_values_supported")]
     public IReadOnlyList<string> DpopSigningAlgValuesSupported { get; } = DpopAlgorithms.All;
 
+    // The languages of the sign-in, consent and sign-out pages, which ui_locales chooses from.
+    [JsonPropertyName("ui_locales_supported")]
+    public required IReadOnlyList<string> UiLocalesSupported { get; init; }
+
     /// <summary>
     ///     Creates the document for an Issuer. All endpoints are below the Issuer, so they stay consistent with it.
     /// </summary>
     /// <param name="issuer">The Issuer Identifier, without a trailing slash.</param>
     /// <param name="secondFactorMethods">The methods of the registered second factors, e.g. <c>otp</c>.</param>
     /// <param name="requirePushedAuthorizationRequests">Whether every Client must push its authorization requests.</param>
+    /// <param name="uiLocales">The offered languages of the pages.</param>
     /// <returns>The discovery document.</returns>
-    public static DiscoveryDocument Create(string issuer, IEnumerable<string> secondFactorMethods, bool requirePushedAuthorizationRequests)
+    public static DiscoveryDocument Create(
+        string issuer,
+        IEnumerable<string> secondFactorMethods,
+        bool requirePushedAuthorizationRequests,
+        IReadOnlyList<string> uiLocales)
     {
         var strongest = AuthenticationContextClasses.Rank(
             AuthenticationContextClasses.Of([AuthenticationMethods.Password, .. secondFactorMethods]));
@@ -145,7 +154,8 @@ internal sealed record DiscoveryDocument
             IntrospectionEndpoint = $"{issuer}/oauth/introspect",
             EndSessionEndpoint = $"{issuer}/oauth/logout",
             PushedAuthorizationRequestEndpoint = $"{issuer}/oauth/par",
-            RequirePushedAuthorizationRequests = requirePushedAuthorizationRequests
+            RequirePushedAuthorizationRequests = requirePushedAuthorizationRequests,
+            UiLocalesSupported = uiLocales
         };
     }
 }

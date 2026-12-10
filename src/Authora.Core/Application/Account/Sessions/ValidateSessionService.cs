@@ -100,7 +100,8 @@ public sealed class ValidateSessionService(
             user.FirstName,
             user.LastName,
             session.AuthenticatedAt,
-            session.AuthenticationMethods);
+            session.AuthenticationMethods,
+            user.Locale);
     }
 
     // The Session and the User are loaded one after the other. A password change in this Session that commits in

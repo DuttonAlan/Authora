@@ -7,6 +7,9 @@
 // (POST ?handler=<data-passkey-options>, with the fields of the form and its antiforgery token), lets the browser
 // create or use the passkey, puts the response as JSON into the field marked data-passkey-response, and submits the
 // form. The server checks everything; the script only carries the data. No inline scripts or styles (CSP).
+//
+// The messages below are the English ones. The page puts them in its language on the element marked
+// data-passkey-error, as data-cancelled, data-duplicate, data-failed and data-expired (Pages/Shared/_PasskeyError).
 
 const messages = {
   cancelled: 'The passkey request was cancelled or timed out. Try again.',
@@ -101,11 +104,11 @@ async function fetchOptions(form) {
   });
 
   if (response.status === 404 || response.status === 409) {
-    throw new Error(messages.expired);
+    throw new Error('expired');
   }
 
   if (!response.ok) {
-    throw new Error(messages.failed);
+    throw new Error('failed');
   }
 
   return withoutNulls(await response.json());
@@ -114,20 +117,20 @@ async function fetchOptions(form) {
 function describe(error, ceremony) {
   if (error instanceof DOMException) {
     if (error.name === 'NotAllowedError' || error.name === 'AbortError') {
-      return messages.cancelled;
+      return 'cancelled';
     }
     if (error.name === 'InvalidStateError' && ceremony === 'create') {
-      return messages.duplicate;
+      return 'duplicate';
     }
-    return messages.failed;
+    return 'failed';
   }
-  return error instanceof Error && Object.values(messages).includes(error.message) ? error.message : messages.failed;
+  return error instanceof Error && Object.hasOwn(messages, error.message) ? error.message : 'failed';
 }
 
-function showError(form, message) {
+function showError(form, reason) {
   const output = form.querySelector('[data-passkey-error]');
   if (output) {
-    output.textContent = message;
+    output.textContent = output.dataset[reason] || messages[reason];
     output.hidden = false;
   }
 }

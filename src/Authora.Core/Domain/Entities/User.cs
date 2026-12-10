@@ -36,6 +36,11 @@ public sealed class User
     /// </summary>
     public const string DeletedEmailDomain = "deleted.invalid";
 
+    /// <summary>
+    ///     Maximum length of the <see cref="Locale"/>, a BCP 47 language tag.
+    /// </summary>
+    public const int LocaleMaxLength = 35;
+
     private readonly List<Role> _roles = [];
 
     private readonly List<Group> _groups = [];
@@ -84,6 +89,13 @@ public sealed class User
     ///     Last Name of the User. Set via <see cref="SetLastName(string)"/>.
     /// </summary>
     public string LastName { get; private set; } = null!;
+
+    /// <summary>
+    ///     The language the User chose for the pages and emails, as a BCP 47 tag such as <c>de</c>, or
+    ///     <see langword="null"/> if they chose none. Released as the <c>locale</c> claim. Set via
+    ///     <see cref="SetLocale(string?)"/>.
+    /// </summary>
+    public string? Locale { get; private set; }
 
     /// <summary>
     ///     Hash of the password of the User, or <see langword="null"/> if the User has none (signed up through an
@@ -259,6 +271,48 @@ public sealed class User
     public void SetLastName(string lastName)
     {
         LastName = ValidateName(lastName, nameof(lastName));
+    }
+
+    /// <summary>
+    ///     Sets the language of the User. Whether Authora offers it is checked by the application.
+    /// </summary>
+    /// <param name="locale">A BCP 47 language tag such as <c>de</c>, or null or empty for none.</param>
+    /// <exception cref="DomainValidationException">Thrown when the value is too long or no language tag.</exception>
+    public void SetLocale(string? locale)
+    {
+        Locale = NormalizeLocale(locale);
+    }
+
+    /// <summary>
+    ///     Checks a language tag as it is stored for a User or a registration: trimmed, and null if empty.
+    /// </summary>
+    /// <param name="locale">A BCP 47 language tag such as <c>de</c>, or null.</param>
+    /// <returns>The trimmed tag, or null.</returns>
+    /// <exception cref="DomainValidationException">Thrown when the value is too long or no language tag.</exception>
+    public static string? NormalizeLocale(string? locale)
+    {
+        var trimmed = locale?.Trim();
+
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+
+        if (trimmed.Length > LocaleMaxLength)
+        {
+            throw new DomainValidationException($"Locale must not be longer than {LocaleMaxLength} characters.", nameof(locale));
+        }
+
+        // Letters, digits and hyphens, starting with a letter, e.g. de or de-AT; no empty subtags.
+        if (!char.IsAsciiLetter(trimmed[0])
+            || trimmed.EndsWith('-')
+            || trimmed.Contains("--", StringComparison.Ordinal)
+            || !trimmed.All(character => char.IsAsciiLetterOrDigit(character) || character == '-'))
+        {
+            throw new DomainValidationException("Locale must be a language tag such as 'de' or 'de-AT'.", nameof(locale));
+        }
+
+        return trimmed;
     }
 
     /// <summary>
@@ -528,6 +582,7 @@ public sealed class User
         EmailVerifiedAt = null;
         FirstName = "Deleted";
         LastName = "User";
+        Locale = null;
         PasswordHash = null;
 
         RotateSecurityStamp();

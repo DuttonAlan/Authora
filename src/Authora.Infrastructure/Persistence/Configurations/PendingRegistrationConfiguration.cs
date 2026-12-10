@@ -56,6 +56,9 @@ public sealed class PendingRegistrationConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.ReturnUrl)
             .HasMaxLength(PendingRegistration.ReturnUrlMaxLength);
 
+        builder.Property(x => x.Locale)
+            .HasMaxLength(User.LocaleMaxLength);
+
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 

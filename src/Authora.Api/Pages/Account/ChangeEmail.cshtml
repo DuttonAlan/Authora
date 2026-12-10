@@ -1,53 +1,53 @@
 @page "/account/email"
 @model Authora.Api.Pages.Account.ChangeEmailModel
 @{
-    ViewData["Title"] = "Change email address";
+    ViewData["Title"] = T["Change email address"];
     ViewData["Shell"] = "account";
 }
 
 @if (Model.Changed)
 {
-    <h1>Email address changed</h1>
-    <p class="success" role="status">From now on, you sign in with <strong>@Model.NewEmail</strong>.</p>
+    <h1>@T["Email address changed"]</h1>
+    <p class="success" role="status">@H["From now on, you sign in with <strong>{0}</strong>.", Model.NewEmail]</p>
     @if (Model.LinkHeldBack)
     {
-        <p>You got too many confirmation links in the last hour, so we did not send another one. Request a new link from your account later.</p>
+        <p>@T["You got too many confirmation links in the last hour, so we did not send another one. Request a new link from your account later."]</p>
     }
     else if (Model.SendsEmail)
     {
-        <p>We sent a link to the new address to confirm it, and a notice of the change to the old one.</p>
+        <p>@T["We sent a link to the new address to confirm it, and a notice of the change to the old one."]</p>
     }
-    <p><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">Back to your account</a></p>
+    <p><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">@T["Back to your account"]</a></p>
 }
 else
 {
-    <h1>Change email address</h1>
-    <p>You sign in with <strong>@Model.SignedInEmail</strong>. After the change, you sign in with the new address, and it needs to be confirmed again.</p>
+    <h1>@T["Change email address"]</h1>
+    <p>@H["You sign in with <strong>{0}</strong>. After the change, you sign in with the new address, and it needs to be confirmed again.", Model.SignedInEmail ?? string.Empty]</p>
 
     @if (Model.ErrorMessage is not null)
     {
-        <p class="error" role="alert">@Model.ErrorMessage</p>
+        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
     }
 
     <form method="post">
-        <label asp-for="NewEmail">New email address</label>
+        <label asp-for="NewEmail">@T["New email address"]</label>
         <input asp-for="NewEmail" type="email" autocomplete="email" maxlength="@Authora.Core.Domain.Entities.User.EmailMaxLength" required autofocus />
 
         @if (Model.ConfirmsWithPassword)
         {
-            <label asp-for="CurrentPassword">Password</label>
+            <label asp-for="CurrentPassword">@T["Password"]</label>
             <input asp-for="CurrentPassword" type="password" autocomplete="current-password" required />
-            <p class="muted hint">Your current password confirms that it is you.</p>
+            <p class="muted hint">@T["Your current password confirms that it is you."]</p>
         }
         else
         {
-            <p class="muted hint">If you signed in a while ago, you are asked to sign in again. Open the link we send to the new address before you sign out: until it is confirmed, you cannot sign in with a code.</p>
+            <p class="muted hint">@T["If you signed in a while ago, you are asked to sign in again. Open the link we send to the new address before you sign out: until it is confirmed, you cannot sign in with a code."]</p>
         }
 
         <div class="actions">
-            <button type="submit" class="primary">Change email address</button>
+            <button type="submit" class="primary">@T["Change email address"]</button>
         </div>
     </form>
 
-    <p class="muted"><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">Cancel</a></p>
+    <p class="muted"><a href="@Authora.Api.Pages.Account.AccountModel.PagePath">@T["Cancel"]</a></p>
 }

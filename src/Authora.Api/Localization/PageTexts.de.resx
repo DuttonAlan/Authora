@@ -1,0 +1,1132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!--
+    The German texts of the pages, see PageTexts.cs. The name of each text is its English version, which is shown when
+    a text has no translation. Keep {0}, {1}, … and the markup, e.g. <strong>, of the English text.
+  -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="6 digits. The code works for {0}, only in this browser. If it does not arrive, check your spam folder." xml:space="preserve">
+    <value>6 Ziffern. Der Code gilt {0}, nur in diesem Browser. Falls er nicht ankommt, prüfen Sie Ihren Spam-Ordner.</value>
+  </data>
+  <data name="&lt;strong&gt;{0}&lt;/strong&gt; asks to sign you out." xml:space="preserve">
+    <value>&lt;strong&gt;{0}&lt;/strong&gt; möchte Sie abmelden.</value>
+  </data>
+  <data name="&lt;strong&gt;{0}&lt;/strong&gt; no longer has access to your account." xml:space="preserve">
+    <value>&lt;strong&gt;{0}&lt;/strong&gt; hat keinen Zugriff mehr auf Ihr Konto.</value>
+  </data>
+  <data name="&lt;strong&gt;{0}&lt;/strong&gt; wants to access your account" xml:space="preserve">
+    <value>&lt;strong&gt;{0}&lt;/strong&gt; möchte auf Ihr Konto zugreifen</value>
+  </data>
+  <data name="A passkey on your phone, computer or a security key cannot be phished." xml:space="preserve">
+    <value>Ein Passkey auf Ihrem Smartphone, Computer oder Sicherheitsschlüssel kann nicht gephisht werden.</value>
+  </data>
+  <data name="A second step after your password keeps your account safe even if someone learns the password." xml:space="preserve">
+    <value>Ein zweiter Schritt nach dem Passwort schützt Ihr Konto, auch wenn jemand das Passwort erfährt.</value>
+  </data>
+  <data name="Access of {0}" xml:space="preserve">
+    <value>Zugriff von {0}</value>
+  </data>
+  <data name="Account" xml:space="preserve">
+    <value>Konto</value>
+  </data>
+  <data name="Account not linked" xml:space="preserve">
+    <value>Konto nicht verknüpft</value>
+  </data>
+  <data name="Active" xml:space="preserve">
+    <value>Aktiv</value>
+  </data>
+  <data name="Add a passkey" xml:space="preserve">
+    <value>Passkey hinzufügen</value>
+  </data>
+  <data name="Added {0}, last used {1}." xml:space="preserve">
+    <value>Hinzugefügt am {0}, zuletzt verwendet am {1}.</value>
+  </data>
+  <data name="Added {0}, not used yet." xml:space="preserve">
+    <value>Hinzugefügt am {0}, noch nicht verwendet.</value>
+  </data>
+  <data name="Added {0}." xml:space="preserve">
+    <value>Hinzugefügt am {0}.</value>
+  </data>
+  <data name="After your password, a passkey confirms it is you with your fingerprint, face, screen lock or a security key." xml:space="preserve">
+    <value>Nach Ihrem Passwort bestätigt ein Passkey mit Fingerabdruck, Gesicht, Bildschirmsperre oder einem Sicherheitsschlüssel, dass Sie es sind.</value>
+  </data>
+  <data name="Afterwards you are signed out everywhere else." xml:space="preserve">
+    <value>Danach sind Sie überall sonst abgemeldet.</value>
+  </data>
+  <data name="Afterwards you are signed out everywhere." xml:space="preserve">
+    <value>Danach sind Sie überall abgemeldet.</value>
+  </data>
+  <data name="Allow" xml:space="preserve">
+    <value>Zulassen</value>
+  </data>
+  <data name="Allowed on {0}" xml:space="preserve">
+    <value>Zugelassen am {0}</value>
+  </data>
+  <data name="Almost done" xml:space="preserve">
+    <value>Fast geschafft</value>
+  </data>
+  <data name="Already have an account?" xml:space="preserve">
+    <value>Sie haben bereits ein Konto?</value>
+  </data>
+  <data name="Already set your password?" xml:space="preserve">
+    <value>Passwort bereits gewählt?</value>
+  </data>
+  <data name="Also delete the entry from the app." xml:space="preserve">
+    <value>Löschen Sie auch den Eintrag in der App.</value>
+  </data>
+  <data name="An account with this email address exists already. Sign in with it instead." xml:space="preserve">
+    <value>Ein Konto mit dieser E-Mail-Adresse existiert bereits. Melden Sie sich stattdessen damit an.</value>
+  </data>
+  <data name="An account with this email already exists. Sign in to link it." xml:space="preserve">
+    <value>Ein Konto mit dieser E-Mail-Adresse existiert bereits. Melden Sie sich an, um es zu verknüpfen.</value>
+  </data>
+  <data name="An application asks to sign you out." xml:space="preserve">
+    <value>Eine Anwendung möchte Sie abmelden.</value>
+  </data>
+  <data name="An authenticator app is already set up. To use another one, remove it first, then set up the new one." xml:space="preserve">
+    <value>Eine Authenticator-App ist bereits eingerichtet. Um eine andere zu verwenden, entfernen Sie zuerst diese und richten dann die neue ein.</value>
+  </data>
+  <data name="Applications with access" xml:space="preserve">
+    <value>Anwendungen mit Zugriff</value>
+  </data>
+  <data name="Applications you allowed to access your account." xml:space="preserve">
+    <value>Anwendungen, denen Sie Zugriff auf Ihr Konto erlaubt haben.</value>
+  </data>
+  <data name="Applications you sign in to can now rely on it." xml:space="preserve">
+    <value>Anwendungen, bei denen Sie sich anmelden, können sich jetzt darauf verlassen.</value>
+  </data>
+  <data name="Ask your administrator for a new invitation, or &lt;a href=&quot;{0}&quot;&gt;request a link to set a password&lt;/a&gt;." xml:space="preserve">
+    <value>Bitten Sie Ihren Administrator um eine neue Einladung, oder &lt;a href="{0}"&gt;fordern Sie einen Link zum Setzen eines Passworts an&lt;/a&gt;.</value>
+  </data>
+  <data name="Ask your administrator for a new invitation." xml:space="preserve">
+    <value>Bitten Sie Ihren Administrator um eine neue Einladung.</value>
+  </data>
+  <data name="Ask your administrator for a new link." xml:space="preserve">
+    <value>Bitten Sie Ihren Administrator um einen neuen Link.</value>
+  </data>
+  <data name="Authenticator app" xml:space="preserve">
+    <value>Authenticator-App</value>
+  </data>
+  <data name="Authenticator app removed" xml:space="preserve">
+    <value>Authenticator-App entfernt</value>
+  </data>
+  <data name="Authenticator app set up" xml:space="preserve">
+    <value>Authenticator-App eingerichtet</value>
+  </data>
+  <data name="Authorization error" xml:space="preserve">
+    <value>Fehler bei der Autorisierung</value>
+  </data>
+  <data name="Authorize access" xml:space="preserve">
+    <value>Zugriff erlauben</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Zurück</value>
+  </data>
+  <data name="Back to sign in" xml:space="preserve">
+    <value>Zurück zur Anmeldung</value>
+  </data>
+  <data name="Back to sign-in" xml:space="preserve">
+    <value>Zurück zur Anmeldung</value>
+  </data>
+  <data name="Back to your account" xml:space="preserve">
+    <value>Zurück zu Ihrem Konto</value>
+  </data>
+  <data name="Before you decide, read the application's &lt;a href=&quot;{0}&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;privacy policy&lt;/a&gt; and &lt;a href=&quot;{1}&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;terms of service&lt;/a&gt;." xml:space="preserve">
+    <value>Bevor Sie entscheiden, lesen Sie die &lt;a href="{0}" target="_blank" rel="noopener noreferrer"&gt;Datenschutzerklärung&lt;/a&gt; und die &lt;a href="{1}" target="_blank" rel="noopener noreferrer"&gt;Nutzungsbedingungen&lt;/a&gt; der Anwendung.</value>
+  </data>
+  <data name="Before you decide, read the application's &lt;a href=&quot;{0}&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;privacy policy&lt;/a&gt;." xml:space="preserve">
+    <value>Bevor Sie entscheiden, lesen Sie die &lt;a href="{0}" target="_blank" rel="noopener noreferrer"&gt;Datenschutzerklärung&lt;/a&gt; der Anwendung.</value>
+  </data>
+  <data name="Before you decide, read the application's &lt;a href=&quot;{0}&quot; target=&quot;_blank&quot; rel=&quot;noopener noreferrer&quot;&gt;terms of service&lt;/a&gt;." xml:space="preserve">
+    <value>Bevor Sie entscheiden, lesen Sie die &lt;a href="{0}" target="_blank" rel="noopener noreferrer"&gt;Nutzungsbedingungen&lt;/a&gt; der Anwendung.</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="Cannot scan it? Enter this key in the app, as a time-based key:" xml:space="preserve">
+    <value>Scannen klappt nicht? Geben Sie diesen Schlüssel in der App als zeitbasierten Schlüssel ein:</value>
+  </data>
+  <data name="Change email" xml:space="preserve">
+    <value>E-Mail ändern</value>
+  </data>
+  <data name="Change email address" xml:space="preserve">
+    <value>E-Mail-Adresse ändern</value>
+  </data>
+  <data name="Change password" xml:space="preserve">
+    <value>Passwort ändern</value>
+  </data>
+  <data name="Changing it signs you out everywhere else." xml:space="preserve">
+    <value>Eine Änderung meldet Sie überall sonst ab.</value>
+  </data>
+  <data name="Check your email. We sent a message to this address with the next step." xml:space="preserve">
+    <value>Prüfen Sie Ihre E-Mails. Wir haben eine Nachricht mit dem nächsten Schritt an diese Adresse gesendet.</value>
+  </data>
+  <data name="Choose a new password" xml:space="preserve">
+    <value>Neues Passwort wählen</value>
+  </data>
+  <data name="Choose a password for &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Wählen Sie ein Passwort für &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="Choose how to continue." xml:space="preserve">
+    <value>Wählen Sie, wie Sie fortfahren möchten.</value>
+  </data>
+  <data name="Code" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="Code by email" xml:space="preserve">
+    <value>Code per E-Mail</value>
+  </data>
+  <data name="Code from the app" xml:space="preserve">
+    <value>Code aus der App</value>
+  </data>
+  <data name="Confirm email address" xml:space="preserve">
+    <value>E-Mail-Adresse bestätigen</value>
+  </data>
+  <data name="Confirm it is you with another factor. You are signed in as &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Bestätigen Sie mit einem weiteren Faktor, dass Sie es sind. Sie sind angemeldet als &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="Confirm that you receive email at this address." xml:space="preserve">
+    <value>Bestätigen Sie, dass Sie unter dieser Adresse E-Mails empfangen.</value>
+  </data>
+  <data name="Confirm with second factor" xml:space="preserve">
+    <value>Mit zweitem Faktor bestätigen</value>
+  </data>
+  <data name="Confirm your email address" xml:space="preserve">
+    <value>Bestätigen Sie Ihre E-Mail-Adresse</value>
+  </data>
+  <data name="Confirmed" xml:space="preserve">
+    <value>Bestätigt</value>
+  </data>
+  <data name="Confirmed on {0}." xml:space="preserve">
+    <value>Bestätigt am {0}.</value>
+  </data>
+  <data name="Connected applications" xml:space="preserve">
+    <value>Verbundene Anwendungen</value>
+  </data>
+  <data name="Connected apps" xml:space="preserve">
+    <value>Verbundene Apps</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Weiter</value>
+  </data>
+  <data name="Continue as {0} and set up how you sign in." xml:space="preserve">
+    <value>Fahren Sie als {0} fort und richten Sie ein, wie Sie sich anmelden.</value>
+  </data>
+  <data name="Continue to" xml:space="preserve">
+    <value>Weiter zu</value>
+  </data>
+  <data name="Continue without a password" xml:space="preserve">
+    <value>Ohne Passwort fortfahren</value>
+  </data>
+  <data name="Create account" xml:space="preserve">
+    <value>Konto anlegen</value>
+  </data>
+  <data name="Create an account" xml:space="preserve">
+    <value>Konto anlegen</value>
+  </data>
+  <data name="Create the account &lt;strong&gt;{0}&lt;/strong&gt;. You sign in without a password, with a code sent to this address or a passkey." xml:space="preserve">
+    <value>Legen Sie das Konto &lt;strong&gt;{0}&lt;/strong&gt; an. Sie melden sich ohne Passwort an, mit einem Code an diese Adresse oder einem Passkey.</value>
+  </data>
+  <data name="Create your account" xml:space="preserve">
+    <value>Konto anlegen</value>
+  </data>
+  <data name="Current password" xml:space="preserve">
+    <value>Aktuelles Passwort</value>
+  </data>
+  <data name="Deny" xml:space="preserve">
+    <value>Ablehnen</value>
+  </data>
+  <data name="Do you want to sign out of {0}?" xml:space="preserve">
+    <value>Möchten Sie sich von {0} abmelden?</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>Fertig</value>
+  </data>
+  <data name="Each code works once instead of your authenticator app or passkey. Save them somewhere safe, e.g. in your password manager: they are not shown again." xml:space="preserve">
+    <value>Jeder Code funktioniert einmal anstelle Ihrer Authenticator-App oder Ihres Passkeys. Bewahren Sie die Codes sicher auf, z. B. in Ihrem Passwort-Manager: Sie werden nicht noch einmal angezeigt.</value>
+  </data>
+  <data name="Each works once. Save them somewhere safe, e.g. in your password manager: they are not shown again." xml:space="preserve">
+    <value>Jeder funktioniert einmal. Bewahren Sie sie sicher auf, z. B. in Ihrem Passwort-Manager: Sie werden nicht noch einmal angezeigt.</value>
+  </data>
+  <data name="Email" xml:space="preserve">
+    <value>E-Mail</value>
+  </data>
+  <data name="Email address" xml:space="preserve">
+    <value>E-Mail-Adresse</value>
+  </data>
+  <data name="Email address changed" xml:space="preserve">
+    <value>E-Mail-Adresse geändert</value>
+  </data>
+  <data name="Email address confirmed" xml:space="preserve">
+    <value>E-Mail-Adresse bestätigt</value>
+  </data>
+  <data name="Email is not valid." xml:space="preserve">
+    <value>Die E-Mail-Adresse ist ungültig.</value>
+  </data>
+  <data name="Email me a code" xml:space="preserve">
+    <value>Code per E-Mail senden</value>
+  </data>
+  <data name="Email must not be longer than 254 characters." xml:space="preserve">
+    <value>Die E-Mail-Adresse darf höchstens 254 Zeichen lang sein.</value>
+  </data>
+  <data name="Emails of the domain deleted.invalid are reserved." xml:space="preserve">
+    <value>E-Mail-Adressen der Domain deleted.invalid sind reserviert.</value>
+  </data>
+  <data name="Enter a code instead." xml:space="preserve">
+    <value>Geben Sie stattdessen einen Code ein.</value>
+  </data>
+  <data name="Enter a code of your authenticator app or a recovery code." xml:space="preserve">
+    <value>Geben Sie einen Code Ihrer Authenticator-App oder einen Wiederherstellungscode ein.</value>
+  </data>
+  <data name="Enter a new password." xml:space="preserve">
+    <value>Geben Sie ein neues Passwort ein.</value>
+  </data>
+  <data name="Enter a password." xml:space="preserve">
+    <value>Geben Sie ein Passwort ein.</value>
+  </data>
+  <data name="Enter a valid email address." xml:space="preserve">
+    <value>Geben Sie eine gültige E-Mail-Adresse ein.</value>
+  </data>
+  <data name="Enter the code" xml:space="preserve">
+    <value>Code eingeben</value>
+  </data>
+  <data name="Enter the code of your &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Geben Sie den Code Ihrer &lt;strong&gt;{0}&lt;/strong&gt; ein.</value>
+  </data>
+  <data name="Enter the code the app shows." xml:space="preserve">
+    <value>Geben Sie den Code ein, den die App anzeigt.</value>
+  </data>
+  <data name="Enter the code." xml:space="preserve">
+    <value>Geben Sie den Code ein.</value>
+  </data>
+  <data name="Enter the email address of your account. We send you a link to choose a new password." xml:space="preserve">
+    <value>Geben Sie die E-Mail-Adresse Ihres Kontos ein. Wir senden Ihnen einen Link, um ein neues Passwort zu wählen.</value>
+  </data>
+  <data name="Enter the new email address." xml:space="preserve">
+    <value>Geben Sie die neue E-Mail-Adresse ein.</value>
+  </data>
+  <data name="Enter your current password." xml:space="preserve">
+    <value>Geben Sie Ihr aktuelles Passwort ein.</value>
+  </data>
+  <data name="Enter your email address and name. We send you a link to confirm the address and create your account." xml:space="preserve">
+    <value>Geben Sie Ihre E-Mail-Adresse und Ihren Namen ein. Wir senden Ihnen einen Link, um die Adresse zu bestätigen und Ihr Konto anzulegen.</value>
+  </data>
+  <data name="Enter your email address." xml:space="preserve">
+    <value>Geben Sie Ihre E-Mail-Adresse ein.</value>
+  </data>
+  <data name="Enter your email and password to continue." xml:space="preserve">
+    <value>Geben Sie Ihre E-Mail-Adresse und Ihr Passwort ein, um fortzufahren.</value>
+  </data>
+  <data name="Enter your email to get a code." xml:space="preserve">
+    <value>Geben Sie Ihre E-Mail-Adresse ein, um einen Code zu erhalten.</value>
+  </data>
+  <data name="Enter your first name." xml:space="preserve">
+    <value>Geben Sie Ihren Vornamen ein.</value>
+  </data>
+  <data name="Enter your last name." xml:space="preserve">
+    <value>Geben Sie Ihren Nachnamen ein.</value>
+  </data>
+  <data name="Enter your password." xml:space="preserve">
+    <value>Geben Sie Ihr Passwort ein.</value>
+  </data>
+  <data name="First name" xml:space="preserve">
+    <value>Vorname</value>
+  </data>
+  <data name="Forgot password" xml:space="preserve">
+    <value>Passwort vergessen</value>
+  </data>
+  <data name="Forgot password?" xml:space="preserve">
+    <value>Passwort vergessen?</value>
+  </data>
+  <data name="From now on, you enter a code of the app after your password." xml:space="preserve">
+    <value>Ab jetzt geben Sie nach Ihrem Passwort einen Code der App ein.</value>
+  </data>
+  <data name="From now on, you sign in with &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Ab jetzt melden Sie sich mit &lt;strong&gt;{0}&lt;/strong&gt; an.</value>
+  </data>
+  <data name="Generate new codes" xml:space="preserve">
+    <value>Neue Codes erzeugen</value>
+  </data>
+  <data name="Generate new codes when only a few are left or someone may have seen them. The previous codes then stop working." xml:space="preserve">
+    <value>Erzeugen Sie neue Codes, wenn nur noch wenige übrig sind oder jemand sie gesehen haben könnte. Die bisherigen Codes funktionieren dann nicht mehr.</value>
+  </data>
+  <data name="Go to sign-in" xml:space="preserve">
+    <value>Zur Anmeldung</value>
+  </data>
+  <data name="Help" xml:space="preserve">
+    <value>Hilfe</value>
+  </data>
+  <data name="How you prove it is you before the second step." xml:space="preserve">
+    <value>Wie Sie vor dem zweiten Schritt nachweisen, dass Sie es sind.</value>
+  </data>
+  <data name="How you sign in and keep your account safe. Signed in as &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Wie Sie sich anmelden und Ihr Konto schützen. Angemeldet als &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="If an account with this email address can sign in with a code, we sent one to it." xml:space="preserve">
+    <value>Falls sich ein Konto mit dieser E-Mail-Adresse mit einem Code anmelden kann, haben wir ihm einen gesendet.</value>
+  </data>
+  <data name="If an account with this email address exists, we sent it a link to choose a new password." xml:space="preserve">
+    <value>Falls ein Konto mit dieser E-Mail-Adresse existiert, haben wir ihm einen Link gesendet, um ein neues Passwort zu wählen.</value>
+  </data>
+  <data name="If the address is new, the email has a link to create your account. It works for {0} and only once. If you already have an account, the email says how to sign in." xml:space="preserve">
+    <value>Ist die Adresse neu, enthält die E-Mail einen Link, um Ihr Konto anzulegen. Er gilt {0} und nur einmal. Haben Sie bereits ein Konto, steht in der E-Mail, wie Sie sich anmelden.</value>
+  </data>
+  <data name="If you allow it, the application can:" xml:space="preserve">
+    <value>Wenn Sie es zulassen, kann die Anwendung:</value>
+  </data>
+  <data name="If you lose your passkeys, one of these recovery codes replaces them in the second step." xml:space="preserve">
+    <value>Falls Sie Ihre Passkeys verlieren, ersetzt einer dieser Wiederherstellungscodes sie im zweiten Schritt.</value>
+  </data>
+  <data name="If you lose your passkeys, sign in with one of these recovery codes instead." xml:space="preserve">
+    <value>Falls Sie Ihre Passkeys verlieren, melden Sie sich stattdessen mit einem dieser Wiederherstellungscodes an.</value>
+  </data>
+  <data name="If you lose your phone, sign in with one of these recovery codes instead. Each works once. Save them somewhere safe, e.g. in your password manager: they are not shown again." xml:space="preserve">
+    <value>Falls Sie Ihr Smartphone verlieren, melden Sie sich stattdessen mit einem dieser Wiederherstellungscodes an. Jeder funktioniert einmal. Bewahren Sie sie sicher auf, z. B. in Ihrem Passwort-Manager: Sie werden nicht noch einmal angezeigt.</value>
+  </data>
+  <data name="If you signed in a while ago, you are asked to sign in again. Open the link we send to the new address before you sign out: until it is confirmed, you cannot sign in with a code." xml:space="preserve">
+    <value>Wenn Ihre Anmeldung schon länger zurückliegt, werden Sie gebeten, sich erneut anzumelden. Öffnen Sie den Link, den wir an die neue Adresse senden, bevor Sie sich abmelden: Bis sie bestätigt ist, können Sie sich nicht mit einem Code anmelden.</value>
+  </data>
+  <data name="It only works on this site, so it cannot be phished." xml:space="preserve">
+    <value>Er funktioniert nur auf dieser Website und kann daher nicht gephisht werden.</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="Last name" xml:space="preserve">
+    <value>Nachname</value>
+  </data>
+  <data name="Link an account" xml:space="preserve">
+    <value>Konto verknüpfen</value>
+  </data>
+  <data name="Link your account" xml:space="preserve">
+    <value>Konto verknüpfen</value>
+  </data>
+  <data name="Link {0}" xml:space="preserve">
+    <value>{0} verknüpfen</value>
+  </data>
+  <data name="Linked account" xml:space="preserve">
+    <value>Verknüpftes Konto</value>
+  </data>
+  <data name="Linked accounts" xml:space="preserve">
+    <value>Verknüpfte Konten</value>
+  </data>
+  <data name="Linked {0}, last used {1}." xml:space="preserve">
+    <value>Verknüpft am {0}, zuletzt verwendet am {1}.</value>
+  </data>
+  <data name="Linked {0}, not used yet." xml:space="preserve">
+    <value>Verknüpft am {0}, noch nicht verwendet.</value>
+  </data>
+  <data name="Lost your passkey? Enter one of your &lt;strong&gt;recovery codes&lt;/strong&gt; instead." xml:space="preserve">
+    <value>Passkey verloren? Geben Sie stattdessen einen Ihrer &lt;strong&gt;Wiederherstellungscodes&lt;/strong&gt; ein.</value>
+  </data>
+  <data name="Lost your phone? Enter one of your recovery codes instead." xml:space="preserve">
+    <value>Smartphone verloren? Geben Sie stattdessen einen Ihrer Wiederherstellungscodes ein.</value>
+  </data>
+  <data name="Manage linked accounts" xml:space="preserve">
+    <value>Verknüpfte Konten verwalten</value>
+  </data>
+  <data name="Manage passkeys" xml:space="preserve">
+    <value>Passkeys verwalten</value>
+  </data>
+  <data name="Member since" xml:space="preserve">
+    <value>Mitglied seit</value>
+  </data>
+  <data name="Name must not be longer than 50 characters." xml:space="preserve">
+    <value>Der Name darf höchstens 50 Zeichen lang sein.</value>
+  </data>
+  <data name="Name of the new passkey" xml:space="preserve">
+    <value>Name des neuen Passkeys</value>
+  </data>
+  <data name="New email address" xml:space="preserve">
+    <value>Neue E-Mail-Adresse</value>
+  </data>
+  <data name="New here?" xml:space="preserve">
+    <value>Neu hier?</value>
+  </data>
+  <data name="New name for {0}" xml:space="preserve">
+    <value>Neuer Name für {0}</value>
+  </data>
+  <data name="New password" xml:space="preserve">
+    <value>Neues Passwort</value>
+  </data>
+  <data name="No accounts are linked." xml:space="preserve">
+    <value>Es sind keine Konten verknüpft.</value>
+  </data>
+  <data name="No authenticator app is set up." xml:space="preserve">
+    <value>Es ist keine Authenticator-App eingerichtet.</value>
+  </data>
+  <data name="No email? Check the address and your spam folder." xml:space="preserve">
+    <value>Keine E-Mail erhalten? Prüfen Sie die Adresse und Ihren Spam-Ordner.</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="Not confirmed" xml:space="preserve">
+    <value>Nicht bestätigt</value>
+  </data>
+  <data name="Not confirmed yet." xml:space="preserve">
+    <value>Noch nicht bestätigt.</value>
+  </data>
+  <data name="Not set up" xml:space="preserve">
+    <value>Nicht eingerichtet</value>
+  </data>
+  <data name="Not you?" xml:space="preserve">
+    <value>Nicht Sie?</value>
+  </data>
+  <data name="Nothing to confirm" xml:space="preserve">
+    <value>Nichts zu bestätigen</value>
+  </data>
+  <data name="Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="On" xml:space="preserve">
+    <value>An</value>
+  </data>
+  <data name="On since {0}. You enter a code of the app after your password." xml:space="preserve">
+    <value>An seit {0}. Sie geben nach Ihrem Passwort einen Code der App ein.</value>
+  </data>
+  <data name="Open the link in the email to &lt;strong&gt;{0}&lt;/strong&gt;. It works for {1} and only once. If no email arrives, check your spam folder." xml:space="preserve">
+    <value>Öffnen Sie den Link in der E-Mail an &lt;strong&gt;{0}&lt;/strong&gt;. Er gilt {1} und nur einmal. Falls keine E-Mail ankommt, prüfen Sie Ihren Spam-Ordner.</value>
+  </data>
+  <data name="Or continue without a password, and set up how you sign in." xml:space="preserve">
+    <value>Oder fahren Sie ohne Passwort fort und richten Sie ein, wie Sie sich anmelden.</value>
+  </data>
+  <data name="Or enter the code of your &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Oder geben Sie den Code Ihrer &lt;strong&gt;{0}&lt;/strong&gt; ein.</value>
+  </data>
+  <data name="Or verify with" xml:space="preserve">
+    <value>Oder bestätigen mit</value>
+  </data>
+  <data name="Passkey" xml:space="preserve">
+    <value>Passkey</value>
+  </data>
+  <data name="Passkey &quot;{0}&quot; added. You can sign in with it from now on." xml:space="preserve">
+    <value>Passkey „{0}“ hinzugefügt. Ab jetzt können Sie sich damit anmelden.</value>
+  </data>
+  <data name="Passkey &quot;{0}&quot; added. You can use it after your password from now on." xml:space="preserve">
+    <value>Passkey „{0}“ hinzugefügt. Ab jetzt können Sie ihn nach Ihrem Passwort verwenden.</value>
+  </data>
+  <data name="Passkey removed. You were signed out everywhere else." xml:space="preserve">
+    <value>Passkey entfernt. Sie wurden überall sonst abgemeldet.</value>
+  </data>
+  <data name="Passkey renamed." xml:space="preserve">
+    <value>Passkey umbenannt.</value>
+  </data>
+  <data name="Passkeys" xml:space="preserve">
+    <value>Passkeys</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Passwort</value>
+  </data>
+  <data name="Password changed" xml:space="preserve">
+    <value>Passwort geändert</value>
+  </data>
+  <data name="Password set" xml:space="preserve">
+    <value>Passwort gesetzt</value>
+  </data>
+  <data name="Personal information" xml:space="preserve">
+    <value>Persönliche Angaben</value>
+  </data>
+  <data name="Powered by" xml:space="preserve">
+    <value>Bereitgestellt von</value>
+  </data>
+  <data name="Privacy" xml:space="preserve">
+    <value>Datenschutz</value>
+  </data>
+  <data name="Privacy policy" xml:space="preserve">
+    <value>Datenschutzerklärung</value>
+  </data>
+  <data name="Protect your account with a code from your phone in addition to your password." xml:space="preserve">
+    <value>Schützen Sie Ihr Konto zusätzlich zu Ihrem Passwort mit einem Code von Ihrem Smartphone.</value>
+  </data>
+  <data name="Protected" xml:space="preserve">
+    <value>Geschützt</value>
+  </data>
+  <data name="QR code with the secret for your authenticator app" xml:space="preserve">
+    <value>QR-Code mit dem Geheimnis für Ihre Authenticator-App</value>
+  </data>
+  <data name="Recovery code" xml:space="preserve">
+    <value>Wiederherstellungscode</value>
+  </data>
+  <data name="Recovery codes" xml:space="preserve">
+    <value>Wiederherstellungscodes</value>
+  </data>
+  <data name="Recovery codes stand in for an authenticator app or a passkey. Set one up first; you then get your recovery codes." xml:space="preserve">
+    <value>Wiederherstellungscodes ersetzen eine Authenticator-App oder einen Passkey. Richten Sie zuerst eines davon ein; dann erhalten Sie Ihre Wiederherstellungscodes.</value>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="Remove access" xml:space="preserve">
+    <value>Zugriff entziehen</value>
+  </data>
+  <data name="Remove access of {0}" xml:space="preserve">
+    <value>Zugriff von {0} entziehen</value>
+  </data>
+  <data name="Remove authenticator app" xml:space="preserve">
+    <value>Authenticator-App entfernen</value>
+  </data>
+  <data name="Removing a passkey signs you out everywhere else. Also delete it from your device or password manager." xml:space="preserve">
+    <value>Das Entfernen eines Passkeys meldet Sie überall sonst ab. Löschen Sie ihn auch von Ihrem Gerät oder aus Ihrem Passwort-Manager.</value>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Umbenennen</value>
+  </data>
+  <data name="Repeat the new password" xml:space="preserve">
+    <value>Neues Passwort wiederholen</value>
+  </data>
+  <data name="Repeat the password" xml:space="preserve">
+    <value>Passwort wiederholen</value>
+  </data>
+  <data name="Request a new link" xml:space="preserve">
+    <value>Neuen Link anfordern</value>
+  </data>
+  <data name="Review access" xml:space="preserve">
+    <value>Zugriffe prüfen</value>
+  </data>
+  <data name="Same as the browser" xml:space="preserve">
+    <value>Wie im Browser</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="Scan this QR code with an authenticator app, e.g. the one of your password manager." xml:space="preserve">
+    <value>Scannen Sie diesen QR-Code mit einer Authenticator-App, z. B. der Ihres Passwort-Managers.</value>
+  </data>
+  <data name="Security" xml:space="preserve">
+    <value>Sicherheit</value>
+  </data>
+  <data name="Security settings" xml:space="preserve">
+    <value>Sicherheitseinstellungen</value>
+  </data>
+  <data name="Send a new link" xml:space="preserve">
+    <value>Neuen Link senden</value>
+  </data>
+  <data name="Send code" xml:space="preserve">
+    <value>Code senden</value>
+  </data>
+  <data name="Send link" xml:space="preserve">
+    <value>Link senden</value>
+  </data>
+  <data name="Set" xml:space="preserve">
+    <value>Gesetzt</value>
+  </data>
+  <data name="Set a password" xml:space="preserve">
+    <value>Passwort festlegen</value>
+  </data>
+  <data name="Set password" xml:space="preserve">
+    <value>Passwort festlegen</value>
+  </data>
+  <data name="Set up an authenticator app" xml:space="preserve">
+    <value>Authenticator-App einrichten</value>
+  </data>
+  <data name="Set up an authenticator app below, or &lt;a href=&quot;{0}&quot;&gt;add a passkey&lt;/a&gt; instead." xml:space="preserve">
+    <value>Richten Sie unten eine Authenticator-App ein, oder &lt;a href="{0}"&gt;fügen Sie stattdessen einen Passkey hinzu&lt;/a&gt;.</value>
+  </data>
+  <data name="Set up your account" xml:space="preserve">
+    <value>Richten Sie Ihr Konto ein</value>
+  </data>
+  <data name="Sign in" xml:space="preserve">
+    <value>Anmelden</value>
+  </data>
+  <data name="Sign in again" xml:space="preserve">
+    <value>Erneut anmelden</value>
+  </data>
+  <data name="Sign in as usual, including two-step verification if you set it up. Your {0} account is then linked, and you can sign in with it from now on." xml:space="preserve">
+    <value>Melden Sie sich wie gewohnt an, einschließlich der Bestätigung in zwei Schritten, falls Sie sie eingerichtet haben. Ihr {0}-Konto wird dann verknüpft, und Sie können sich ab jetzt damit anmelden.</value>
+  </data>
+  <data name="Sign in to link it" xml:space="preserve">
+    <value>Anmelden, um es zu verknüpfen</value>
+  </data>
+  <data name="Sign in with a code sent to your confirmed email address." xml:space="preserve">
+    <value>Melden Sie sich mit einem Code an, der an Ihre bestätigte E-Mail-Adresse gesendet wird.</value>
+  </data>
+  <data name="Sign in with a passkey" xml:space="preserve">
+    <value>Mit einem Passkey anmelden</value>
+  </data>
+  <data name="Sign in with a passkey alone. It counts as both steps." xml:space="preserve">
+    <value>Melden Sie sich allein mit einem Passkey an. Er zählt als beide Schritte.</value>
+  </data>
+  <data name="Sign in with a passkey instead of a password, or use it as the second step. It confirms it is you with your fingerprint, face, screen lock or a security key." xml:space="preserve">
+    <value>Melden Sie sich mit einem Passkey statt mit einem Passwort an, oder verwenden Sie ihn als zweiten Schritt. Er bestätigt mit Fingerabdruck, Gesicht, Bildschirmsperre oder einem Sicherheitsschlüssel, dass Sie es sind.</value>
+  </data>
+  <data name="Sign in with an account at another provider." xml:space="preserve">
+    <value>Melden Sie sich mit einem Konto bei einem anderen Anbieter an.</value>
+  </data>
+  <data name="Sign in with an account you already have at another provider instead of your password. Your two-step verification still applies." xml:space="preserve">
+    <value>Melden Sie sich statt mit Ihrem Passwort mit einem Konto an, das Sie bereits bei einem anderen Anbieter haben. Ihre Bestätigung in zwei Schritten gilt weiterhin.</value>
+  </data>
+  <data name="Sign in with one if you lose your phone or passkey." xml:space="preserve">
+    <value>Melden Sie sich mit einem an, falls Sie Ihr Smartphone oder Ihren Passkey verlieren.</value>
+  </data>
+  <data name="Sign in with {0}" xml:space="preserve">
+    <value>Mit {0} anmelden</value>
+  </data>
+  <data name="Sign in with {0}." xml:space="preserve">
+    <value>Melden Sie sich mit {0} an.</value>
+  </data>
+  <data name="Sign out" xml:space="preserve">
+    <value>Abmelden</value>
+  </data>
+  <data name="Sign out of {0}?" xml:space="preserve">
+    <value>Von {0} abmelden?</value>
+  </data>
+  <data name="Sign-in with a password is turned off." xml:space="preserve">
+    <value>Die Anmeldung mit Passwort ist ausgeschaltet.</value>
+  </data>
+  <data name="Sign-in with it is turned off." xml:space="preserve">
+    <value>Die Anmeldung damit ist ausgeschaltet.</value>
+  </data>
+  <data name="Sign-in with {0} is not possible for this account." xml:space="preserve">
+    <value>Die Anmeldung mit {0} ist für dieses Konto nicht möglich.</value>
+  </data>
+  <data name="Sign-out error" xml:space="preserve">
+    <value>Fehler bei der Abmeldung</value>
+  </data>
+  <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Angemeldet als &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="Signed in as &lt;strong&gt;{0}&lt;/strong&gt;. Signing out ends your session at {1}, so every application asks you to sign in again." xml:space="preserve">
+    <value>Angemeldet als &lt;strong&gt;{0}&lt;/strong&gt;. Die Abmeldung beendet Ihre Sitzung bei {1}, sodass jede Anwendung Sie erneut zur Anmeldung auffordert.</value>
+  </data>
+  <data name="Signed in on {0} with {1}." xml:space="preserve">
+    <value>Angemeldet am {0} mit {1}.</value>
+  </data>
+  <data name="Signing in" xml:space="preserve">
+    <value>Anmeldung</value>
+  </data>
+  <data name="Signing in no longer asks for a code of the app. Your recovery codes only keep working if you have a passkey." xml:space="preserve">
+    <value>Bei der Anmeldung wird kein Code der App mehr abgefragt. Ihre Wiederherstellungscodes funktionieren nur weiter, wenn Sie einen Passkey haben.</value>
+  </data>
+  <data name="Signing in with a code is turned off." xml:space="preserve">
+    <value>Die Anmeldung mit einem Code ist ausgeschaltet.</value>
+  </data>
+  <data name="Something changed at the same time, so nothing was saved. Please try again." xml:space="preserve">
+    <value>Gleichzeitig hat sich etwas geändert, deshalb wurde nichts gespeichert. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Start over" xml:space="preserve">
+    <value>Neu beginnen</value>
+  </data>
+  <data name="Stay signed in" xml:space="preserve">
+    <value>Angemeldet bleiben</value>
+  </data>
+  <data name="Stored on one device." xml:space="preserve">
+    <value>Auf einem Gerät gespeichert.</value>
+  </data>
+  <data name="Synced across your devices." xml:space="preserve">
+    <value>Über Ihre Geräte synchronisiert.</value>
+  </data>
+  <data name="Terms" xml:space="preserve">
+    <value>Nutzungsbedingungen</value>
+  </data>
+  <data name="Terms of service" xml:space="preserve">
+    <value>Nutzungsbedingungen</value>
+  </data>
+  <data name="The account could not be linked. Please sign in with it again." xml:space="preserve">
+    <value>Das Konto konnte nicht verknüpft werden. Bitte melden Sie sich erneut damit an.</value>
+  </data>
+  <data name="The account was linked. You can now sign in with it." xml:space="preserve">
+    <value>Das Konto wurde verknüpft. Sie können sich jetzt damit anmelden.</value>
+  </data>
+  <data name="The account was unlinked. It can no longer be used to sign in." xml:space="preserve">
+    <value>Die Verknüpfung des Kontos wurde aufgehoben. Es kann nicht mehr zur Anmeldung verwendet werden.</value>
+  </data>
+  <data name="The application asks you to sign in again. You are signed in as &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Die Anwendung bittet Sie, sich erneut anzumelden. Sie sind angemeldet als &lt;strong&gt;{0}&lt;/strong&gt;.</value>
+  </data>
+  <data name="The application that sent you here is not configured correctly. You can close this page." xml:space="preserve">
+    <value>Die Anwendung, die Sie hierher geschickt hat, ist nicht richtig eingerichtet. Sie können diese Seite schließen.</value>
+  </data>
+  <data name="The code has expired, was used already or was entered incorrectly too often. Please sign in again." xml:space="preserve">
+    <value>Der Code ist abgelaufen, wurde bereits verwendet oder zu oft falsch eingegeben. Bitte melden Sie sich erneut an.</value>
+  </data>
+  <data name="The code is incorrect or was already used." xml:space="preserve">
+    <value>Der Code ist falsch oder wurde bereits verwendet.</value>
+  </data>
+  <data name="The code is incorrect." xml:space="preserve">
+    <value>Der Code ist falsch.</value>
+  </data>
+  <data name="The code is incorrect. Check that the time on your phone is set automatically, and enter the code the app shows now." xml:space="preserve">
+    <value>Der Code ist falsch. Prüfen Sie, ob die Uhrzeit Ihres Smartphones automatisch eingestellt wird, und geben Sie den Code ein, den die App jetzt anzeigt.</value>
+  </data>
+  <data name="The current password is incorrect." xml:space="preserve">
+    <value>Das aktuelle Passwort ist falsch.</value>
+  </data>
+  <data name="The email address must not be longer than {1} characters." xml:space="preserve">
+    <value>Die E-Mail-Adresse darf höchstens {1} Zeichen lang sein.</value>
+  </data>
+  <data name="The email could not be sent. Try again later, or ask your administrator." xml:space="preserve">
+    <value>Die E-Mail konnte nicht gesendet werden. Versuchen Sie es später erneut, oder wenden Sie sich an Ihren Administrator.</value>
+  </data>
+  <data name="The email or password is incorrect, or the account cannot sign in right now." xml:space="preserve">
+    <value>Die E-Mail-Adresse oder das Passwort ist falsch, oder das Konto kann sich gerade nicht anmelden.</value>
+  </data>
+  <data name="The first name must not be longer than {1} characters." xml:space="preserve">
+    <value>Der Vorname darf höchstens {1} Zeichen lang sein.</value>
+  </data>
+  <data name="The first step is done. Complete the second step to sign in as &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Der erste Schritt ist erledigt. Schließen Sie den zweiten Schritt ab, um sich als &lt;strong&gt;{0}&lt;/strong&gt; anzumelden.</value>
+  </data>
+  <data name="The language of these pages and of the emails you get. Applications you sign in to can use it too." xml:space="preserve">
+    <value>Die Sprache dieser Seiten und der E-Mails, die Sie erhalten. Anwendungen, bei denen Sie sich anmelden, können sie ebenfalls verwenden.</value>
+  </data>
+  <data name="The last name must not be longer than {1} characters." xml:space="preserve">
+    <value>Der Nachname darf höchstens {1} Zeichen lang sein.</value>
+  </data>
+  <data name="The last one was used on {0}." xml:space="preserve">
+    <value>Der letzte wurde am {0} verwendet.</value>
+  </data>
+  <data name="The link works for {0} and only once. If no email arrives, check the address and your spam folder, or ask your administrator." xml:space="preserve">
+    <value>Der Link gilt {0} und nur einmal. Falls keine E-Mail ankommt, prüfen Sie die Adresse und Ihren Spam-Ordner, oder wenden Sie sich an Ihren Administrator.</value>
+  </data>
+  <data name="The name must be at most 64 characters long." xml:space="preserve">
+    <value>Der Name darf höchstens 64 Zeichen lang sein.</value>
+  </data>
+  <data name="The name must not contain control characters." xml:space="preserve">
+    <value>Der Name darf keine Steuerzeichen enthalten.</value>
+  </data>
+  <data name="The new password must be {2} to {1} characters long." xml:space="preserve">
+    <value>Das neue Passwort muss {2} bis {1} Zeichen lang sein.</value>
+  </data>
+  <data name="The new passwords do not match." xml:space="preserve">
+    <value>Die neuen Passwörter stimmen nicht überein.</value>
+  </data>
+  <data name="The passkey could not be registered. Please try again." xml:space="preserve">
+    <value>Der Passkey konnte nicht registriert werden. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="The passkey could not be used. Try again, or reload the page." xml:space="preserve">
+    <value>Der Passkey konnte nicht verwendet werden. Versuchen Sie es erneut, oder laden Sie die Seite neu.</value>
+  </data>
+  <data name="The passkey no longer exists." xml:space="preserve">
+    <value>Der Passkey existiert nicht mehr.</value>
+  </data>
+  <data name="The passkey request was cancelled or timed out. Try again." xml:space="preserve">
+    <value>Die Passkey-Anfrage wurde abgebrochen oder ist abgelaufen. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="The passkey was not accepted. Use a passkey you registered for this account." xml:space="preserve">
+    <value>Der Passkey wurde nicht akzeptiert. Verwenden Sie einen Passkey, den Sie für dieses Konto registriert haben.</value>
+  </data>
+  <data name="The password is incorrect." xml:space="preserve">
+    <value>Das Passwort ist falsch.</value>
+  </data>
+  <data name="The password must be 12 to 128 characters long." xml:space="preserve">
+    <value>Das Passwort muss 12 bis 128 Zeichen lang sein.</value>
+  </data>
+  <data name="The password must be {2} to {1} characters long." xml:space="preserve">
+    <value>Das Passwort muss {2} bis {1} Zeichen lang sein.</value>
+  </data>
+  <data name="The passwords do not match." xml:space="preserve">
+    <value>Die Passwörter stimmen nicht überein.</value>
+  </data>
+  <data name="The request cannot be processed" xml:space="preserve">
+    <value>Die Anfrage kann nicht verarbeitet werden</value>
+  </data>
+  <data name="The request was already completed or has expired. Return to the application and start again." xml:space="preserve">
+    <value>Die Anfrage wurde bereits abgeschlossen oder ist abgelaufen. Kehren Sie zur Anwendung zurück und beginnen Sie erneut.</value>
+  </data>
+  <data name="The setup has expired. Remove the entry from your app, then scan the new QR code." xml:space="preserve">
+    <value>Die Einrichtung ist abgelaufen. Entfernen Sie den Eintrag aus Ihrer App und scannen Sie dann den neuen QR-Code.</value>
+  </data>
+  <data name="The sign-in did not work. Please try again." xml:space="preserve">
+    <value>Die Anmeldung hat nicht funktioniert. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="The value must not be empty." xml:space="preserve">
+    <value>Der Wert darf nicht leer sein.</value>
+  </data>
+  <data name="These applications may access your account. If you remove one, it loses access right away and asks you again the next time you use it." xml:space="preserve">
+    <value>Diese Anwendungen dürfen auf Ihr Konto zugreifen. Wenn Sie eine entfernen, verliert sie sofort den Zugriff und fragt Sie bei der nächsten Verwendung erneut.</value>
+  </data>
+  <data name="This account cannot be linked: it is already linked to another account, or yours is already linked to another account there." xml:space="preserve">
+    <value>Dieses Konto kann nicht verknüpft werden: Es ist bereits mit einem anderen Konto verknüpft, oder Ihres ist dort bereits mit einem anderen Konto verknüpft.</value>
+  </data>
+  <data name="This account is your only way to sign in. Set a password first, then you can unlink it." xml:space="preserve">
+    <value>Dieses Konto ist Ihre einzige Möglichkeit, sich anzumelden. Legen Sie zuerst ein Passwort fest, dann können Sie die Verknüpfung aufheben.</value>
+  </data>
+  <data name="This account was already linked." xml:space="preserve">
+    <value>Dieses Konto wurde bereits verknüpft.</value>
+  </data>
+  <data name="This browser does not support passkeys." xml:space="preserve">
+    <value>Dieser Browser unterstützt keine Passkeys.</value>
+  </data>
+  <data name="This email address is already used by another account." xml:space="preserve">
+    <value>Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet.</value>
+  </data>
+  <data name="This invitation does not work anymore. It may have expired, been used already, or been replaced by a newer one." xml:space="preserve">
+    <value>Diese Einladung funktioniert nicht mehr. Sie ist möglicherweise abgelaufen, wurde bereits verwendet oder durch eine neuere ersetzt.</value>
+  </data>
+  <data name="This is already your email address." xml:space="preserve">
+    <value>Das ist bereits Ihre E-Mail-Adresse.</value>
+  </data>
+  <data name="This language is not offered." xml:space="preserve">
+    <value>Diese Sprache wird nicht angeboten.</value>
+  </data>
+  <data name="This link does not work anymore. It may have expired or been used already. Register again to get a new one." xml:space="preserve">
+    <value>Dieser Link funktioniert nicht mehr. Er ist möglicherweise abgelaufen oder wurde bereits verwendet. Registrieren Sie sich erneut, um einen neuen zu erhalten.</value>
+  </data>
+  <data name="This link does not work anymore. It may have expired, been used already, or been replaced by a newer link, or the email address of the account changed." xml:space="preserve">
+    <value>Dieser Link funktioniert nicht mehr. Er ist möglicherweise abgelaufen, wurde bereits verwendet oder durch einen neueren Link ersetzt, oder die E-Mail-Adresse des Kontos hat sich geändert.</value>
+  </data>
+  <data name="This link does not work anymore. It may have expired, been used already, or been replaced by a newer link." xml:space="preserve">
+    <value>Dieser Link funktioniert nicht mehr. Er ist möglicherweise abgelaufen, wurde bereits verwendet oder durch einen neueren Link ersetzt.</value>
+  </data>
+  <data name="This page is out of date. Reload it and try again." xml:space="preserve">
+    <value>Diese Seite ist veraltet. Laden Sie sie neu und versuchen Sie es erneut.</value>
+  </data>
+  <data name="This passkey is already registered." xml:space="preserve">
+    <value>Dieser Passkey ist bereits registriert.</value>
+  </data>
+  <data name="This passkey is your only way to sign in. Add another one first." xml:space="preserve">
+    <value>Dieser Passkey ist Ihre einzige Möglichkeit, sich anzumelden. Fügen Sie zuerst einen weiteren hinzu.</value>
+  </data>
+  <data name="This password is too common and easy to guess. Choose another one, e.g. a few unrelated words." xml:space="preserve">
+    <value>Dieses Passwort ist zu verbreitet und leicht zu erraten. Wählen Sie ein anderes, z. B. ein paar Wörter, die nichts miteinander zu tun haben.</value>
+  </data>
+  <data name="This session" xml:space="preserve">
+    <value>Diese Sitzung</value>
+  </data>
+  <data name="This sign-in option is not available." xml:space="preserve">
+    <value>Diese Anmeldemöglichkeit ist nicht verfügbar.</value>
+  </data>
+  <data name="To add, rename or remove passkeys, first confirm it is you with your second factor." xml:space="preserve">
+    <value>Um Passkeys hinzuzufügen, umzubenennen oder zu entfernen, bestätigen Sie zuerst mit Ihrem zweiten Faktor, dass Sie es sind.</value>
+  </data>
+  <data name="To continue, your account needs a second step after the password." xml:space="preserve">
+    <value>Um fortzufahren, braucht Ihr Konto einen zweiten Schritt nach dem Passwort.</value>
+  </data>
+  <data name="Too many incorrect attempts. Try again later." xml:space="preserve">
+    <value>Zu viele falsche Versuche. Versuchen Sie es später erneut.</value>
+  </data>
+  <data name="Too many incorrect passwords. Try again later." xml:space="preserve">
+    <value>Zu viele falsche Passwörter. Versuchen Sie es später erneut.</value>
+  </data>
+  <data name="Turn on" xml:space="preserve">
+    <value>Einschalten</value>
+  </data>
+  <data name="Two-step verification" xml:space="preserve">
+    <value>Bestätigung in zwei Schritten</value>
+  </data>
+  <data name="Unlink" xml:space="preserve">
+    <value>Verknüpfung aufheben</value>
+  </data>
+  <data name="Use a &lt;strong&gt;passkey&lt;/strong&gt; you registered for this account, e.g. on your phone or a security key." xml:space="preserve">
+    <value>Verwenden Sie einen &lt;strong&gt;Passkey&lt;/strong&gt;, den Sie für dieses Konto registriert haben, z. B. auf Ihrem Smartphone oder einem Sicherheitsschlüssel.</value>
+  </data>
+  <data name="Use a passkey" xml:space="preserve">
+    <value>Passkey verwenden</value>
+  </data>
+  <data name="Verify" xml:space="preserve">
+    <value>Bestätigen</value>
+  </data>
+  <data name="Verify with" xml:space="preserve">
+    <value>Bestätigen mit</value>
+  </data>
+  <data name="We already sent you several links in the last hour. Use the newest one, or try again later." xml:space="preserve">
+    <value>Wir haben Ihnen in der letzten Stunde bereits mehrere Links gesendet. Verwenden Sie den neuesten, oder versuchen Sie es später erneut.</value>
+  </data>
+  <data name="We sent a link to the new address to confirm it, and a notice of the change to the old one." xml:space="preserve">
+    <value>Wir haben einen Link zur Bestätigung an die neue Adresse gesendet und einen Hinweis auf die Änderung an die alte.</value>
+  </data>
+  <data name="We sent a new link to confirm your email address. Earlier links no longer work." xml:space="preserve">
+    <value>Wir haben einen neuen Link zur Bestätigung Ihrer E-Mail-Adresse gesendet. Frühere Links funktionieren nicht mehr.</value>
+  </data>
+  <data name="Without it or a passkey, your password alone signs you in. Confirm with a code of the app, or with a recovery code if you no longer have it." xml:space="preserve">
+    <value>Ohne sie oder einen Passkey meldet Sie Ihr Passwort allein an. Bestätigen Sie mit einem Code der App oder, falls Sie sie nicht mehr haben, mit einem Wiederherstellungscode.</value>
+  </data>
+  <data name="You are signed in" xml:space="preserve">
+    <value>Sie sind angemeldet</value>
+  </data>
+  <data name="You are signed out" xml:space="preserve">
+    <value>Sie sind abgemeldet</value>
+  </data>
+  <data name="You are still signed in" xml:space="preserve">
+    <value>Sie sind weiterhin angemeldet</value>
+  </data>
+  <data name="You can close this page." xml:space="preserve">
+    <value>Sie können diese Seite schließen.</value>
+  </data>
+  <data name="You can use one instead of a code after your password." xml:space="preserve">
+    <value>Sie können nach Ihrem Passwort einen statt eines Codes verwenden.</value>
+  </data>
+  <data name="You could not be signed in with this passkey. Try another one, or another way to sign in." xml:space="preserve">
+    <value>Mit diesem Passkey konnten Sie nicht angemeldet werden. Versuchen Sie einen anderen oder eine andere Anmeldemöglichkeit.</value>
+  </data>
+  <data name="You got too many confirmation links in the last hour, so we did not send another one. Request a new link from your account later." xml:space="preserve">
+    <value>Sie haben in der letzten Stunde zu viele Bestätigungslinks erhalten, deshalb haben wir keinen weiteren gesendet. Fordern Sie später in Ihrem Konto einen neuen Link an.</value>
+  </data>
+  <data name="You have &lt;strong&gt;{0} of {1}&lt;/strong&gt; recovery codes left." xml:space="preserve">
+    <value>Sie haben noch &lt;strong&gt;{0} von {1}&lt;/strong&gt; Wiederherstellungscodes.</value>
+  </data>
+  <data name="You have no password yet. With one, you have another way to sign in." xml:space="preserve">
+    <value>Sie haben noch kein Passwort. Mit einem haben Sie eine weitere Möglichkeit, sich anzumelden.</value>
+  </data>
+  <data name="You have no password. &lt;a href=&quot;{0}&quot;&gt;Set a password&lt;/a&gt; to sign in without a linked account." xml:space="preserve">
+    <value>Sie haben kein Passwort. &lt;a href="{0}"&gt;Legen Sie ein Passwort fest&lt;/a&gt;, um sich ohne verknüpftes Konto anzumelden.</value>
+  </data>
+  <data name="You have no password. With one, you have another way to sign in." xml:space="preserve">
+    <value>Sie haben kein Passwort. Mit einem haben Sie eine weitere Möglichkeit, sich anzumelden.</value>
+  </data>
+  <data name="You have not allowed any application to access your account." xml:space="preserve">
+    <value>Sie haben noch keiner Anwendung den Zugriff auf Ihr Konto erlaubt.</value>
+  </data>
+  <data name="You have the maximum number of passkeys. Remove one before you add another." xml:space="preserve">
+    <value>Sie haben die höchste Anzahl an Passkeys. Entfernen Sie einen, bevor Sie einen weiteren hinzufügen.</value>
+  </data>
+  <data name="You sign in with &lt;strong&gt;{0}&lt;/strong&gt;. After the change, you sign in with the new address, and it needs to be confirmed again." xml:space="preserve">
+    <value>Sie melden sich mit &lt;strong&gt;{0}&lt;/strong&gt; an. Nach der Änderung melden Sie sich mit der neuen Adresse an, und sie muss erneut bestätigt werden.</value>
+  </data>
+  <data name="You sign in with it, and emails about your account go there." xml:space="preserve">
+    <value>Sie melden sich damit an, und E-Mails zu Ihrem Konto gehen dorthin.</value>
+  </data>
+  <data name="You signed in to a different account than the one with this email address, so nothing was linked." xml:space="preserve">
+    <value>Sie haben sich bei einem anderen Konto angemeldet als dem mit dieser E-Mail-Adresse, deshalb wurde nichts verknüpft.</value>
+  </data>
+  <data name="You signed in with {0}. Confirm it is you with your second factor." xml:space="preserve">
+    <value>Sie haben sich mit {0} angemeldet. Bestätigen Sie mit Ihrem zweiten Faktor, dass Sie es sind.</value>
+  </data>
+  <data name="You signed in without your second factor. Confirm it is you first." xml:space="preserve">
+    <value>Sie haben sich ohne Ihren zweiten Faktor angemeldet. Bestätigen Sie zuerst, dass Sie es sind.</value>
+  </data>
+  <data name="You stay signed in here. Everywhere else you were signed out, and applications will ask you to sign in again." xml:space="preserve">
+    <value>Hier bleiben Sie angemeldet. Überall sonst wurden Sie abgemeldet, und Anwendungen fordern Sie auf, sich erneut anzumelden.</value>
+  </data>
+  <data name="You were signed out everywhere, and applications will ask you to sign in again." xml:space="preserve">
+    <value>Sie wurden überall abgemeldet, und Anwendungen fordern Sie auf, sich erneut anzumelden.</value>
+  </data>
+  <data name="You will be sent back to &lt;strong&gt;{0}&lt;/strong&gt;." xml:space="preserve">
+    <value>Sie werden zu &lt;strong&gt;{0}&lt;/strong&gt; zurückgeleitet.</value>
+  </data>
+  <data name="Your account" xml:space="preserve">
+    <value>Ihr Konto</value>
+  </data>
+  <data name="Your account cannot sign in right now, so no link was sent." xml:space="preserve">
+    <value>Ihr Konto kann sich gerade nicht anmelden, deshalb wurde kein Link gesendet.</value>
+  </data>
+  <data name="Your account is ready" xml:space="preserve">
+    <value>Ihr Konto ist bereit</value>
+  </data>
+  <data name="Your account was changed at the same time, or the address was just taken. Please try again." xml:space="preserve">
+    <value>Ihr Konto wurde gleichzeitig geändert, oder die Adresse wurde gerade vergeben. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Your account was changed at the same time, so nothing was saved. Please try again." xml:space="preserve">
+    <value>Ihr Konto wurde gleichzeitig geändert, deshalb wurde nichts gespeichert. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Your account was changed at the same time, so the email address was not confirmed. Please try again." xml:space="preserve">
+    <value>Ihr Konto wurde gleichzeitig geändert, deshalb wurde die E-Mail-Adresse nicht bestätigt. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Your account was changed at the same time, so the password was not set. Please try again." xml:space="preserve">
+    <value>Ihr Konto wurde gleichzeitig geändert, deshalb wurde das Passwort nicht gesetzt. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Your account was changed at the same time. Please try again." xml:space="preserve">
+    <value>Ihr Konto wurde gleichzeitig geändert. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Your account was created and is waiting for approval by an administrator. We will email you once you can sign in." xml:space="preserve">
+    <value>Ihr Konto wurde angelegt und wartet auf die Freigabe durch einen Administrator. Wir senden Ihnen eine E-Mail, sobald Sie sich anmelden können.</value>
+  </data>
+  <data name="Your current password confirms that it is you." xml:space="preserve">
+    <value>Ihr aktuelles Passwort bestätigt, dass Sie es sind.</value>
+  </data>
+  <data name="Your decision is remembered. You can withdraw it at any time under &lt;a href=&quot;{0}&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Connected applications&lt;/a&gt;." xml:space="preserve">
+    <value>Ihre Entscheidung wird gespeichert. Sie können sie jederzeit unter &lt;a href="{0}" target="_blank" rel="noopener"&gt;Verbundene Anwendungen&lt;/a&gt; widerrufen.</value>
+  </data>
+  <data name="Your email address &lt;strong&gt;{0}&lt;/strong&gt; is not confirmed yet. We send you a new link to confirm it; earlier links stop working." xml:space="preserve">
+    <value>Ihre E-Mail-Adresse &lt;strong&gt;{0}&lt;/strong&gt; ist noch nicht bestätigt. Wir senden Ihnen einen neuen Link zur Bestätigung; frühere Links funktionieren dann nicht mehr.</value>
+  </data>
+  <data name="Your email address is already confirmed." xml:space="preserve">
+    <value>Ihre E-Mail-Adresse ist bereits bestätigt.</value>
+  </data>
+  <data name="Your email address is confirmed." xml:space="preserve">
+    <value>Ihre E-Mail-Adresse ist bestätigt.</value>
+  </data>
+  <data name="Your email address is not confirmed yet. Use the link we sent you, or get a new one." xml:space="preserve">
+    <value>Ihre E-Mail-Adresse ist noch nicht bestätigt. Verwenden Sie den Link, den wir Ihnen gesendet haben, oder fordern Sie einen neuen an.</value>
+  </data>
+  <data name="Your language was saved." xml:space="preserve">
+    <value>Ihre Sprache wurde gespeichert.</value>
+  </data>
+  <data name="Your linked accounts" xml:space="preserve">
+    <value>Ihre verknüpften Konten</value>
+  </data>
+  <data name="Your name as applications you sign in to see it." xml:space="preserve">
+    <value>Ihr Name, wie ihn Anwendungen sehen, bei denen Sie sich anmelden.</value>
+  </data>
+  <data name="Your name was saved." xml:space="preserve">
+    <value>Ihr Name wurde gespeichert.</value>
+  </data>
+  <data name="Your new password is set." xml:space="preserve">
+    <value>Ihr neues Passwort ist gesetzt.</value>
+  </data>
+  <data name="Your new recovery codes are ready. The previous ones no longer work." xml:space="preserve">
+    <value>Ihre neuen Wiederherstellungscodes sind bereit. Die bisherigen funktionieren nicht mehr.</value>
+  </data>
+  <data name="Your passkeys" xml:space="preserve">
+    <value>Ihre Passkeys</value>
+  </data>
+  <data name="Your passkeys were changed at the same time. Please try again." xml:space="preserve">
+    <value>Ihre Passkeys wurden gleichzeitig geändert. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Your password is set. Sign in with your email address and this password." xml:space="preserve">
+    <value>Ihr Passwort ist gesetzt. Melden Sie sich mit Ihrer E-Mail-Adresse und diesem Passwort an.</value>
+  </data>
+  <data name="Your password was changed." xml:space="preserve">
+    <value>Ihr Passwort wurde geändert.</value>
+  </data>
+  <data name="Your password was correct. We sent a code to your email address to make sure it is you." xml:space="preserve">
+    <value>Ihr Passwort war richtig. Wir haben einen Code an Ihre E-Mail-Adresse gesendet, um sicherzugehen, dass Sie es sind.</value>
+  </data>
+  <data name="Your password was set. You can now sign in with it as well." xml:space="preserve">
+    <value>Ihr Passwort wurde festgelegt. Sie können sich jetzt auch damit anmelden.</value>
+  </data>
+  <data name="Your recovery codes were changed at the same time. Please try again." xml:space="preserve">
+    <value>Ihre Wiederherstellungscodes wurden gleichzeitig geändert. Bitte versuchen Sie es erneut.</value>
+  </data>
+  <data name="Your session already includes every factor you have set up." xml:space="preserve">
+    <value>Ihre Sitzung enthält bereits jeden Faktor, den Sie eingerichtet haben.</value>
+  </data>
+  <data name="Your sign-in has expired or was changed in the meantime. Please sign in again." xml:space="preserve">
+    <value>Ihre Anmeldung ist abgelaufen oder wurde inzwischen geändert. Bitte melden Sie sich erneut an.</value>
+  </data>
+  <data name="e.g. Phone or Security key" xml:space="preserve">
+    <value>z. B. Smartphone oder Sicherheitsschlüssel</value>
+  </data>
+  <data name="or continue with" xml:space="preserve">
+    <value>oder weiter mit</value>
+  </data>
+  <data name="this provider" xml:space="preserve">
+    <value>diesem Anbieter</value>
+  </data>
+  <data name="you@example.com" xml:space="preserve">
+    <value>sie@example.com</value>
+  </data>
+  <data name="yyyy-MM-dd" xml:space="preserve">
+    <value>dd.MM.yyyy</value>
+  </data>
+  <data name="yyyy-MM-dd HH:mm 'UTC'" xml:space="preserve">
+    <value>dd.MM.yyyy, HH:mm 'UTC'</value>
+  </data>
+  <data name="{0} and {1}" xml:space="preserve">
+    <value>{0} und {1}</value>
+  </data>
+  <data name="{0} linked" xml:space="preserve">
+    <value>{0} verknüpft</value>
+  </data>
+  <data name="{0} of {1} left" xml:space="preserve">
+    <value>{0} von {1} übrig</value>
+  </data>
+  <data name="{0} registered" xml:space="preserve">
+    <value>{0} registriert</value>
+  </data>
+  <data name="{0} to {1} characters. A few unrelated words make a strong password." xml:space="preserve">
+    <value>{0} bis {1} Zeichen. Ein paar Wörter, die nichts miteinander zu tun haben, ergeben ein starkes Passwort.</value>
+  </data>
+</root>

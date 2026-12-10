@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Account;
@@ -65,7 +66,7 @@ public sealed class ForgotPasswordModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>30 minutes</c>.
     /// </summary>
-    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime);
+    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     Shows the form.

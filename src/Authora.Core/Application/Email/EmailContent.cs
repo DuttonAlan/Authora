@@ -10,8 +10,9 @@ using Authora.Core.Domain.Enums;
 namespace Authora.Core.Application.Email;
 
 /// <summary>
-///     What goes into one email: the recipient, the values of its placeholders and the link or code. Turned into an
-///     <see cref="EmailMessage"/> by the <see cref="EmailComposer"/>. Create it with <see cref="EmailContents"/>.
+///     What goes into one email: the recipient, its language, the values of its placeholders and the link or code.
+///     Turned into an <see cref="EmailMessage"/> by the <see cref="EmailComposer"/>. Create it with
+///     <see cref="EmailContents"/>.
 /// </summary>
 /// <param name="Type">The email.</param>
 /// <param name="ToAddress">The address of the recipient.</param>
@@ -19,21 +20,26 @@ namespace Authora.Core.Application.Email;
 /// <param name="LastName">The last name of the recipient.</param>
 /// <param name="Values">
 ///     The values of the placeholders of this email, without <see cref="EmailPlaceholders.ProductName"/> and
-///     <see cref="EmailPlaceholders.Issuer"/>, which the composer adds. Null for an empty optional placeholder.
+///     <see cref="EmailPlaceholders.Issuer"/>, which the composer adds: text, or a <see cref="TimeSpan"/> or a
+///     <see cref="DateTime"/> (UTC), which are formatted in the language of the email, see <see cref="EmailFormat"/>.
+///     Null for an empty optional placeholder.
 /// </param>
 /// <param name="Link">The link of the button, for an email with <see cref="EmailAction.Link"/>.</param>
 /// <param name="Code">The code, for an email with <see cref="EmailAction.Code"/>.</param>
+/// <param name="Language">The language the recipient chose, e.g. <c>de</c>, or null for the default language.</param>
 public sealed record EmailContent(
     EmailType Type,
     string ToAddress,
     string FirstName,
     string LastName,
-    IReadOnlyDictionary<string, string?> Values,
+    IReadOnlyDictionary<string, object?> Values,
     Uri? Link = null,
-    string? Code = null);
+    string? Code = null,
+    string? Language = null);
 
 /// <summary>
-///     Builds the <see cref="EmailContent"/> of each email Authora sends.
+///     Builds the <see cref="EmailContent"/> of each email Authora sends. An email to a User is written in their
+///     <see cref="User.Locale"/>.
 /// </summary>
 /// <remarks>
 ///     Links must be absolute HTTP(S) URLs, e.g. built from the Issuer.
@@ -48,7 +54,7 @@ public static class EmailContents
     /// <param name="validFor">How long the link works.</param>
     /// <returns>The content.</returns>
     public static EmailContent PasswordReset(User user, Uri link, TimeSpan validFor)
-        => ForUser(EmailType.PasswordReset, user, link, (EmailPlaceholders.ValidFor, EmailFormat.Duration(validFor)));
+        => ForUser(EmailType.PasswordReset, user, link, (EmailPlaceholders.ValidFor, validFor));
 
     /// <summary>
     ///     The email that invites a User to choose their password, or to set up another way to sign in.
@@ -63,7 +69,7 @@ public static class EmailContents
             withPassword ? EmailType.Invitation : EmailType.InvitationWithoutPassword,
             user,
             link,
-            (EmailPlaceholders.ValidFor, EmailFormat.Duration(validFor)));
+            (EmailPlaceholders.ValidFor, validFor));
 
     /// <summary>
     ///     The email with a link to confirm the User's address.
@@ -73,7 +79,7 @@ public static class EmailContents
     /// <param name="validFor">How long the link works.</param>
     /// <returns>The content.</returns>
     public static EmailContent EmailVerification(User user, Uri link, TimeSpan validFor)
-        => ForUser(EmailType.EmailVerification, user, link, (EmailPlaceholders.ValidFor, EmailFormat.Duration(validFor)));
+        => ForUser(EmailType.EmailVerification, user, link, (EmailPlaceholders.ValidFor, validFor));
 
     /// <summary>
     ///     The email that tells a User that their password was changed, so they notice if someone else did it.
@@ -82,7 +88,7 @@ public static class EmailContents
     /// <param name="changedAt">When the password was changed (UTC).</param>
     /// <returns>The content.</returns>
     public static EmailContent PasswordChanged(User user, DateTime changedAt)
-        => ForUser(EmailType.PasswordChanged, user, link: null, (EmailPlaceholders.ChangedAt, EmailFormat.Time(changedAt)));
+        => ForUser(EmailType.PasswordChanged, user, link: null, (EmailPlaceholders.ChangedAt, changedAt));
 
     /// <summary>
     ///     The email that tells a User that their password was reset with a link, so they notice if someone else did it.
@@ -91,7 +97,7 @@ public static class EmailContents
     /// <param name="resetAt">When the password was reset (UTC).</param>
     /// <returns>The content.</returns>
     public static EmailContent PasswordWasReset(User user, DateTime resetAt)
-        => ForUser(EmailType.PasswordWasReset, user, link: null, (EmailPlaceholders.ResetAt, EmailFormat.Time(resetAt)));
+        => ForUser(EmailType.PasswordWasReset, user, link: null, (EmailPlaceholders.ResetAt, resetAt));
 
     /// <summary>
     ///     The email to the previous address of a User that tells them their Email was changed.
@@ -109,7 +115,7 @@ public static class EmailContents
             user,
             link: null,
             (EmailPlaceholders.OldEmail, oldEmail),
-            (EmailPlaceholders.ChangedAt, EmailFormat.Time(changedAt))) with
+            (EmailPlaceholders.ChangedAt, changedAt)) with
         {
             ToAddress = oldEmail
         };
@@ -126,16 +132,17 @@ public static class EmailContents
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
 
-        return ForUser(EmailType.SignInCode, user, link: null, (EmailPlaceholders.ValidFor, EmailFormat.Duration(validFor))) with
+        return ForUser(EmailType.SignInCode, user, link: null, (EmailPlaceholders.ValidFor, validFor)) with
         {
             Code = code
         };
     }
 
     /// <summary>
-    ///     The email with a link to confirm a self-registration and create the account.
+    ///     The email with a link to confirm a self-registration and create the account, in the language of the
+    ///     registration page.
     /// </summary>
-    /// <param name="request">The registration, with the address and the Name entered.</param>
+    /// <param name="request">The registration, with the address, the Name entered and the language.</param>
     /// <param name="link">The link that contains the one-time token.</param>
     /// <param name="validFor">How long the link works.</param>
     /// <returns>The content.</returns>
@@ -148,8 +155,9 @@ public static class EmailContents
             request.Email,
             request.FirstName,
             request.LastName,
+            request.Locale,
             link,
-            (EmailPlaceholders.ValidFor, EmailFormat.Duration(validFor)));
+            (EmailPlaceholders.ValidFor, validFor));
     }
 
     /// <summary>
@@ -159,12 +167,15 @@ public static class EmailContents
     /// <param name="user">The User who has the address.</param>
     /// <param name="signInLink">The link to the sign-in page.</param>
     /// <param name="resetLink">The link to the "Forgot password?" page, or null if it is not offered.</param>
+    /// <param name="pageLanguage">The language of the registration page, used if the User chose none.</param>
     /// <returns>The content.</returns>
-    public static EmailContent AlreadyRegistered(User user, Uri signInLink, Uri? resetLink)
+    public static EmailContent AlreadyRegistered(User user, Uri signInLink, Uri? resetLink, string? pageLanguage = null)
     {
         EmailRenderer.EnsureHttpLink(resetLink);
 
-        return ForUser(EmailType.AlreadyRegistered, user, signInLink, (EmailPlaceholders.PasswordResetLink, resetLink?.AbsoluteUri));
+        var content = ForUser(EmailType.AlreadyRegistered, user, signInLink, (EmailPlaceholders.PasswordResetLink, resetLink?.AbsoluteUri));
+
+        return content with { Language = content.Language ?? pageLanguage };
     }
 
     /// <summary>
@@ -176,11 +187,11 @@ public static class EmailContents
     public static EmailContent AccountApproved(User user, Uri signInLink)
         => ForUser(EmailType.AccountApproved, user, signInLink);
 
-    private static EmailContent ForUser(EmailType type, User user, Uri? link, params (string Name, string? Value)[] values)
+    private static EmailContent ForUser(EmailType type, User user, Uri? link, params (string Name, object? Value)[] values)
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        return Create(type, user.Email, user.FirstName, user.LastName, link, values);
+        return Create(type, user.Email, user.FirstName, user.LastName, user.Locale, link, values);
     }
 
     private static EmailContent Create(
@@ -188,12 +199,13 @@ public static class EmailContents
         string toAddress,
         string firstName,
         string lastName,
+        string? language,
         Uri? link,
-        params (string Name, string? Value)[] values)
+        params (string Name, object? Value)[] values)
     {
         EmailRenderer.EnsureHttpLink(link);
 
-        var all = new Dictionary<string, string?>(StringComparer.Ordinal)
+        var all = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             [EmailPlaceholders.UserFirstName] = firstName,
             [EmailPlaceholders.UserLastName] = lastName,
@@ -205,7 +217,7 @@ public static class EmailContents
             all[name] = value;
         }
 
-        return new EmailContent(type, toAddress, firstName, lastName, all, link);
+        return new EmailContent(type, toAddress, firstName, lastName, all, link, Language: language);
     }
 }
 
@@ -215,36 +227,70 @@ public static class EmailContents
 public static class EmailFormat
 {
     /// <summary>
-    ///     Formats a duration, e.g. <c>30 minutes</c>, <c>24 hours</c> or <c>7 days</c>.
+    ///     Formats a duration in the neutral language, e.g. <c>30 minutes</c>, <c>24 hours</c> or <c>7 days</c>.
     /// </summary>
     /// <param name="duration">The duration, at least one minute.</param>
     /// <returns>The duration in days from two whole days on, in hours if it is a multiple of an hour, otherwise in minutes.</returns>
-    public static string Duration(TimeSpan duration)
+    public static string Duration(TimeSpan duration) => Duration(duration, EmailTemplate.DefaultLanguage);
+
+    /// <summary>
+    ///     Formats a duration in a language, e.g. <c>30 Minuten</c> in German.
+    /// </summary>
+    /// <param name="duration">The duration, at least one minute.</param>
+    /// <param name="language">The language, e.g. <c>de</c>.</param>
+    /// <returns>The duration in days from two whole days on, in hours if it is a multiple of an hour, otherwise in minutes.</returns>
+    public static string Duration(TimeSpan duration, string language)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.FromMinutes(1));
 
+        var culture = EmailResources.Culture(language);
+
         if (duration.Ticks % TimeSpan.TicksPerDay == 0 && duration.Days > 1)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"{duration.Days} days");
+            return string.Format(culture, EmailResources.Get("Duration.Days", language), duration.Days);
         }
 
         if (duration.Ticks % TimeSpan.TicksPerHour == 0)
         {
             var hours = (long)duration.TotalHours;
 
-            return string.Create(CultureInfo.InvariantCulture, $"{hours} {(hours == 1 ? "hour" : "hours")}");
+            return string.Format(culture, EmailResources.Get(hours == 1 ? "Duration.Hour" : "Duration.Hours", language), hours);
         }
 
         var minutes = (long)duration.TotalMinutes;
 
-        return string.Create(CultureInfo.InvariantCulture, $"{minutes} {(minutes == 1 ? "minute" : "minutes")}");
+        return string.Format(culture, EmailResources.Get(minutes == 1 ? "Duration.Minute" : "Duration.Minutes", language), minutes);
     }
 
     /// <summary>
-    ///     Formats a point in time, e.g. <c>2026-11-20 14:05 UTC</c>.
+    ///     Formats a point in time in the neutral language, e.g. <c>2026-11-20 14:05 UTC</c>.
     /// </summary>
     /// <param name="value">The point in time (UTC).</param>
     /// <returns>The date and time to the minute, in UTC.</returns>
-    public static string Time(DateTime value)
-        => value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + " UTC";
+    public static string Time(DateTime value) => Time(value, EmailTemplate.DefaultLanguage);
+
+    /// <summary>
+    ///     Formats a point in time in a language, e.g. <c>20.11.2026, 14:05 UTC</c> in German.
+    /// </summary>
+    /// <param name="value">The point in time (UTC).</param>
+    /// <param name="language">The language, e.g. <c>de</c>.</param>
+    /// <returns>The date and time to the minute, in UTC.</returns>
+    public static string Time(DateTime value, string language)
+        => value.ToString(EmailResources.Get("Time.Format", language), EmailResources.Culture(language));
+
+    /// <summary>
+    ///     Formats the value of a placeholder, see <see cref="EmailContent.Values"/>.
+    /// </summary>
+    /// <param name="value">Text, a <see cref="TimeSpan"/> or a <see cref="DateTime"/>, or null.</param>
+    /// <param name="language">The language, e.g. <c>de</c>.</param>
+    /// <returns>The text, or null for null.</returns>
+    public static string? Value(object? value, string language) => value switch
+    {
+        null => null,
+        string text => text,
+        TimeSpan duration => Duration(duration, language),
+        DateTime time => Time(time, language),
+        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+        _ => value.ToString()
+    };
 }

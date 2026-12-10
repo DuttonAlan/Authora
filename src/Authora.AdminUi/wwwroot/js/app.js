@@ -44,7 +44,7 @@ const routes = [
     { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify', 'audit.export'] },
     { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' },
     { pattern: /^\/emails$/, view: emails.list, permission: 'email-templates.read' },
-    { pattern: /^\/emails\/([a-z-]+)$/, view: emails.detail, permission: 'email-templates.read' },
+    { pattern: /^\/emails\/([a-z-]+)(?:\/([A-Za-z-]+))?$/, view: emails.detail, permission: 'email-templates.read' },
     { pattern: /^\/sign-in-policy$/, view: signInPolicy.show, permission: 'sign-in-policy.read' },
     { pattern: /^\/registration$/, view: registration.show, permission: 'registration.read' },
     { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' },

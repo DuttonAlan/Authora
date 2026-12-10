@@ -41,6 +41,9 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .IsRequired()
             .HasMaxLength(User.NameMaxLength);
 
+        builder.Property(x => x.Locale)
+            .HasMaxLength(User.LocaleMaxLength);
+
         builder.Property(x => x.PasswordHash)
             .HasMaxLength(256);
 

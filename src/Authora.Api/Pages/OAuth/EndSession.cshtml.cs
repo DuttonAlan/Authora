@@ -211,7 +211,8 @@ public sealed class EndSessionModel(
             ["id_token_hint"] = request.IdTokenHint,
             ["client_id"] = request.ClientId,
             ["post_logout_redirect_uri"] = request.PostLogoutRedirectUri,
-            ["state"] = request.State
+            ["state"] = request.State,
+            ["ui_locales"] = request.UiLocales
         };
 
         return parameters

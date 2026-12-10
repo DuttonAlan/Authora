@@ -131,7 +131,7 @@ public sealed class InvitationModel(
         }
         catch (DomainValidationException exception)
         {
-            return await ShowFormAsync(exception.Message, cancellationToken);
+            return await ShowFormAsync(exception.Reason, cancellationToken);
         }
         catch (ConflictException)
         {

@@ -34,6 +34,7 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 | `dpop_signing_alg_values_supported` | `ES256`, `ES384`, `RS256`, `PS256`: the algorithms of DPoP proofs, see [DPoP](oauth-endpoints.md#dpop). Whether a Client must use DPoP is a setting of the Client and not published. |
 | `authorization_response_iss_parameter_supported` | `true` |
 | `end_session_endpoint` | `{Issuer}/oauth/logout` |
+| `ui_locales_supported` | `Authora:Localization:Languages`: `en`, `de` by default, see [Languages](#languages) |
 | `backchannel_logout_supported`, `backchannel_logout_session_supported` | `true`, see [Back-channel logout](#back-channel-logout) |
 
 ## Scopes and claims
@@ -41,7 +42,7 @@ All URLs in the document are built from `Authora:OAuth:Issuer`, so they always m
 | Scope | Claims |
 |---|---|
 | `openid` | `sub`: the User Id, the same for every Client |
-| `profile` | `name` (first and last name), `given_name`, `family_name` |
+| `profile` | `name` (first and last name), `given_name`, `family_name`, `locale`: the language the User chose on their account page, e.g. `de`; omitted if they chose none |
 | `email` | `email`, `email_verified`: `true` once the User confirmed the address with a verification link or an administrator marked it as verified; `false` otherwise, and again after the Email changes to a different address (see [Email verification](oauth-endpoints.md#email-verification)) |
 | `groups` | `groups`: the Names of the User's Groups that are released to applications, as an array, see [Groups](#groups) |
 
@@ -75,7 +76,8 @@ In addition to the [OAuth parameters](oauth-endpoints.md#authorization-request):
 | `max_age` | Optional, a non-negative number of seconds. |
 | `acr_values` | Optional, space-delimited levels of [Authentication levels](#authentication-levels), in order of preference. Unknown values are ignored. |
 | `request`, `request_uri`, `registration` | Not supported: `request_not_supported`, `request_uri_not_supported`, `registration_not_supported`. |
-| `display`, `ui_locales`, `login_hint`, `id_token_hint`, `claims_locales`, `claims` | Ignored. |
+| `ui_locales` | Optional, space-delimited language tags in order of preference, e.g. `de-AT en`. The first one Authora offers, also by its base language (`de` for `de-AT`), is the language of the sign-in, second factor and consent pages of this request, before the User's own choice; unsupported values are ignored. See [Languages](#languages). |
+| `display`, `login_hint`, `id_token_hint`, `claims_locales`, `claims` | Ignored. |
 
 | `prompt` | Behavior |
 |---|---|
@@ -87,6 +89,17 @@ In addition to the [OAuth parameters](oauth-endpoints.md#authorization-request):
 If the sign-in is older than `max_age`, the User signs in again. This is checked when the consent screen is shown and again when it is approved.
 
 `prompt`, `max_age` and `acr_values` travel through the browser, which can remove them. Clients that need a recent sign-in, e.g. before a sensitive action, must compare the `auth_time` claim with the time they sent the request; Clients that need a second factor must check `acr` or `amr`, or have an administrator turn on *Require MFA* for them.
+
+## Languages
+
+The sign-in, consent, sign-out and account pages are shown in the first offered language (`ui_locales_supported`) of:
+
+1. `ui_locales` of the authorization request the page belongs to: at `/oauth/authorize`, and on the pages whose `returnUrl` leads back to it (sign-in, second factor, codes by email, registration), also for a [pushed request](oauth-endpoints.md#pushed-authorization-requests). At `/oauth/logout`, its own `ui_locales`.
+2. The language the signed-in User chose at `/account`, released as `locale` with `profile`.
+3. The browser's `Accept-Language`.
+4. `Authora:Localization:DefaultLanguage` (see [Configuration](configuration.md#languages)).
+
+`<html lang>`, dates and the response header `Content-Language` follow the language. Emails are written in the recipient's chosen language, not in the one of the page that caused them; see [Customize the emails](../how-to/customize-the-emails.md#languages). Error descriptions that are also sent to the Client, e.g. of an invalid authorization request, stay English. `ui_locales` travels through the browser like every request parameter, and only chooses the language.
 
 ## Authentication levels
 
@@ -170,7 +183,8 @@ Responses carry `Cache-Control: no-store`.
 | `client_id` | Optional. Must name an existing Client, and the `aud` of `id_token_hint` if both are sent. |
 | `post_logout_redirect_uri` | Optional. Needs `client_id` or `id_token_hint`. Must exactly match a Post-logout Redirect URI registered for that Client, which must be enabled. |
 | `state` | Optional. Returned unchanged with the redirect. |
-| `logout_hint`, `ui_locales` | Ignored. |
+| `ui_locales` | Optional, like at the [authorization endpoint](#authorization-request): the language of the confirmation and result pages. |
+| `logout_hint` | Ignored. |
 
 | Request | Result |
 |---|---|

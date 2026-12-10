@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!--
+    The built-in texts of the emails in the neutral language (English), see EmailCatalog. A translation is a file
+    EmailTexts.<language>.resx with the same names; a name it lacks falls back to this file. The texts use the
+    placeholders of the email, see EmailPlaceholders. An empty line separates paragraphs. Duration.* and Time.Format
+    format the values of {{validFor}}, {{changedAt}} and {{resetAt}}.
+  -->
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Greeting" xml:space="preserve">
+    <value>Hello {{user.firstName}},</value>
+  </data>
+  <data name="Duration.Minute" xml:space="preserve">
+    <value>{0} minute</value>
+  </data>
+  <data name="Duration.Minutes" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="Duration.Hour" xml:space="preserve">
+    <value>{0} hour</value>
+  </data>
+  <data name="Duration.Hours" xml:space="preserve">
+    <value>{0} hours</value>
+  </data>
+  <data name="Duration.Days" xml:space="preserve">
+    <value>{0} days</value>
+  </data>
+  <data name="Time.Format" xml:space="preserve">
+    <value>yyyy-MM-dd HH:mm 'UTC'</value>
+  </data>
+  <data name="password-reset.Subject" xml:space="preserve">
+    <value>Reset your password</value>
+  </data>
+  <data name="password-reset.Intro" xml:space="preserve">
+    <value>someone asked to reset the password of your account {{user.email}}. To choose a new password, open this link within {{validFor}}:</value>
+  </data>
+  <data name="password-reset.ButtonText" xml:space="preserve">
+    <value>Choose a new password</value>
+  </data>
+  <data name="password-reset.Outro" xml:space="preserve">
+    <value>If you did not ask for this, ignore this email. Your password stays unchanged.</value>
+  </data>
+  <data name="invitation.Subject" xml:space="preserve">
+    <value>Set up your account</value>
+  </data>
+  <data name="invitation.Intro" xml:space="preserve">
+    <value>an account was created for you at {{issuer}}. You sign in with {{user.email}}. To choose your password, open this link within {{validFor}}:</value>
+  </data>
+  <data name="invitation.ButtonText" xml:space="preserve">
+    <value>Choose a password</value>
+  </data>
+  <data name="invitation.Outro" xml:space="preserve">
+    <value>If you did not expect this email, ignore it.</value>
+  </data>
+  <data name="invitation-without-password.Subject" xml:space="preserve">
+    <value>Set up your account</value>
+  </data>
+  <data name="invitation-without-password.Intro" xml:space="preserve">
+    <value>you have an account {{user.email}} at {{issuer}}. To set up how you sign in, open this link within {{validFor}}:</value>
+  </data>
+  <data name="invitation-without-password.ButtonText" xml:space="preserve">
+    <value>Set up your account</value>
+  </data>
+  <data name="invitation-without-password.Outro" xml:space="preserve">
+    <value>If you did not expect this email, ignore it.</value>
+  </data>
+  <data name="email-verification.Subject" xml:space="preserve">
+    <value>Confirm your email address</value>
+  </data>
+  <data name="email-verification.Intro" xml:space="preserve">
+    <value>please confirm that {{user.email}} is your email address by opening this link within {{validFor}}:</value>
+  </data>
+  <data name="email-verification.ButtonText" xml:space="preserve">
+    <value>Confirm email address</value>
+  </data>
+  <data name="email-verification.Outro" xml:space="preserve">
+    <value>If you did not create an account or change its email address, ignore this email.</value>
+  </data>
+  <data name="password-changed.Subject" xml:space="preserve">
+    <value>Your password was changed</value>
+  </data>
+  <data name="password-changed.Intro" xml:space="preserve">
+    <value>the password of your account {{user.email}} was changed on {{changedAt}}. You were signed out everywhere else, and applications will ask you to sign in again.</value>
+  </data>
+  <data name="password-changed.Outro" xml:space="preserve">
+    <value>If you did not change your password, contact your administrator right away.</value>
+  </data>
+  <data name="password-was-reset.Subject" xml:space="preserve">
+    <value>Your password was reset</value>
+  </data>
+  <data name="password-was-reset.Intro" xml:space="preserve">
+    <value>the password of your account {{user.email}} was reset with a link sent to this address on {{resetAt}}. You were signed out everywhere, and applications will ask you to sign in again.</value>
+  </data>
+  <data name="password-was-reset.Outro" xml:space="preserve">
+    <value>If you did not reset your password, contact your administrator right away.</value>
+  </data>
+  <data name="email-changed.Subject" xml:space="preserve">
+    <value>Your email address was changed</value>
+  </data>
+  <data name="email-changed.Intro" xml:space="preserve">
+    <value>the email address of your account was changed from {{oldEmail}} to {{user.email}} on {{changedAt}}. From now on, you sign in with the new address, and emails about your account go there.</value>
+  </data>
+  <data name="email-changed.Outro" xml:space="preserve">
+    <value>If you did not change your email address, contact your administrator right away.</value>
+  </data>
+  <data name="sign-in-code.Subject" xml:space="preserve">
+    <value>Your code to sign in</value>
+  </data>
+  <data name="sign-in-code.Intro" xml:space="preserve">
+    <value>your code to sign in as {{user.email}} is:</value>
+  </data>
+  <data name="sign-in-code.Outro" xml:space="preserve">
+    <value>It works once, within {{validFor}}, in the browser where you asked for it. Never give this code to anyone. If you did not try to sign in, ignore this email.</value>
+  </data>
+  <data name="registration.Subject" xml:space="preserve">
+    <value>Confirm your email address to create your account</value>
+  </data>
+  <data name="registration.Intro" xml:space="preserve">
+    <value>someone asked to create an account at {{issuer}} with {{user.email}}. To confirm that this is your email address and create the account, open this link within {{validFor}}:</value>
+  </data>
+  <data name="registration.ButtonText" xml:space="preserve">
+    <value>Create my account</value>
+  </data>
+  <data name="registration.Outro" xml:space="preserve">
+    <value>If you did not ask for an account, ignore this email. No account is created.</value>
+  </data>
+  <data name="already-registered.Subject" xml:space="preserve">
+    <value>You already have an account</value>
+  </data>
+  <data name="already-registered.Intro" xml:space="preserve">
+    <value>someone asked to create an account at {{issuer}} with {{user.email}}, but you already have one. Sign in with this address instead.
+
+If you forgot your password, choose a new one at {{passwordResetLink}}.</value>
+  </data>
+  <data name="already-registered.ButtonText" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="already-registered.Outro" xml:space="preserve">
+    <value>If you did not ask for an account, ignore this email. Nothing was changed.</value>
+  </data>
+  <data name="account-approved.Subject" xml:space="preserve">
+    <value>Your account was approved</value>
+  </data>
+  <data name="account-approved.Intro" xml:space="preserve">
+    <value>an administrator approved your account {{user.email}} at {{issuer}}. You can sign in now:</value>
+  </data>
+  <data name="account-approved.ButtonText" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="account-approved.Outro" xml:space="preserve">
+    <value>If you did not create an account, contact the administrator.</value>
+  </data>
+</root>

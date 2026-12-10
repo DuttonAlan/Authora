@@ -2,7 +2,7 @@
 @model Authora.Api.Pages.Account.ExternalCallbackModel
 @using Authora.Core.Application.ExternalSignIn.Complete
 @{
-    ViewData["Title"] = "Sign in";
+    ViewData["Title"] = T["Sign in"];
 }
 
 @section Head {
@@ -15,32 +15,32 @@
 
 @if (Model.Status == ExternalSignInStatus.Pending)
 {
-    <h1>Two-step verification</h1>
-    <p>You signed in with @Model.ProviderName. Confirm it is you with your second factor.</p>
-    <p><a href="@Model.ContinueUrl">Continue</a></p>
+    <h1>@T["Two-step verification"]</h1>
+    <p>@T["You signed in with {0}. Confirm it is you with your second factor.", Model.ProviderName ?? string.Empty]</p>
+    <p><a href="@Model.ContinueUrl">@T["Continue"]</a></p>
 }
 else if (Model.Status == ExternalSignInStatus.LinkRequired)
 {
-    <h1>Link your account</h1>
-    <p role="status">@ExternalCallbackModel.LinkRequiredMessage</p>
-    <p class="muted">Sign in as usual, including two-step verification if you set it up. Your @Model.ProviderName account is then linked, and you can sign in with it from now on.</p>
-    <p><a href="@Model.ContinueUrl">Sign in to link it</a></p>
+    <h1>@T["Link your account"]</h1>
+    <p role="status">@T[ExternalCallbackModel.LinkRequiredMessage]</p>
+    <p class="muted">@T["Sign in as usual, including two-step verification if you set it up. Your {0} account is then linked, and you can sign in with it from now on.", Model.ProviderName ?? string.Empty]</p>
+    <p><a href="@Model.ContinueUrl">@T["Sign in to link it"]</a></p>
 }
 else if (Model.Status == ExternalSignInStatus.NotLinked)
 {
-    <h1>Sign in</h1>
-    <p class="error" role="alert">@ExternalCallbackModel.GetNotPossibleMessage(Model.ProviderName)</p>
-    <p><a href="@Model.ContinueUrl">Back to sign-in</a></p>
+    <h1>@T["Sign in"]</h1>
+    <p class="error" role="alert">@T[ExternalCallbackModel.NotPossibleMessage, Model.ProviderName ?? T["this provider"]]</p>
+    <p><a href="@Model.ContinueUrl">@T["Back to sign-in"]</a></p>
 }
 else if (Model.Status == ExternalSignInStatus.LinkConflict)
 {
-    <h1>Account not linked</h1>
-    <p class="error" role="alert">@ExternalCallbackModel.LinkConflictMessage</p>
-    <p><a href="@Model.ContinueUrl">Back</a></p>
+    <h1>@T["Account not linked"]</h1>
+    <p class="error" role="alert">@T[ExternalCallbackModel.LinkConflictMessage]</p>
+    <p><a href="@Model.ContinueUrl">@T["Back"]</a></p>
 }
 else
 {
-    <h1>Sign in</h1>
-    <p class="error" role="alert">@ExternalCallbackModel.FailedMessage</p>
-    <p><a href="@Model.ContinueUrl">Back</a></p>
+    <h1>@T["Sign in"]</h1>
+    <p class="error" role="alert">@T[ExternalCallbackModel.FailedMessage]</p>
+    <p><a href="@Model.ContinueUrl">@T["Back"]</a></p>
 }

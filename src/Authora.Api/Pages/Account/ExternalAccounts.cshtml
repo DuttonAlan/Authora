@@ -1,34 +1,36 @@
 @page "/account/security/external-accounts"
 @model Authora.Api.Pages.Account.ExternalAccountsModel
 @{
-    ViewData["Title"] = "Linked accounts";
+    ViewData["Title"] = T["Linked accounts"];
     ViewData["Shell"] = "account";
 }
 
-<h1>Linked accounts</h1>
+<h1>@T["Linked accounts"]</h1>
 
 @if (Model.StatusMessage is not null)
 {
-    <p class="success" role="status">@Model.StatusMessage</p>
+    <p class="success" role="status">@T[Model.StatusMessage]</p>
 }
 
 @if (Model.ErrorMessage is not null)
 {
-    <p class="error" role="alert">@Model.ErrorMessage</p>
+    <p class="error" role="alert">@T[Model.ErrorMessage]</p>
 }
 
-<p>Sign in with an account you already have at another provider instead of your password. Your two-step verification still applies.</p>
+<p>@T["Sign in with an account you already have at another provider instead of your password. Your two-step verification still applies."]</p>
 
 @if (Model.SignInMethods is { HasPassword: false, PasswordEnabled: true })
 {
-    <p class="muted">You have no password. <a href="@Authora.Api.Pages.Account.PasswordModel.PagePath">Set a password</a> to sign in without a linked account.</p>
+    <p class="muted">@H["You have no password. <a href=\"{0}\">Set a password</a> to sign in without a linked account.", Authora.Api.Pages.Account.PasswordModel.PagePath]</p>
 }
 
 @if (Model.Accounts.Linked.Count > 0)
 {
-    <ul class="scopes external-accounts" aria-label="Your linked accounts">
+    <ul class="scopes external-accounts" aria-label="@T["Your linked accounts"]">
         @foreach (var account in Model.Accounts.Linked)
         {
+            var linkedOn = account.CreatedAt.ToString(T["yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture);
+
             <li>
                 <strong>@account.ProviderName</strong>
                 @if (account.Email is not null)
@@ -36,16 +38,17 @@
                     <span class="description">@account.Email</span>
                 }
                 <span class="description">
-                    Linked @account.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                    @(account.LastUsedAt is { } lastUsedAt ? $"last used {lastUsedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}" : "not used yet").
+                    @(account.LastUsedAt is { } lastUsedAt
+                        ? T["Linked {0}, last used {1}.", linkedOn, lastUsedAt.ToString(T["yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture)]
+                        : T["Linked {0}, not used yet.", linkedOn])
                     @if (!account.IsProviderEnabled)
                     {
-                        <text>Sign-in with it is turned off.</text>
+                        @T["Sign-in with it is turned off."]
                     }
                 </span>
                 <form method="post" asp-page-handler="Unlink">
                     <input type="hidden" name="ExternalIdentityId" value="@account.Id" />
-                    <button type="submit">Unlink</button>
+                    <button type="submit">@T["Unlink"]</button>
                 </form>
             </li>
         }
@@ -53,7 +56,7 @@
 }
 else
 {
-    <p class="muted">No accounts are linked.</p>
+    <p class="muted">@T["No accounts are linked."]</p>
 }
 
 @if (Model.Accounts.Available.Count > 0)
@@ -61,9 +64,9 @@ else
     <div class="providers">
         @foreach (var provider in Model.Accounts.Available)
         {
-            <a class="provider" href="@Authora.Api.Pages.Account.ExternalLinkModel.GetPath(provider.Slug)">Link @provider.Name</a>
+            <a class="provider" href="@Authora.Api.Pages.Account.ExternalLinkModel.GetPath(provider.Slug)">@T["Link {0}", provider.Name]</a>
         }
     </div>
 }
 
-<p class="muted"><a href="/account/security">Back</a></p>
+<p class="muted"><a href="/account/security">@T["Back"]</a></p>

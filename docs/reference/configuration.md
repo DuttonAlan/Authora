@@ -153,6 +153,15 @@ Authora sends email through an SMTP server, for links with one-time tokens such 
 
 The certificate of the SMTP server is always validated; there is no setting to turn that off. Every email has a plain-text and an HTML version.
 
+## Languages
+
+The sign-in, consent, sign-out and account pages and the emails are shown in English or German. A page takes the first offered language of: the `ui_locales` of the authorization or logout request, the language the signed-in User chose at `/account`, the browser's `Accept-Language`, and `DefaultLanguage`. An email takes the recipient's chosen language, for a registration the language of the registration page, otherwise `DefaultLanguage` (see [Customize the emails](../how-to/customize-the-emails.md#languages)). The admin interface and the APIs stay English.
+
+| Setting | Default | Limits | Description |
+|---|---|---|---|
+| `Authora:Localization:Languages` | empty: `en`, `de` | `en`, `de`, each once | The offered languages, published as `ui_locales_supported`. A language Authora has no translation for is refused at startup. |
+| `Authora:Localization:DefaultLanguage` | `en` | one of the offered languages | The language when nothing asks for an offered one. Changed email texts of this language are also used for emails in a language whose texts were not changed. |
+
 ## Invitations
 
 New Users created without a password get a link to `{Issuer}/account/invitation`, where they choose it (see [Invitations](oauth-endpoints.md#invitations)). Needs email delivery (`Authora:Email:Host`); without it, administrators enter an initial password.

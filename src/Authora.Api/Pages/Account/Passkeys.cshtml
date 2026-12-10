@@ -1,7 +1,7 @@
 @page "/account/security/passkeys"
 @model Authora.Api.Pages.Account.PasskeysModel
 @{
-    ViewData["Title"] = "Passkeys";
+    ViewData["Title"] = T["Passkeys"];
     ViewData["Shell"] = "account";
 }
 
@@ -9,28 +9,28 @@
     <script type="module" src="~/js/passkeys.js" asp-append-version="true"></script>
 }
 
-<h1>Passkeys</h1>
+<h1>@T["Passkeys"]</h1>
 
 @if (Model.SafeReturnUrl is not null && Model.Passkeys.Count == 0)
 {
-    <p><strong>To continue, your account needs a second step after the password.</strong></p>
+    <p><strong>@T["To continue, your account needs a second step after the password."]</strong></p>
 }
 
 @if (Model.StatusMessage is not null)
 {
-    <p class="success" role="status">@Model.StatusMessage</p>
+    <p class="success" role="status">@T[Model.StatusMessage]</p>
 }
 
 @if (Model.ErrorMessage is not null)
 {
-    <p class="error" role="alert">@Model.ErrorMessage</p>
+    <p class="error" role="alert">@T[Model.ErrorMessage]</p>
 }
 
 @if (Model.NewRecoveryCodes.Count > 0)
 {
-    <p>@(Model.PasskeySignIn ? "If you lose your passkeys, one of these recovery codes replaces them in the second step." : "If you lose your passkeys, sign in with one of these recovery codes instead.") Each works once. Save them somewhere safe, e.g. in your password manager: they are not shown again.</p>
+    <p>@(Model.PasskeySignIn ? T["If you lose your passkeys, one of these recovery codes replaces them in the second step."] : T["If you lose your passkeys, sign in with one of these recovery codes instead."]) @T["Each works once. Save them somewhere safe, e.g. in your password manager: they are not shown again."]</p>
 
-    <ul class="codes" aria-label="Recovery codes">
+    <ul class="codes" aria-label="@T["Recovery codes"]">
         @foreach (var code in Model.NewRecoveryCodes)
         {
             <li>@code</li>
@@ -38,56 +38,59 @@
     </ul>
 }
 
-<p>@(Model.PasskeySignIn ? "Sign in with a passkey instead of a password, or use it as the second step. It" : "After your password, a passkey") confirms it is you with your fingerprint, face, screen lock or a security key. It only works on this site, so it cannot be phished.</p>
+<p>@(Model.PasskeySignIn ? T["Sign in with a passkey instead of a password, or use it as the second step. It confirms it is you with your fingerprint, face, screen lock or a security key."] : T["After your password, a passkey confirms it is you with your fingerprint, face, screen lock or a security key."]) @T["It only works on this site, so it cannot be phished."]</p>
 
 @if (Model.NeedsStepUp)
 {
     @* Read-only: changing the passkeys needs a Session in which the User completed a second factor. *@
     @if (Model.Passkeys.Count > 0)
     {
-        <ul class="scopes" aria-label="Your passkeys">
+        <ul class="scopes" aria-label="@T["Your passkeys"]">
             @foreach (var passkey in Model.Passkeys)
             {
                 <li>
                     <strong>@passkey.Name</strong>
-                    <span class="description">Added @passkey.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture).</span>
+                    <span class="description">@T["Added {0}.", passkey.CreatedAt.ToString(T["yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture)]</span>
                 </li>
             }
         </ul>
     }
 
-    <p>To add, rename or remove passkeys, first confirm it is you with your second factor.</p>
-    <p><a href="@Model.StepUpUrl">Continue</a></p>
+    <p>@T["To add, rename or remove passkeys, first confirm it is you with your second factor."]</p>
+    <p><a href="@Model.StepUpUrl">@T["Continue"]</a></p>
 }
 else
 {
     @if (Model.Passkeys.Count > 0)
     {
-        <ul class="scopes passkeys" aria-label="Your passkeys">
+        <ul class="scopes passkeys" aria-label="@T["Your passkeys"]">
             @foreach (var passkey in Model.Passkeys)
             {
+                var addedOn = passkey.CreatedAt.ToString(T["yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture);
+
                 <li>
                     <strong>@passkey.Name</strong>
                     <span class="description">
-                        Added @passkey.CreatedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                        @(passkey.LastUsedAt is { } lastUsedAt ? $"last used {lastUsedAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}" : "not used yet").
-                        @(passkey.IsSynced ? "Synced across your devices." : "Stored on one device.")
+                        @(passkey.LastUsedAt is { } lastUsedAt
+                            ? T["Added {0}, last used {1}.", addedOn, lastUsedAt.ToString(T["yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture)]
+                            : T["Added {0}, not used yet.", addedOn])
+                        @(passkey.IsSynced ? T["Synced across your devices."] : T["Stored on one device."])
                     </span>
                     <form method="post" asp-page-handler="Rename">
                         <input type="hidden" name="PasskeyId" value="@passkey.Id" />
                         <input type="hidden" asp-for="ReturnUrl" />
-                        <input type="text" name="NewName" value="@passkey.Name" maxlength="64" required aria-label="New name for @passkey.Name" />
-                        <button type="submit">Rename</button>
+                        <input type="text" name="NewName" value="@passkey.Name" maxlength="64" required aria-label="@T["New name for {0}", passkey.Name]" />
+                        <button type="submit">@T["Rename"]</button>
                     </form>
                     <form method="post" asp-page-handler="Remove">
                         <input type="hidden" name="PasskeyId" value="@passkey.Id" />
                         <input type="hidden" asp-for="ReturnUrl" />
-                        <button type="submit">Remove</button>
+                        <button type="submit">@T["Remove"]</button>
                     </form>
                 </li>
             }
         </ul>
-        <p class="muted">Removing a passkey signs you out everywhere else. Also delete it from your device or password manager.</p>
+        <p class="muted">@T["Removing a passkey signs you out everywhere else. Also delete it from your device or password manager."]</p>
     }
 
     @if (Model.CanRegister)
@@ -97,21 +100,21 @@ else
             <input type="hidden" asp-for="ReturnUrl" />
             <input type="hidden" name="Credential" value="" data-passkey-response />
 
-            <label asp-for="Name">Name of the new passkey</label>
-            <input asp-for="Name" type="text" maxlength="64" placeholder="e.g. Phone or Security key" autocomplete="off" required />
+            <label asp-for="Name">@T["Name of the new passkey"]</label>
+            <input asp-for="Name" type="text" maxlength="64" placeholder="@T["e.g. Phone or Security key"]" autocomplete="off" required />
 
-            <p class="error" role="alert" data-passkey-error hidden></p>
-            <p class="muted" data-passkey-unsupported hidden>This browser does not support passkeys.</p>
+            <partial name="_PasskeyError" />
+            <p class="muted" data-passkey-unsupported hidden>@T["This browser does not support passkeys."]</p>
 
             <div class="actions">
-                <button type="submit" class="primary" data-passkey-start disabled>Add a passkey</button>
+                <button type="submit" class="primary" data-passkey-start disabled>@T["Add a passkey"]</button>
             </div>
         </form>
     }
     else
     {
-        <p>@Authora.Api.Pages.Account.PasskeysModel.LimitReachedMessage</p>
+        <p>@T[Authora.Api.Pages.Account.PasskeysModel.LimitReachedMessage]</p>
     }
 }
 
-<p class="muted"><a href="@Model.ContinueUrl">@(Model.SafeReturnUrl is null ? "Back" : "Continue")</a></p>
+<p class="muted"><a href="@Model.ContinueUrl">@(Model.SafeReturnUrl is null ? T["Back"] : T["Continue"])</a></p>

@@ -2,22 +2,22 @@
 @model Authora.Api.Pages.Account.LogoutModel
 @inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
 @{
-    ViewData["Title"] = "Sign out";
+    ViewData["Title"] = T["Sign out"];
 }
 
 @if (Model.SignedOut)
 {
-    <h1>You are signed out</h1>
-    <p><a href="/account/login">Sign in again</a></p>
+    <h1>@T["You are signed out"]</h1>
+    <p><a href="/account/login">@T["Sign in again"]</a></p>
 }
 else
 {
-    <h1>Sign out</h1>
-    <p>Do you want to sign out of @((await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName)?</p>
+    <h1>@T["Sign out"]</h1>
+    <p>@T["Do you want to sign out of {0}?", (await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName]</p>
 
     <form method="post">
         <div class="actions">
-            <button type="submit" class="primary">Sign out</button>
+            <button type="submit" class="primary">@T["Sign out"]</button>
         </div>
     </form>
 }

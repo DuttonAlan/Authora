@@ -14,8 +14,8 @@
 | [RFC 9126](https://www.rfc-editor.org/rfc/rfc9126) Pushed Authorization Requests | `POST /oauth/par` with the same Client authentication as the token endpoint; single-use `request_uri` references (`urn:ietf:params:oauth:request_uri:…`), consumed with the authorization response. Optional by default, can be required per Client or for all Clients (`require_pushed_authorization_requests`). |
 | [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207) Authorization Server Issuer Identification | `iss` in every authorization response. |
 | [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414) / [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html) | `/.well-known/openid-configuration` |
-| [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) | Authorization Code flow, ID Tokens (`RS256`), UserInfo, `nonce`, `prompt`, `max_age`, `auth_time`, `at_hash`, Scopes `openid`, `profile`, `email`, `groups`. |
-| [OpenID Connect RP-Initiated Logout 1.0](https://openid.net/specs/openid-connect-rpinitiated-1_0.html) | `end_session_endpoint` with `id_token_hint` (also expired), `client_id`, `post_logout_redirect_uri` and `state`; Post-logout Redirect URIs registered per Client; confirmation page unless the hint belongs to the current Session. |
+| [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) | Authorization Code flow, ID Tokens (`RS256`), UserInfo, `nonce`, `prompt`, `max_age`, `auth_time`, `at_hash`, `ui_locales` (English and German, `ui_locales_supported`), Scopes `openid`, `profile` (with `locale`), `email`, `groups`. |
+| [OpenID Connect RP-Initiated Logout 1.0](https://openid.net/specs/openid-connect-rpinitiated-1_0.html) | `end_session_endpoint` with `id_token_hint` (also expired), `client_id`, `post_logout_redirect_uri`, `state` and `ui_locales`; Post-logout Redirect URIs registered per Client; confirmation page unless the hint belongs to the current Session. |
 | [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html) | `sid` in ID Tokens; signed Logout Tokens (`typ: logout+jwt`) with `sub` and `sid` to the Back-Channel Logout URI of every Client that received tokens in a Session that is ended explicitly, from a database outbox with retries. `backchannel_logout_session_supported`. |
 | [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517) JWK / [RFC 7638](https://www.rfc-editor.org/rfc/rfc7638) JWK Thumbprint | JWKS, `kid` as thumbprint. |
 | [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) Problem Details | Errors of the admin API. |
@@ -66,7 +66,8 @@ Authora deliberately keeps a small feature set. Not supported today:
 **Protocols**
 
 - Grant types other than `authorization_code`, `refresh_token` and `client_credentials`, e.g. the device flow or token exchange.
-- Session management and front-channel logout. The end-session endpoint ignores `logout_hint` and `ui_locales`.
+- Session management and front-channel logout. The end-session endpoint ignores `logout_hint`.
+- `claims_locales`, and languages other than English and German: the pages and emails are translated with resource files (`PageTexts.<language>.resx`, `EmailTexts.<language>.resx`), and a language needs both before it can be offered. Right-to-left languages, and translating the admin interface.
 - Back-channel logout when a Session expires or stays unused: only Sessions that are ended explicitly (sign-out, password change or reset, removed second factor, an administrator) notify their Clients, which the specification allows. Clients see the expiry of their own tokens instead.
 - Encrypted Logout Tokens, and `sub` without `sid` or vice versa: Logout Tokens are signed only and always carry both.
 - JWT-secured authorization requests (JAR, RFC 9101) and request objects: the `request` parameter, and `request_uri` other than a reference of a pushed authorization request. Pushed requests are plain form parameters, not request objects.

@@ -2,14 +2,15 @@
 @model Authora.Api.Pages.OAuth.AuthorizeModel
 @inject Authora.Core.Application.OAuth.SignInTarget.GetSignInTargetService GetSignInTargetService
 @{
-    ViewData["Title"] = Model.ConsentRequest is null ? "Authorization error" : "Authorize access";
+    ViewData["Title"] = Model.ConsentRequest is null ? T["Authorization error"] : T["Authorize access"];
 }
 
 @if (Model.ConsentRequest is null)
 {
-    <h1>The request cannot be processed</h1>
-    <p class="error" role="alert">@Model.ErrorDescription</p>
-    <p class="muted">The application that sent you here is not configured correctly. You can close this page.</p>
+    <h1>@T["The request cannot be processed"]</h1>
+    @* The description is also sent to Clients, so it stays English unless it has a translation. *@
+    <p class="error" role="alert">@T[Model.ErrorDescription ?? string.Empty]</p>
+    <p class="muted">@T["The application that sent you here is not configured correctly. You can close this page."]</p>
 }
 else
 {
@@ -21,11 +22,11 @@ else
         <img class="consent-logo" src="@application.LogoUrl" alt="" />
     }
 
-    <h1><strong>@clientName</strong> wants to access your account</h1>
+    <h1>@H["<strong>{0}</strong> wants to access your account", clientName]</h1>
 
-    <p class="lede">Signed in as <strong>@Model.SignedInEmail</strong>. <a href="/account/logout">Not you?</a></p>
+    <p class="lede">@H["Signed in as <strong>{0}</strong>.", Model.SignedInEmail ?? string.Empty] <a href="/account/logout">@T["Not you?"]</a></p>
 
-    <p>If you allow it, the application can:</p>
+    <p>@T["If you allow it, the application can:"]</p>
 
     <ul class="scopes">
         @foreach (var scope in Model.ConsentRequest.Scopes)
@@ -40,30 +41,30 @@ else
         }
     </ul>
 
-    <p class="muted">You will be sent back to <strong>@Model.RedirectOrigin</strong>.</p>
+    <p class="muted">@H["You will be sent back to <strong>{0}</strong>.", Model.RedirectOrigin ?? string.Empty]</p>
 
     @if (application.HasLegalLinks)
     {
+        @* The links are part of each sentence, so a translation can place them; H encodes their addresses. *@
         <p class="muted">
-            Before you decide, read the application's
-            @if (application.PolicyUri is not null)
-            {
-                <a href="@application.PolicyUri" target="_blank" rel="noopener noreferrer">privacy policy</a>
-            }
             @if (application.PolicyUri is not null && application.TosUri is not null)
             {
-                <text>and</text>
+                @H["Before you decide, read the application's <a href=\"{0}\" target=\"_blank\" rel=\"noopener noreferrer\">privacy policy</a> and <a href=\"{1}\" target=\"_blank\" rel=\"noopener noreferrer\">terms of service</a>.", application.PolicyUri, application.TosUri]
             }
-            @if (application.TosUri is not null)
+            else if (application.PolicyUri is not null)
             {
-                <a href="@application.TosUri" target="_blank" rel="noopener noreferrer">terms of service</a>
-            }.
+                @H["Before you decide, read the application's <a href=\"{0}\" target=\"_blank\" rel=\"noopener noreferrer\">privacy policy</a>.", application.PolicyUri]
+            }
+            else
+            {
+                @H["Before you decide, read the application's <a href=\"{0}\" target=\"_blank\" rel=\"noopener noreferrer\">terms of service</a>.", application.TosUri!]
+            }
         </p>
     }
 
     @if (!Model.ConsentRequest.Client.IsFirstParty)
     {
-        <p class="muted">Your decision is remembered. You can withdraw it at any time under <a href="@Authora.Api.Pages.Account.ConsentsModel.PagePath" target="_blank" rel="noopener">Connected applications</a>.</p>
+        <p class="muted">@H["Your decision is remembered. You can withdraw it at any time under <a href=\"{0}\" target=\"_blank\" rel=\"noopener\">Connected applications</a>.", Authora.Api.Pages.Account.ConsentsModel.PagePath]</p>
     }
 
     <form method="post">
@@ -73,8 +74,8 @@ else
         }
 
         <div class="actions">
-            <button type="submit" name="@Authora.Api.Pages.OAuth.AuthorizeModel.DecisionField" value="deny">Deny</button>
-            <button type="submit" name="@Authora.Api.Pages.OAuth.AuthorizeModel.DecisionField" value="@Authora.Api.Pages.OAuth.AuthorizeModel.AllowDecision" class="primary">Allow</button>
+            <button type="submit" name="@Authora.Api.Pages.OAuth.AuthorizeModel.DecisionField" value="deny">@T["Deny"]</button>
+            <button type="submit" name="@Authora.Api.Pages.OAuth.AuthorizeModel.DecisionField" value="@Authora.Api.Pages.OAuth.AuthorizeModel.AllowDecision" class="primary">@T["Allow"]</button>
         </div>
     </form>
 }

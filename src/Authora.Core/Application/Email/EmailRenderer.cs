@@ -76,11 +76,15 @@ public static class EmailRenderer
             ? content.Code ?? throw new ArgumentException("The email needs a code.", nameof(content))
             : null;
 
-        var values = new Dictionary<string, string?>(content.Values, StringComparer.Ordinal)
-        {
-            [EmailPlaceholders.ProductName] = branding.ProductName,
-            [EmailPlaceholders.Issuer] = branding.Issuer
-        };
+        // Durations and points in time in the language of the texts, which may be the default language when the
+        // email falls back to a template in it.
+        var values = content.Values.ToDictionary(
+            entry => entry.Key,
+            entry => EmailFormat.Value(entry.Value, language),
+            StringComparer.Ordinal);
+
+        values[EmailPlaceholders.ProductName] = branding.ProductName;
+        values[EmailPlaceholders.Issuer] = branding.Issuer;
 
         var subject = EmailText.FillLine(texts.Subject, values);
         var intro = EmailText.FillParagraphs(texts.Intro, values);

@@ -4,6 +4,7 @@
 
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Appearance;
+using Authora.Core.Application.Localization;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
@@ -13,16 +14,23 @@ using Microsoft.Extensions.Options;
 namespace Authora.Core.Application.Email;
 
 /// <summary>
-///     Turns the content of an email into the email to send, with the texts an administrator chose, or the built-in
-///     ones, and the current Branding.
+///     Turns the content of an email into the email to send, in the language of the recipient, with the texts an
+///     administrator chose, or the built-in ones, and the current Branding.
 /// </summary>
+/// <remarks>
+///     The texts are chosen per email as a whole, so an email never mixes languages: the template of the recipient's
+///     language if an administrator changed it; otherwise the changed template of the default language; otherwise the
+///     built-in texts in the recipient's language.
+/// </remarks>
 /// <param name="templateRepository">The repository of the texts administrators chose.</param>
 /// <param name="brandingCache">The current Branding.</param>
 /// <param name="oauthOptions">The Issuer, for the logo and the placeholder <c>{{issuer}}</c>.</param>
+/// <param name="languages">The offered languages.</param>
 public sealed class EmailComposer(
     IEmailTemplateRepository templateRepository,
     BrandingCache brandingCache,
-    IOptions<OAuthOptions> oauthOptions)
+    IOptions<OAuthOptions> oauthOptions,
+    SupportedLanguages languages)
 {
     /// <summary>
     ///     Builds an email.
@@ -34,7 +42,7 @@ public sealed class EmailComposer(
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        return (await LoadAsync(content.Type, cancellationToken)).Render(content);
+        return (await LoadAsync(content.Type, content.Language, cancellationToken)).Render(content);
     }
 
     /// <summary>
@@ -42,19 +50,49 @@ public sealed class EmailComposer(
     ///     not it sends the email, so the response time does not tell, e.g., whether an account exists.
     /// </summary>
     /// <param name="type">The email.</param>
+    /// <param name="language">The language of the recipient, or null for the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The loaded email.</returns>
-    public async Task<LoadedEmail> LoadAsync(EmailType type, CancellationToken cancellationToken = default)
+    public async Task<LoadedEmail> LoadAsync(EmailType type, string? language, CancellationToken cancellationToken = default)
     {
         var definition = EmailCatalog.Get(type);
-        var template = await templateRepository.GetAsNoTracking(type, EmailTemplate.DefaultLanguage, cancellationToken);
+        var requested = languages.Resolve(language);
+
+        // One query for both languages, whichever is needed, so every recipient takes the same work.
+        var templates = await templateRepository.GetAsNoTracking(type, [requested, languages.Default], cancellationToken);
+        var (template, textLanguage) = Select(templates, requested, languages.Default);
         var branding = await brandingCache.GetAsync(cancellationToken);
 
         return new LoadedEmail(
             definition,
-            definition.Defaults.With(template),
+            definition.DefaultsFor(textLanguage).With(template),
             EmailBranding.From(branding, oauthOptions.Value.Issuer),
-            EmailTemplate.DefaultLanguage);
+            textLanguage);
+    }
+
+    /// <summary>
+    ///     Chooses the template of an email: the changed one of the requested language, else the changed one of the
+    ///     default language, else none, which means the built-in texts of the requested language.
+    /// </summary>
+    /// <param name="templates">The templates of the email in the requested and the default language.</param>
+    /// <param name="requested">The requested language, an offered one.</param>
+    /// <param name="defaultLanguage">The default language.</param>
+    /// <returns>The template or null, and the language of the texts.</returns>
+    internal static (EmailTemplate? Template, string Language) Select(
+        IReadOnlyCollection<EmailTemplate> templates,
+        string requested,
+        string defaultLanguage)
+    {
+        var own = templates.FirstOrDefault(template => template.Language == requested);
+
+        if (own is { IsCustomized: true })
+        {
+            return (own, requested);
+        }
+
+        var fallback = templates.FirstOrDefault(template => template.Language == defaultLanguage);
+
+        return fallback is { IsCustomized: true } ? (fallback, defaultLanguage) : (null, requested);
     }
 }
 

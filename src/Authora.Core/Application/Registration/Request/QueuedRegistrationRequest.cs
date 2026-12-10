@@ -11,4 +11,5 @@ namespace Authora.Core.Application.Registration.Request;
 /// <param name="FirstName">The First Name entered on the page.</param>
 /// <param name="LastName">The Last Name entered on the page.</param>
 /// <param name="ReturnUrl">A local URL to continue at after the registration, already checked by the page, or null.</param>
-public sealed record QueuedRegistrationRequest(string Email, string FirstName, string LastName, string? ReturnUrl);
+/// <param name="Language">The language of the registration page, e.g. <c>de</c>, or null.</param>
+public sealed record QueuedRegistrationRequest(string Email, string FirstName, string LastName, string? ReturnUrl, string? Language = null);

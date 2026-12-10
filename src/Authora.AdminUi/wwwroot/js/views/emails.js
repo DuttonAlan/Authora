@@ -25,7 +25,9 @@ export async function list(context) {
             table([
                 { label: 'Email', render: email => email.name },
                 { label: 'When it is sent', class: 'secondary', render: email => email.description },
-                { label: 'Texts', render: email => email.customized ? badge('Changed', 'ok') : badge('Built-in', 'neutral') },
+                { label: 'Texts', render: email => email.customizedLanguages.length > 0
+                    ? badge(`Changed: ${email.customizedLanguages.map(languageName).join(', ')}`, 'ok')
+                    : badge('Built-in', 'neutral') },
                 { label: 'Changed', class: 'secondary', render: email => email.customized ? formatDate(email.modifiedAt) : '' }
             ], emails, { href: email => `#/emails/${email.type}` })));
 }
@@ -34,10 +36,13 @@ export async function list(context) {
  * The editor of the texts of an email, with a preview that follows every change before it is saved.
  * @param {object} context The context of the view.
  * @param {string} type The email, e.g. "password-reset".
+ * @param {string} [language] The language of the texts, e.g. "de"; the default language if left out.
  * @returns {Promise<HTMLElement>} The page.
  */
-export async function detail(context, type) {
-    const email = await api('GET', `/email-templates/${encodeURIComponent(type)}`);
+export async function detail(context, type, language) {
+    const email = await api('GET', `/email-templates/${encodeURIComponent(type)}${language ? `?language=${encodeURIComponent(language)}` : ''}`);
+    // Every change is for the language shown, as the server spells it.
+    const path = `/email-templates/${encodeURIComponent(type)}?language=${encodeURIComponent(email.language)}`;
     const canUpdate = context.can('email-templates.update');
     const hasButton = email.action === 'Link';
     const known = new Set(email.placeholders.map(placeholder => placeholder.name));
@@ -64,7 +69,7 @@ export async function detail(context, type) {
     }
 
     const editor = form(fields, 'Save', values => run(
-        () => api('PUT', `/email-templates/${encodeURIComponent(type)}`, texts(values, hasButton)),
+        () => api('PUT', path, texts(values, hasButton)),
         'The texts were saved. The next email uses them.',
         context));
 
@@ -112,32 +117,51 @@ export async function detail(context, type) {
 
     const sendTest = canUpdate
         ? button('Send test email', () => run(
-            () => api('POST', `/email-templates/${encodeURIComponent(type)}/test`, texts(readValues(editor, fields), hasButton)),
+            () => api('POST', path.replace('?', '/test?'), texts(readValues(editor, fields), hasButton)),
             `A test email with these texts was sent to ${context.me.email}.`))
         : null;
 
     const reset = canUpdate && email.customized
         ? button('Reset to default', async () => {
-            if (await confirmed('Reset', `Reset the texts of the email "${email.name}" to the built-in ones? Your texts are removed.`)) {
-                await run(() => api('DELETE', `/email-templates/${encodeURIComponent(type)}`), 'The built-in texts apply again.', context);
+            if (await confirmed('Reset', `Reset the ${languageName(email.language)} texts of the email "${email.name}" to the built-in ones? Your texts are removed.`)) {
+                await run(() => api('DELETE', path), 'The built-in texts apply again.', context);
             }
         }, 'destructive')
         : null;
 
     const action = { Link: 'the button with the link', Code: 'the code', None: 'nothing' }[email.action];
 
+    // The texts of each offered language are separate. An email in a language without changed texts uses the changed
+    // texts of the default language, if any, so it never mixes languages.
+    const languageSelect = email.languages.length > 1
+        ? h('select', { 'aria-label': 'Language', onChange: event => { window.location.hash = `#/emails/${type}/${event.target.value}`; } },
+            email.languages.map(code => h('option', { value: code, selected: code === email.language }, languageName(code))))
+        : null;
+    const fallback = email.language !== email.defaultLanguage && !email.customized
+        ? ` Until you change them, emails in ${languageName(email.language)} use the changed ${languageName(email.defaultLanguage)} texts, if there are any, otherwise these built-in ones.`
+        : '';
+
     return h('div', { class: 'stack' },
-        pageHeader(email.name, email.description, sendTest, reset, auditLink(context, 'email-template', email.type)),
+        pageHeader(email.name, email.description, languageSelect, sendTest, reset, auditLink(context, 'email-template', email.type)),
         h('div', { class: 'appearance' },
             h('div', { class: 'stack' },
                 panel('Texts',
-                    hint(`Plain text: HTML is shown as typed. An empty field uses the built-in text, shown greyed out. Between the texts, Authora inserts ${action}; it cannot be removed.${email.customized ? ` Changed ${formatDate(email.modifiedAt)}.` : ''}`),
+                    hint(`Plain text: HTML is shown as typed. An empty field uses the built-in text, shown greyed out. Between the texts, Authora inserts ${action}; it cannot be removed.${email.customized ? ` Changed ${formatDate(email.modifiedAt)}.` : ''}${fallback}`),
                     editor),
                 panel('Placeholders',
                     hint('Replaced with the values of each email. Other placeholders are rejected when you save.'),
                     placeholders)),
             h('div', { class: 'appearance-preview' },
                 panel('Preview', hint('With sample values, as the email shows in a mail client. It follows every change.'), preview.element))));
+}
+
+// The name of a language in English, e.g. "German" for "de", like the rest of the admin interface.
+function languageName(code) {
+    try {
+        return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+    } catch {
+        return code;
+    }
 }
 
 // A field starts empty while its text is the built-in one, which it then shows greyed out. So saving after changing one

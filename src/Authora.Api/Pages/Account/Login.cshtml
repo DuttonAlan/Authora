@@ -2,7 +2,7 @@
 @model Authora.Api.Pages.Account.LoginModel
 @inject Authora.Api.Appearance.SignInTargetReader SignInTargetReader
 @{
-    ViewData["Title"] = "Sign in";
+    ViewData["Title"] = T["Sign in"];
 }
 
 @section Scripts {
@@ -15,9 +15,9 @@
 @* With a ReturnUrl, a signed-in User was sent here to sign in again, e.g. for prompt=login or max_age. *@
 @if (Model.IsSignedIn && Model.ReturnUrl is null && Model.ErrorMessage is null)
 {
-    <h1>You are signed in</h1>
+    <h1>@T["You are signed in"]</h1>
 
-    <p>Signed in as <strong>@Model.SignedInEmail</strong>.</p>
+    <p>@H["Signed in as <strong>{0}</strong>.", Model.SignedInEmail ?? string.Empty]</p>
 
     @if (Model.CanRequestEmailVerification)
     {
@@ -25,14 +25,14 @@
     }
 
     <div class="actions">
-        <a class="button" href="/account/logout">Sign out</a>
-        <a class="button primary" href="/account">Your account</a>
+        <a class="button" href="/account/logout">@T["Sign out"]</a>
+        <a class="button primary" href="/account">@T["Your account"]</a>
     </div>
 }
 else
 {
     <div class="page-head">
-        <h1>Sign in</h1>
+        <h1>@T["Sign in"]</h1>
 
         @if (await SignInTargetReader.ReadAsync(Model.ReturnUrl, HttpContext.RequestAborted) is { } target)
         {
@@ -41,17 +41,17 @@ else
 
         @if (Model.IsSignedIn && Model.ErrorMessage is null)
         {
-            <p class="lede">The application asks you to sign in again. You are signed in as <strong>@Model.SignedInEmail</strong>.</p>
+            <p class="lede">@H["The application asks you to sign in again. You are signed in as <strong>{0}</strong>.", Model.SignedInEmail ?? string.Empty]</p>
         }
         else
         {
-            <p class="lede">@(Model.OffersPassword ? "Enter your email and password to continue." : Model.OffersEmailCode ? "Enter your email to get a code." : "Choose how to continue.")</p>
+            <p class="lede">@(Model.OffersPassword ? T["Enter your email and password to continue."] : Model.OffersEmailCode ? T["Enter your email to get a code."] : T["Choose how to continue."])</p>
         }
     </div>
 
     @if (Model.ErrorMessage is not null)
     {
-        <p class="error" role="alert">@Model.ErrorMessage</p>
+        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
     }
 
     @if (Model.OffersPassword || Model.OffersEmailCode)
@@ -59,16 +59,16 @@ else
         <form method="post" action="@(Model.OffersPassword ? "/account/login" : "/account/login?handler=EmailCode")" asp-antiforgery="true">
             <input type="hidden" asp-for="ReturnUrl" />
 
-            <label asp-for="Email">Email</label>
-            <input asp-for="Email" type="email" autocomplete="username" placeholder="you@example.com" required autofocus />
+            <label asp-for="Email">@T["Email"]</label>
+            <input asp-for="Email" type="email" autocomplete="username" placeholder="@T["you@example.com"]" required autofocus />
 
             @if (Model.OffersPassword)
             {
                 <div class="label-row">
-                    <label asp-for="Password">Password</label>
+                    <label asp-for="Password">@T["Password"]</label>
                     @if (Model.CanResetPassword)
                     {
-                        <a href="/account/forgot-password">Forgot password?</a>
+                        <a href="/account/forgot-password">@T["Forgot password?"]</a>
                     }
                 </div>
                 <input asp-for="Password" type="password" autocomplete="current-password" required />
@@ -78,12 +78,12 @@ else
             <div class="actions">
                 @if (Model.OffersPassword)
                 {
-                    <button type="submit" class="primary">Sign in</button>
+                    <button type="submit" class="primary">@T["Sign in"]</button>
                 }
                 @if (Model.OffersEmailCode)
                 {
                     @* formnovalidate: the password stays empty. The server checks the email address. *@
-                    <button type="submit" class="@(Model.OffersPassword ? null : "primary")" formaction="/account/login?handler=EmailCode" formnovalidate="@Model.OffersPassword">@(Model.OffersPassword ? "Email me a code" : "Send code")</button>
+                    <button type="submit" class="@(Model.OffersPassword ? null : "primary")" formaction="/account/login?handler=EmailCode" formnovalidate="@Model.OffersPassword">@(Model.OffersPassword ? T["Email me a code"] : T["Send code"])</button>
                 }
             </div>
         </form>
@@ -95,10 +95,10 @@ else
         <form method="post" action="/account/login?handler=Passkey" asp-antiforgery="true" data-passkey="get" data-passkey-options="PasskeyOptions">
             <input type="hidden" asp-for="ReturnUrl" />
             <input type="hidden" name="Credential" value="" data-passkey-response />
-            <p class="error" role="alert" data-passkey-error hidden></p>
-            <p class="muted" data-passkey-unsupported hidden>This browser does not support passkeys.</p>
+            <partial name="_PasskeyError" />
+            <p class="muted" data-passkey-unsupported hidden>@T["This browser does not support passkeys."]</p>
             <div class="actions">
-                <button type="submit" class="@(Model.OffersPassword || Model.OffersEmailCode ? null : "primary")" data-passkey-start disabled>Sign in with a passkey</button>
+                <button type="submit" class="@(Model.OffersPassword || Model.OffersEmailCode ? null : "primary")" data-passkey-start disabled>@T["Sign in with a passkey"]</button>
             </div>
         </form>
     }
@@ -106,17 +106,17 @@ else
     @if (Model.Providers.Count > 0)
     {
         @* Links, not forms: the browser leaves for the provider with a plain navigation. *@
-        <p class="divider">or continue with</p>
+        <p class="divider">@T["or continue with"]</p>
         <div class="providers">
             @foreach (var provider in Model.Providers)
             {
-                <a class="provider" href="@Model.GetProviderUrl(provider)">Sign in with @provider.Name</a>
+                <a class="provider" href="@Model.GetProviderUrl(provider)">@T["Sign in with {0}", provider.Name]</a>
             }
         </div>
     }
 
     @if (Model.CanRegister && !Model.IsSignedIn)
     {
-        <p class="muted">New here? <a href="@Model.RegisterUrl">Create an account</a></p>
+        <p class="muted">@T["New here?"] <a href="@Model.RegisterUrl">@T["Create an account"]</a></p>
     }
 }

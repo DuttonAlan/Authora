@@ -11,7 +11,7 @@
         <span class="sign-in-target-monogram" aria-hidden="true">@Model.Monogram</span>
     }
     <div class="sign-in-target-body">
-        <p class="sign-in-target-label">Continue to</p>
+        <p class="sign-in-target-label">@T["Continue to"]</p>
         <p class="sign-in-target-name">
             @if (Model.ClientUri is not null)
             {
@@ -31,11 +31,11 @@
             <span class="sign-in-target-links">
                 @if (Model.PolicyUri is not null)
                 {
-                    <a href="@Model.PolicyUri" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+                    <a href="@Model.PolicyUri" target="_blank" rel="noopener noreferrer">@T["Privacy policy"]</a>
                 }
                 @if (Model.TosUri is not null)
                 {
-                    <a href="@Model.TosUri" target="_blank" rel="noopener noreferrer">Terms of service</a>
+                    <a href="@Model.TosUri" target="_blank" rel="noopener noreferrer">@T["Terms of service"]</a>
                 }
             </span>
         }

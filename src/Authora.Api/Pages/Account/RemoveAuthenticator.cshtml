@@ -1,44 +1,44 @@
 @page "/account/security/authenticator/remove"
 @model Authora.Api.Pages.Account.RemoveAuthenticatorModel
 @{
-    ViewData["Title"] = "Remove authenticator app";
+    ViewData["Title"] = T["Remove authenticator app"];
     ViewData["Shell"] = "account";
 }
 
 @if (Model.Removed)
 {
-    <h1>Authenticator app removed</h1>
-    <p class="success" role="status">Signing in no longer asks for a code of the app. Your recovery codes only keep working if you have a passkey.</p>
-    <p>You stay signed in here. Everywhere else you were signed out, and applications will ask you to sign in again.</p>
-    <p class="muted">Also delete the entry from the app.</p>
-    <p><a href="/account/security">Back</a></p>
+    <h1>@T["Authenticator app removed"]</h1>
+    <p class="success" role="status">@T["Signing in no longer asks for a code of the app. Your recovery codes only keep working if you have a passkey."]</p>
+    <p>@T["You stay signed in here. Everywhere else you were signed out, and applications will ask you to sign in again."]</p>
+    <p class="muted">@T["Also delete the entry from the app."]</p>
+    <p><a href="/account/security">@T["Back"]</a></p>
 }
 else if (Model.NotEnrolled)
 {
-    <h1>Remove authenticator app</h1>
-    <p>No authenticator app is set up.</p>
-    <p><a href="/account/security">Back</a></p>
+    <h1>@T["Remove authenticator app"]</h1>
+    <p>@T["No authenticator app is set up."]</p>
+    <p><a href="/account/security">@T["Back"]</a></p>
 }
 else
 {
-    <h1>Remove authenticator app</h1>
-    <p>Without it or a passkey, your password alone signs you in. Confirm with a code of the app, or with a recovery code if you no longer have it.</p>
+    <h1>@T["Remove authenticator app"]</h1>
+    <p>@T["Without it or a passkey, your password alone signs you in. Confirm with a code of the app, or with a recovery code if you no longer have it."]</p>
 
     @if (Model.ErrorMessage is not null)
     {
-        <p class="error" role="alert">@Model.ErrorMessage</p>
+        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
     }
 
     <form method="post">
-        <label asp-for="Code">Code</label>
+        <label asp-for="Code">@T["Code"]</label>
         <input asp-for="Code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="64" required autofocus />
 
-        <p class="muted">Afterwards you are signed out everywhere else.</p>
+        <p class="muted">@T["Afterwards you are signed out everywhere else."]</p>
 
         <div class="actions">
-            <button type="submit" class="danger">Remove</button>
+            <button type="submit" class="danger">@T["Remove"]</button>
         </div>
     </form>
 
-    <p class="muted"><a href="/account/security">Cancel</a></p>
+    <p class="muted"><a href="/account/security">@T["Cancel"]</a></p>
 }

@@ -43,15 +43,17 @@ public sealed class RequestRegistrationService(
     /// <param name="firstName">The First Name.</param>
     /// <param name="lastName">The Last Name.</param>
     /// <param name="returnUrl">A local URL to continue at afterwards, already checked by the caller, or null.</param>
+    /// <param name="language">The language of the registration page, e.g. <c>de</c>: the email is written in it, and the account keeps it. Null for the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the request is queued.</returns>
-    /// <exception cref="DomainValidationException">Thrown when the address or a Name is not valid. Says nothing about accounts.</exception>
+    /// <exception cref="DomainValidationException">Thrown when the address, a Name or the language is not valid. Says nothing about accounts.</exception>
     /// <exception cref="InvalidOperationException">Thrown when registration is not available. The caller checks this first.</exception>
     public async Task ExecuteAsync(
         string email,
         string firstName,
         string lastName,
         string? returnUrl,
+        string? language = null,
         CancellationToken cancellationToken = default)
     {
         if (!await IsAvailableAsync(cancellationToken))
@@ -62,6 +64,6 @@ public sealed class RequestRegistrationService(
         // The same rules as for the User created later, so the person learns about a typing error now.
         var user = User.CreateWithoutPassword(email, firstName, lastName);
 
-        _ = queue.TryEnqueue(new QueuedRegistrationRequest(user.Email, user.FirstName, user.LastName, returnUrl));
+        _ = queue.TryEnqueue(new QueuedRegistrationRequest(user.Email, user.FirstName, user.LastName, returnUrl, User.NormalizeLocale(language)));
     }
 }

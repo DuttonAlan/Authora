@@ -54,6 +54,7 @@ public sealed class GetUserService(
             await signInMethodChecker.CanSignInAsync(user.Id, cancellationToken: cancellationToken),
             user.FirstName,
             user.LastName,
+            user.Locale,
             user.State,
             user.FailedLoginCount,
             lockoutEndAt,

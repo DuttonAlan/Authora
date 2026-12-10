@@ -2,29 +2,32 @@
 @model Authora.Api.Pages.OAuth.EndSessionModel
 @inject Authora.Core.Application.Appearance.BrandingCache BrandingCache
 @{
-    ViewData["Title"] = Model.ErrorDescription is not null ? "Sign-out error" : "Sign out";
+    ViewData["Title"] = Model.ErrorDescription is not null ? T["Sign-out error"] : T["Sign out"];
 }
 
 @if (Model.ErrorDescription is not null)
 {
-    <h1>The request cannot be processed</h1>
-    <p class="error" role="alert">@Model.ErrorDescription</p>
-    <p class="muted">The application that sent you here is not configured correctly. You can close this page.</p>
+    <h1>@T["The request cannot be processed"]</h1>
+    @* The description is for the developer of the application, so it stays English unless it has a translation. *@
+    <p class="error" role="alert">@T[Model.ErrorDescription]</p>
+    <p class="muted">@T["The application that sent you here is not configured correctly. You can close this page."]</p>
 }
 else if (Model.ConfirmationRequest is not null)
 {
-    <h1>Sign out of @((await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName)?</h1>
+    var productName = (await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName;
+
+    <h1>@T["Sign out of {0}?", productName]</h1>
 
     @if (Model.ConfirmationRequest.Client is not null)
     {
-        <p><strong>@Model.ConfirmationRequest.Client.Name</strong> asks to sign you out.</p>
+        <p>@H["<strong>{0}</strong> asks to sign you out.", Model.ConfirmationRequest.Client.Name]</p>
     }
     else
     {
-        <p>An application asks to sign you out.</p>
+        <p>@T["An application asks to sign you out."]</p>
     }
 
-    <p>Signed in as <strong>@Model.SignedInEmail</strong>. Signing out ends your session at @((await BrandingCache.GetAsync(HttpContext.RequestAborted)).ProductName), so every application asks you to sign in again.</p>
+    <p>@H["Signed in as <strong>{0}</strong>. Signing out ends your session at {1}, so every application asks you to sign in again.", Model.SignedInEmail ?? string.Empty, productName]</p>
 
     <form method="post">
         @foreach (var parameter in Model.Parameters)
@@ -33,18 +36,18 @@ else if (Model.ConfirmationRequest is not null)
         }
 
         <div class="actions">
-            <button type="submit" name="@Authora.Api.Pages.OAuth.EndSessionModel.DecisionField" value="stay">Stay signed in</button>
-            <button type="submit" name="@Authora.Api.Pages.OAuth.EndSessionModel.DecisionField" value="@Authora.Api.Pages.OAuth.EndSessionModel.SignOutDecision" class="primary">Sign out</button>
+            <button type="submit" name="@Authora.Api.Pages.OAuth.EndSessionModel.DecisionField" value="stay">@T["Stay signed in"]</button>
+            <button type="submit" name="@Authora.Api.Pages.OAuth.EndSessionModel.DecisionField" value="@Authora.Api.Pages.OAuth.EndSessionModel.SignOutDecision" class="primary">@T["Sign out"]</button>
         </div>
     </form>
 }
 else if (Model.SignedOut)
 {
-    <h1>You are signed out</h1>
-    <p>You can close this page.</p>
+    <h1>@T["You are signed out"]</h1>
+    <p>@T["You can close this page."]</p>
 }
 else
 {
-    <h1>You are still signed in</h1>
-    <p>You can close this page.</p>
+    <h1>@T["You are still signed in"]</h1>
+    <p>@T["You can close this page."]</p>
 }

@@ -161,7 +161,7 @@ public sealed class ChangeEmailModel(
         }
         catch (DomainValidationException exception)
         {
-            return Failed(exception.Message);
+            return Failed(exception.Reason);
         }
         catch (ConflictException)
         {

@@ -7,6 +7,7 @@ using Authora.Api.OAuth;
 using Authora.Api.Oidc;
 using Authora.Core.Abstractions;
 using Authora.Core.Application.Account.SecondFactors;
+using Authora.Core.Application.Localization;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.Oidc;
 using Authora.Core.Application.Oidc.Jwks;
@@ -25,12 +26,14 @@ namespace Authora.Api.Controllers;
 /// <param name="signingKeyProvider">The provider of the published keys.</param>
 /// <param name="getUserInfoService">The Service behind the UserInfo endpoint.</param>
 /// <param name="secondFactors">The registered second factors, which decide the reachable <c>acr</c> values.</param>
+/// <param name="languages">The offered languages, published as <c>ui_locales_supported</c>.</param>
 [ApiExplorerSettings(IgnoreApi = true)]
 public sealed class OidcController(
     IOptions<OAuthOptions> options,
     ISigningKeyProvider signingKeyProvider,
     GetUserInfoService getUserInfoService,
-    SecondFactorRegistry secondFactors) : ControllerBase
+    SecondFactorRegistry secondFactors,
+    SupportedLanguages languages) : ControllerBase
 {
     /// <summary>
     ///     How long Clients may cache the discovery document and the JWKS. A new key must be published at least this
@@ -50,7 +53,8 @@ public sealed class OidcController(
         return Ok(DiscoveryDocument.Create(
             options.Value.Issuer,
             secondFactors.All.Select(factor => factor.Method),
-            options.Value.RequirePushedAuthorizationRequests));
+            options.Value.RequirePushedAuthorizationRequests,
+            languages.All));
     }
 
     /// <summary>

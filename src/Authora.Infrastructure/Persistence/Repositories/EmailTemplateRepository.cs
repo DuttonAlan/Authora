@@ -23,11 +23,19 @@ public sealed class EmailTemplateRepository(AuthoraContext context) : IEmailTemp
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<EmailTemplate>> GetAllAsNoTracking(string language, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<EmailTemplate>> GetAsNoTracking(EmailType type, IReadOnlyCollection<string> languages, CancellationToken cancellationToken = default)
     {
         return await context.EmailTemplates
             .AsNoTracking()
-            .Where(template => template.Language == language)
+            .Where(template => template.Type == type && languages.Contains(template.Language))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<EmailTemplate>> GetAllAsNoTracking(CancellationToken cancellationToken = default)
+    {
+        return await context.EmailTemplates
+            .AsNoTracking()
             .ToListAsync(cancellationToken);
     }
 

@@ -38,4 +38,9 @@ internal static class SessionClaimTypes
     ///     An authentication method the User completed in the Session (RFC 8176), e.g. <c>pwd</c>. One claim per method.
     /// </summary>
     public const string AuthenticationMethod = "amr";
+
+    /// <summary>
+    ///     The language the User chose, e.g. <c>de</c>. Only present if they chose one.
+    /// </summary>
+    public const string Locale = "locale";
 }

@@ -85,7 +85,8 @@ public sealed class ProcessRegistrationRequestService(
                 queued.LastName,
                 queued.ReturnUrl,
                 now,
-                settings.LinkLifetime);
+                settings.LinkLifetime,
+                queued.Language);
         }
         catch (DomainValidationException)
         {
@@ -127,7 +128,8 @@ public sealed class ProcessRegistrationRequestService(
                     EmailContents.AlreadyRegistered(
                         user,
                         new Uri(issuer + RegistrationLink.SignInPath, UriKind.Absolute),
-                        await OffersPasswordResetAsync(cancellationToken) ? new Uri(issuer + RegistrationLink.ForgotPasswordPath, UriKind.Absolute) : null),
+                        await OffersPasswordResetAsync(cancellationToken) ? new Uri(issuer + RegistrationLink.ForgotPasswordPath, UriKind.Absolute) : null,
+                        request.Locale),
                     cancellationToken);
             }
 
