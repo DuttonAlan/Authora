@@ -1037,6 +1037,58 @@ namespace Authora.Infrastructure.Persistence.Migrations
                     b.ToTable("passkey_challenges", "auth");
                 });
 
+            modelBuilder.Entity("Authora.Core.Domain.Entities.PendingRegistration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("ReturnUrl")
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("NormalizedEmail");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("registration_requests", "auth");
+                });
+
             modelBuilder.Entity("Authora.Core.Domain.Entities.Permission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1165,6 +1217,53 @@ namespace Authora.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("refresh_tokens", "auth");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.RegistrationEmail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("NormalizedEmail", "SentAt");
+
+                    b.ToTable("registration_emails", "auth");
+                });
+
+            modelBuilder.Entity("Authora.Core.Domain.Entities.RegistrationPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("RequireApproval")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("registration_policy", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_registration_policy_singleton", "\"Id\" = '00000000-0000-0000-0000-000000000002'");
+                        });
                 });
 
             modelBuilder.Entity("Authora.Core.Domain.Entities.Role", b =>

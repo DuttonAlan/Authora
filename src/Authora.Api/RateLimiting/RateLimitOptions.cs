@@ -58,6 +58,13 @@ public sealed class RateLimitOptions
     public int EmailVerificationPermitsPerMinute { get; set; } = 5;
 
     /// <summary>
+    ///     Submissions of the registration form and the confirmation form together per minute and IP address, against
+    ///     probing addresses, flooding mailboxes and guessing links. Defaults to 5. Each address also gets at most
+    ///     <c>Authora:Registration:MaxEmailsPerHour</c> registration emails.
+    /// </summary>
+    public int RegistrationPermitsPerMinute { get; set; } = 5;
+
+    /// <summary>
     ///     Requests to export the audit log per minute and IP address. Every export reads many events, so this is low.
     ///     Defaults to 10.
     /// </summary>

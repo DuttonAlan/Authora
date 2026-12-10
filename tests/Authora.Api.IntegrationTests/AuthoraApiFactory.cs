@@ -549,6 +549,7 @@ public sealed class AuthoraApiFactory : WebApplicationFactory<Program>, IAsyncLi
         builder.UseSetting("Authora:RateLimiting:SignInPermitsPerMinute", "10000");
         builder.UseSetting("Authora:RateLimiting:EmailVerificationPermitsPerMinute", "10000");
         builder.UseSetting("Authora:RateLimiting:AuditExportPermitsPerMinute", "10000");
+        builder.UseSetting("Authora:RateLimiting:RegistrationPermitsPerMinute", "10000");
 
         builder.ConfigureTestServices(services =>
         {

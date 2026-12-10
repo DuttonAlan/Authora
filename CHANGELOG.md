@@ -6,7 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Upgrading
+
+- Apply the new migration `AddSelfRegistration` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Registration stays off until an administrator turns it on.
+- The new Permissions `registration.read` and `registration.update` are given to the `admin` Role.
+- Users can have the new state `PendingApproval`; clients of `GET /api/users` that switch on `state` should expect it.
+
+### Added
+
+- Self-registration: people can create their own account on the sign-in page, confirmed by a link to their email address, optionally waiting for approval by an administrator (`POST /api/users/{id}/approve`). Off by default; needs email delivery. The page does not reveal which addresses have an account. See [Allow self-registration](docs/how-to/allow-self-registration.md).
+
 ### Changed
+
+- `POST /api/users/{id}/activate` returns `409` for a User who waits for approval; approve them instead.
 
 - New Authora logo in the admin interface and on the documentation website.
 

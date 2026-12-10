@@ -31,6 +31,7 @@ using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Dpop;
 using Authora.Core.Application.Oidc;
+using Authora.Core.Application.Registration;
 using Authora.Core.Application.Webhooks;
 using Authora.Core.Telemetry;
 using Authora.Infrastructure;
@@ -170,6 +171,9 @@ builder.Services.AddOptions<EmailVerificationOptions>()
     .ValidateOnStart();
 builder.Services.AddOptions<InvitationOptions>()
     .Bind(builder.Configuration.GetSection(InvitationOptions.SectionName))
+    .ValidateOnStart();
+builder.Services.AddOptions<RegistrationOptions>()
+    .Bind(builder.Configuration.GetSection(RegistrationOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<BootstrapOptions>()
     .Bind(builder.Configuration.GetSection(BootstrapOptions.SectionName))

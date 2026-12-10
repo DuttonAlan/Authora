@@ -26,7 +26,7 @@ const outcomes = [
     { value: 'Failed', label: 'Failed' }
 ];
 
-const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy'];
+const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy'];
 
 const filterNames = ['type', 'actorUserId', 'targetType', 'targetId', 'outcome', 'from', 'to'];
 const moreFilterNames = ['actorUserId', 'targetType', 'targetId', 'from', 'to'];

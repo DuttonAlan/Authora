@@ -271,6 +271,18 @@ public static class AuditEventTypes
         /// </summary>
         public const string Provisioned = "user.provisioned";
 
+        /// <summary>
+        ///     A person created their own account through self-registration, after confirming their Email with the link
+        ///     sent to it. The actor is the new User. The Details say whether the account waits for approval by an
+        ///     administrator and whether a password was set.
+        /// </summary>
+        public const string Registered = "user.registered";
+
+        /// <summary>
+        ///     An administrator approved a self-registered User who waited for it; the User can sign in now.
+        /// </summary>
+        public const string Approved = "user.approved";
+
         /// <summary>The Email or Name of a User was changed.</summary>
         public const string Updated = "user.updated";
 
@@ -559,6 +571,17 @@ public static class AuditEventTypes
     {
         /// <summary>The policy was changed; the Details list every setting.</summary>
         public const string Updated = "sign-in-policy.updated";
+    }
+
+    /// <summary>
+    ///     Changes to whether people can create their own account. The Target is the only policy, by its fixed Id.
+    ///     Registrations themselves are not audited until the account is created (<see cref="Users.Registered"/>):
+    ///     anyone can submit them without signing in.
+    /// </summary>
+    public static class Registration
+    {
+        /// <summary>The registration policy was changed; the Details list every setting.</summary>
+        public const string PolicyUpdated = "registration-policy.updated";
     }
 
     /// <summary>

@@ -18,7 +18,7 @@ internal static class Schemas
 
     /// <summary>
     ///     The OAuth runtime state: Sessions, Authorization Codes, Consents, Grants, Access Tokens and Refresh Tokens,
-    ///     the one-time tokens of email links, the outbox of back-channel logout notifications, the webhooks with their
+    ///     the one-time tokens of email links, the self-registrations that wait for confirmation, the outbox of back-channel logout notifications, the webhooks with their
     ///     outbox and deliveries, and the signing keys Authora manages itself.
     /// </summary>
     public const string Auth = "auth";

@@ -271,6 +271,23 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions for self-registration, whether people can create their own account.
+    /// </summary>
+    public static class Registration
+    {
+        /// <summary>
+        ///     Read whether self-registration is on and whether new accounts wait for approval.
+        /// </summary>
+        public const string Read = "registration.read";
+
+        /// <summary>
+        ///     Turn self-registration on or off and decide whether new accounts wait for approval. Turning it on lets
+        ///     anyone create an account, so only an administrator can grant this Permission.
+        /// </summary>
+        public const string Update = "registration.update";
+    }
+
+    /// <summary>
     ///     Permissions for the keys that sign ID Tokens, Logout Tokens and JWT Access Tokens.
     /// </summary>
     public static class SigningKeys
@@ -379,6 +396,8 @@ public static class PermissionNames
         Branding.Update,
         SignInPolicy.Read,
         SignInPolicy.Update,
+        Registration.Read,
+        Registration.Update,
         SigningKeys.Read,
         SigningKeys.Rotate,
         Health.Read,

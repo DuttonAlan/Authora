@@ -15,6 +15,7 @@ import * as clients from './views/clients.js';
 import * as groups from './views/groups.js';
 import * as home from './views/home.js';
 import * as identityProviders from './views/identity-providers.js';
+import * as registration from './views/registration.js';
 import * as roles from './views/roles.js';
 import * as scopes from './views/scopes.js';
 import * as signInPolicy from './views/sign-in-policy.js';
@@ -42,6 +43,7 @@ const routes = [
     { pattern: /^\/audit$/, view: audit.list, permission: ['audit.read', 'audit.verify', 'audit.export'] },
     { pattern: /^\/appearance$/, view: appearance.show, permission: 'branding.read' },
     { pattern: /^\/sign-in-policy$/, view: signInPolicy.show, permission: 'sign-in-policy.read' },
+    { pattern: /^\/registration$/, view: registration.show, permission: 'registration.read' },
     { pattern: /^\/signing-keys$/, view: signingKeys.show, permission: 'signing-keys.read' },
     { pattern: /^\/webhooks$/, view: webhooks.list, permission: 'webhooks.read' },
     { pattern: new RegExp(`^/webhooks/${id}$`), view: webhooks.detail, permission: 'webhooks.read' }
@@ -66,6 +68,7 @@ const navigation = [
     {
         label: 'Security', items: [
             { path: '/sign-in-policy', label: 'Sign-in', icon: 'shield', permission: 'sign-in-policy.read' },
+            { path: '/registration', label: 'Registration', icon: 'userPlus', permission: 'registration.read' },
             { path: '/identity-providers', label: 'Identity providers', icon: 'signIn', permission: 'identity-providers.read' },
             { path: '/audit', label: 'Audit log', icon: 'audit', permission: ['audit.read', 'audit.verify', 'audit.export'] }
         ]

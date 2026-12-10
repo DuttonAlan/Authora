@@ -140,6 +140,11 @@ using Authora.Core.Application.Passkeys.SignIn;
 using Authora.Core.Application.Passkeys.StartAuthentication;
 using Authora.Core.Application.Passkeys.StartRegistration;
 using Authora.Core.Application.Permissions.GetAll;
+using Authora.Core.Application.Registration;
+using Authora.Core.Application.Registration.Confirm;
+using Authora.Core.Application.Registration.Get;
+using Authora.Core.Application.Registration.Request;
+using Authora.Core.Application.Registration.Update;
 using Authora.Core.Application.Roles.Create;
 using Authora.Core.Application.Roles.Delete;
 using Authora.Core.Application.Roles.Get;
@@ -163,6 +168,7 @@ using Authora.Core.Application.SigningKeys.Revoke;
 using Authora.Core.Application.SigningKeys.Rotate;
 using Authora.Core.Application.Users;
 using Authora.Core.Application.Users.Activate;
+using Authora.Core.Application.Users.Approve;
 using Authora.Core.Application.Users.AssignApiRole;
 using Authora.Core.Application.Users.AssignRole;
 using Authora.Core.Application.Users.Create;
@@ -242,6 +248,13 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<GetSignInPolicyService>();
         serviceCollection.AddTransient<UpdateSignInPolicyService>();
         serviceCollection.AddTransient<PreviewSignInPolicyService>();
+
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RegistrationOptions>, RegistrationOptionsValidator>());
+        serviceCollection.AddTransient<GetRegistrationPolicyService>();
+        serviceCollection.AddTransient<UpdateRegistrationPolicyService>();
+        serviceCollection.AddTransient<RequestRegistrationService>();
+        serviceCollection.AddTransient<ProcessRegistrationRequestService>();
+        serviceCollection.AddTransient<ConfirmRegistrationService>();
         serviceCollection.AddTransient<SessionRevoker>();
         serviceCollection.AddTransient<SignOutService>();
         serviceCollection.AddTransient<StartStepUpService>();
@@ -425,6 +438,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<UpdateScopeService>();
 
         serviceCollection.AddTransient<ActivateUserService>();
+        serviceCollection.AddTransient<ApproveUserService>();
         serviceCollection.AddTransient<AssignUserApiRoleService>();
         serviceCollection.AddTransient<AssignRoleService>();
         serviceCollection.AddTransient<CreateUserService>();

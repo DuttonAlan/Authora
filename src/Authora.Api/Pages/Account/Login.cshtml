@@ -114,4 +114,9 @@ else
             }
         </div>
     }
+
+    @if (Model.CanRegister && !Model.IsSignedIn)
+    {
+        <p class="muted">New here? <a href="@Model.RegisterUrl">Create an account</a></p>
+    }
 }

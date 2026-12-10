@@ -79,4 +79,11 @@ internal static class AdvisoryLockKeys
     ///     provider's Id.
     /// </summary>
     public const int IdentityProviderLinks = 0x4944_504C; // "IDPL"
+
+    /// <summary>
+    ///     First key of the two-key locks that serialize the self-registrations of one Email: counting the emails of the
+    ///     last hour against storing a new request, and confirming one request against confirming another, so one
+    ///     User at most is created. The second key is derived from the normalized Email.
+    /// </summary>
+    public const int Registrations = 0x5245_4749; // "REGI"
 }

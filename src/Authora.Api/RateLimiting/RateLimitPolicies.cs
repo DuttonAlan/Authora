@@ -54,6 +54,12 @@ internal static class RateLimitPolicies
     public const string EmailVerification = "email-verification";
 
     /// <summary>
+    ///     Limits submissions of the registration and the confirmation form per client IP address. The number of
+    ///     emails per address is limited by the processing of the request itself.
+    /// </summary>
+    public const string Registration = "registration";
+
+    /// <summary>
     ///     Limits requests to export the audit log per client IP address. An export reads many events.
     /// </summary>
     public const string AuditExport = "audit-export";
@@ -78,7 +84,7 @@ internal static class RateLimitPolicies
             var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
 
             context.HttpContext.RequestServices.GetRequiredService<AuthoraMetrics>()
-                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or Introspection or PasswordReset or EmailVerification or AuditExport ? policy : "other");
+                .RateLimitRejection(policy is SignIn or ExternalSignIn or Token or Introspection or PasswordReset or EmailVerification or Registration or AuditExport ? policy : "other");
 
             return ValueTask.CompletedTask;
         };
@@ -103,6 +109,11 @@ internal static class RateLimitPolicies
         // Only POST sends an email, so showing the page is not limited.
         options.AddPolicy(EmailVerification, context => HttpMethods.IsPost(context.Request.Method)
             ? PerIpAddress(context, EmailVerification, GetOptions(context).EmailVerificationPermitsPerMinute)
+            : RateLimitPartition.GetNoLimiter(string.Empty));
+
+        // Only POST queues a registration or creates an account, so opening the form or the link is not limited.
+        options.AddPolicy(Registration, context => HttpMethods.IsPost(context.Request.Method)
+            ? PerIpAddress(context, Registration, GetOptions(context).RegistrationPermitsPerMinute)
             : RateLimitPartition.GetNoLimiter(string.Empty));
 
         options.AddPolicy(AuditExport, context => PerIpAddress(context, AuditExport, GetOptions(context).AuditExportPermitsPerMinute));

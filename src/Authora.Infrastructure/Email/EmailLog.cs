@@ -62,4 +62,19 @@ internal static partial class EmailLog
 
     [LoggerMessage(EventId = 14030, Level = LogLevel.Error, Message = "A password reset request is dropped, because the server is stopping and its queue is closed.")]
     public static partial void PasswordResetQueueClosed(this ILogger logger);
+
+    [LoggerMessage(EventId = 14031, Level = LogLevel.Error, Message = "The queue of registration requests is full ({Capacity} requests). The request is dropped.")]
+    public static partial void RegistrationQueueFull(this ILogger logger, int capacity);
+
+    [LoggerMessage(EventId = 14032, Level = LogLevel.Error, Message = "A queued registration request failed and is not retried.")]
+    public static partial void QueuedRegistrationFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 14033, Level = LogLevel.Warning, Message = "{Count} queued registration requests were not handled, because the shutdown timeout passed before the queue was empty.")]
+    public static partial void QueuedRegistrationsDropped(this ILogger logger, int count);
+
+    [LoggerMessage(EventId = 14034, Level = LogLevel.Information, Message = "The server is stopping. Handling the {Count} queued registration requests first.")]
+    public static partial void DrainingRegistrations(this ILogger logger, int count);
+
+    [LoggerMessage(EventId = 14035, Level = LogLevel.Error, Message = "A registration request is dropped, because the server is stopping and its queue is closed.")]
+    public static partial void RegistrationQueueClosed(this ILogger logger);
 }

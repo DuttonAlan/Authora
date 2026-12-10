@@ -96,6 +96,7 @@ export default defineConfig({
           { text: 'Protect an API with introspection', link: '/how-to/protect-an-api' },
           { text: 'Manage users and access', link: '/how-to/manage-users-and-access' },
           { text: 'Choose how Users sign in', link: '/how-to/configure-sign-in' },
+          { text: 'Allow self-registration', link: '/how-to/allow-self-registration' },
           { text: 'Require multi-factor authentication', link: '/how-to/require-multi-factor-authentication' },
           { text: 'Sign in with Google', link: '/how-to/sign-in-with-google' },
           { text: 'Add an external identity provider', link: '/how-to/add-an-external-identity-provider' },
