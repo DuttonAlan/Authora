@@ -38,7 +38,7 @@ To decide on them:
 2. Open the User and select **Approve** (`users.manage-access`). They get an email that they can sign in now.
 3. Or select **Reject and delete** (`users.delete`). The person is not told.
 
-**Activate** does not apply to these Users, so the audit log always records an approval as `user.approved`.
+**Activate** and **Deactivate** do not apply to these Users, so the audit log always records an approval as `user.approved`.
 
 ## With the API
 

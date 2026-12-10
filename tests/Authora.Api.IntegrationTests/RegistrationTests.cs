@@ -522,8 +522,10 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
             Assert.All(list.GetProperty("items").EnumerateArray(), item => Assert.Equal("PendingApproval", item.GetProperty("state").GetString()));
         }
 
-        // An approval is never recorded as an activation.
+        // An approval is never recorded as an activation, also not by deactivating and then activating.
         Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/activate"));
+        Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/deactivate"));
+        Assert.Equal(UserState.PendingApproval, (await GetUserByEmailAsync(email)).State);
         Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/approve"));
         Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/approve"));
 
@@ -535,6 +537,48 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
         using var signedIn = await SignInAsync(email);
 
         Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+    }
+
+    [Fact]
+    public async Task Approval_WithPasswordsOff_DoesNotShowTheUserAsInvited()
+    {
+        await SetPoliciesAsync(enabled: true, requireApproval: true, password: false, emailCode: true);
+
+        try
+        {
+            var email = NewEmail();
+            using var browser = CreateBrowser();
+
+            await RegisterAsync(browser, email);
+            var token = ReadToken(Assert.Single(await factory.EmailSender.WaitForAsync(email)));
+
+            using (var confirmed = await ConfirmAsync(browser, token, password: null))
+            {
+                Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+            }
+
+            var user = await GetUserByEmailAsync(email);
+            var admin = await CreateAdministratorTokenAsync();
+
+            Assert.True(user.IsSelfRegistered);
+            Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/approve"));
+
+            // No password and no sign-in yet, like an invited User, but nobody invited them.
+            using (var details = await SendAsync(admin, HttpMethod.Get, $"/api/users/{user.Id}"))
+            {
+                var body = await details.Content.ReadFromJsonAsync<JsonElement>(Cancellation);
+
+                Assert.Equal("Active", body.GetProperty("state").GetString());
+                Assert.False(body.GetProperty("hasPassword").GetBoolean());
+                Assert.False(body.GetProperty("invitationPending").GetBoolean());
+            }
+
+            Assert.Equal(HttpStatusCode.Conflict, await SendForStatusAsync(admin, HttpMethod.Post, $"/api/users/{user.Id}/invitation"));
+        }
+        finally
+        {
+            await SetPoliciesAsync(enabled: false);
+        }
     }
 
     [Fact]

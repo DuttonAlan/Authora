@@ -163,7 +163,7 @@ public sealed class UserRepository(AuthoraContext context) : IUserRepository
             .Where(user => user.Id != excludedUserId)
             .Where(user => user.State == UserState.Active || user.State == UserState.Inactive)
             // Same rule as User.IsInvitationPending.
-            .Where(user => user.PasswordHash != null || user.LastLoginAt != null)
+            .Where(user => user.PasswordHash != null || user.LastLoginAt != null || user.IsSelfRegistered)
             .CountAsync(user => user.Roles.Any(role => role.Id == roleId), cancellationToken);
     }
 

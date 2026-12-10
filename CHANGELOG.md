@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrading
 
-- Apply the new migration `AddSelfRegistration` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Registration stays off until an administrator turns it on.
+- Apply the new migrations `AddSelfRegistration` and `AddUserSelfRegistered` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Registration stays off until an administrator turns it on.
 - The new Permissions `registration.read` and `registration.update` are given to the `admin` Role.
 - Users can have the new state `PendingApproval`; clients of `GET /api/users` that switch on `state` should expect it.
 
@@ -18,9 +18,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `POST /api/users/{id}/activate` returns `409` for a User who waits for approval; approve them instead.
-
+- `POST /api/users/{id}/activate` and `/deactivate` return `409` for a User who waits for approval; approve them instead, or delete them to reject the registration.
 - New Authora logo in the admin interface and on the documentation website.
+
+### Security
+
+- .NET packages updated to 10.0.16 for the denial-of-service advisories GHSA-jhxf-6qff-p2jg (`Microsoft.Bcl.Cryptography`) and GHSA-47j5-f64q-w7xc (`Microsoft.Extensions.Identity.Core`). The container images are built on the `10.0` .NET images and pick up the patched runtime when rebuilt.
 
 ## [0.6.0] - 2026-12-09
 

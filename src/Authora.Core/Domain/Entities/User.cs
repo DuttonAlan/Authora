@@ -130,6 +130,12 @@ public sealed class User
     public DateTime? LastLoginAt { get; set; }
 
     /// <summary>
+    ///     Whether the User created their own account through self-registration. Set via
+    ///     <see cref="Register(string, string, string, string?)"/>.
+    /// </summary>
+    public bool IsSelfRegistered { get; private set; }
+
+    /// <summary>
     ///     Random value that changes on security-relevant events. Sessions and Refresh Tokens that were
     ///     issued with a different value are no longer valid.
     /// </summary>
@@ -161,9 +167,10 @@ public sealed class User
     ///     signed up through an external identity provider have no password either, but signed in when they were created.
     /// </summary>
     /// <remarks>
-    ///     A self-registered User waiting for approval is not invited: they chose how to sign in themselves.
+    ///     A self-registered User is never invited: they chose how to sign in themselves, also when they have no password
+    ///     and have not signed in yet because they waited for approval.
     /// </remarks>
-    public bool IsInvitationPending => PasswordHash is null && LastLoginAt is null && State is not (UserState.Deleted or UserState.PendingApproval);
+    public bool IsInvitationPending => PasswordHash is null && LastLoginAt is null && !IsSelfRegistered && State != UserState.Deleted;
 
     /// <summary>
     ///     Whether the User registered themselves and waits for an administrator to approve the account.
@@ -209,6 +216,27 @@ public sealed class User
         user.SetFirstName(firstName);
         user.SetLastName(lastName);
         user.SetEmail(email);
+
+        return user;
+    }
+
+    /// <summary>
+    ///     Creates a new <see cref="UserState.Active"/> User who registered themselves (<see cref="IsSelfRegistered"/>),
+    ///     with a password or, while the sign-in policy offers none, without one.
+    /// </summary>
+    /// <param name="email">The Email of the User.</param>
+    /// <param name="firstName">The First Name of the User.</param>
+    /// <param name="lastName">The Last Name of the User.</param>
+    /// <param name="passwordHash">The hash of the chosen password, or <see langword="null"/> for none. The plain-text password must never be passed to the domain.</param>
+    /// <returns>The created User.</returns>
+    /// <exception cref="DomainValidationException">Thrown when a value is empty or too long, or the Email is not valid.</exception>
+    public static User Register(string email, string firstName, string lastName, string? passwordHash)
+    {
+        var user = passwordHash is null
+            ? CreateWithoutPassword(email, firstName, lastName)
+            : Create(email, firstName, lastName, passwordHash);
+
+        user.IsSelfRegistered = true;
 
         return user;
     }
@@ -430,10 +458,10 @@ public sealed class User
     ///     Makes a newly self-registered User <see cref="UserState.PendingApproval"/>, so they cannot sign in until an
     ///     administrator approves the account with <see cref="Approve"/>.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown when the User signed in already or is not active.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the User did not register themselves, signed in already or is not active.</exception>
     public void RequireApproval()
     {
-        if (State != UserState.Active || LastLoginAt is not null)
+        if (!IsSelfRegistered || State != UserState.Active || LastLoginAt is not null)
         {
             throw new InvalidOperationException("Only a new User can wait for approval.");
         }
@@ -462,10 +490,17 @@ public sealed class User
     /// <remarks>
     ///     Does not check whether the User is the last administrator. Callers must check this first.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the User is deleted, which is final, or waits for approval.</exception>
     public void Deactivate()
     {
         EnsureNotDeleted();
+
+        // Services check this first and return 409. Otherwise deactivating and activating would let the User in
+        // without an approval.
+        if (State == UserState.PendingApproval)
+        {
+            throw new InvalidOperationException("A User who waits for approval is approved or deleted, not deactivated.");
+        }
 
         State = UserState.Deactivated;
         RotateSecurityStamp();

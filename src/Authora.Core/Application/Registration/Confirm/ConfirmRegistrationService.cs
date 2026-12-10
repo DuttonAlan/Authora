@@ -127,9 +127,7 @@ public sealed class ConfirmRegistrationService(
             return new ConfirmRegistrationResult(ConfirmRegistrationStatus.AlreadyRegistered);
         }
 
-        var user = passwordHash is null
-            ? User.CreateWithoutPassword(request.Email, request.FirstName, request.LastName)
-            : User.Create(request.Email, request.FirstName, request.LastName, passwordHash);
+        var user = User.Register(request.Email, request.FirstName, request.LastName, passwordHash);
 
         user.MarkEmailVerified(now);
 

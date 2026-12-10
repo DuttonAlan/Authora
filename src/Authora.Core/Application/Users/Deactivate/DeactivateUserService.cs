@@ -42,7 +42,7 @@ public sealed class DeactivateUserService(
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the User is deactivated.</returns>
     /// <exception cref="NotFoundException">Thrown when the User does not exist.</exception>
-    /// <exception cref="ConflictException">Thrown when the User is deleted or the last administrator.</exception>
+    /// <exception cref="ConflictException">Thrown when the User is deleted, waits for approval or is the last administrator.</exception>
     /// <exception cref="ForbiddenException">Thrown when the caller may not act on the User.</exception>
     public async Task ExecuteAsync(
         Guid id,
@@ -56,6 +56,12 @@ public sealed class DeactivateUserService(
         if (user.State == UserState.Deleted)
         {
             throw new ConflictException("A deleted User cannot be deactivated.");
+        }
+
+        // Deactivating and then activating would let the User in without an approval.
+        if (user.State == UserState.PendingApproval)
+        {
+            throw new ConflictException("The User waits for approval. Approve the User, or delete them to reject the registration.");
         }
 
         var entry = AuditEntry.ForUser(AuditEventTypes.Users.Deactivated, user.Id);
