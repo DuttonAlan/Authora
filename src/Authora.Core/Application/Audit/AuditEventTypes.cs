@@ -585,6 +585,19 @@ public static class AuditEventTypes
     }
 
     /// <summary>
+    ///     Changes to the texts of the emails. The Target is the email by its type, e.g. <c>password-reset</c>. Test
+    ///     emails are not audited.
+    /// </summary>
+    public static class EmailTemplates
+    {
+        /// <summary>The texts of an email were changed; the Details list them, <c>built-in</c> for those not changed.</summary>
+        public const string Updated = "email-template.updated";
+
+        /// <summary>The texts of an email were reset to the built-in ones.</summary>
+        public const string Reset = "email-template.reset";
+    }
+
+    /// <summary>
     ///     The lifecycle of the signing keys Authora manages itself (<c>Authora:Oidc:KeyManagement</c> set to
     ///     <c>Automatic</c>). The Target is the key by its <c>kid</c>; the Details name the reason: <c>Scheduled</c>,
     ///     <c>Manual</c> (an administrator started a rotation), <c>Revoked</c> or <c>Recovery</c> (the active key could not

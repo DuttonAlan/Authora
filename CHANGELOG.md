@@ -11,15 +11,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Apply the new migrations `AddSelfRegistration` and `AddUserSelfRegistered` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Registration stays off until an administrator turns it on.
 - The new Permissions `registration.read` and `registration.update` are given to the `admin` Role.
 - Users can have the new state `PendingApproval`; clients of `GET /api/users` that switch on `state` should expect it.
+- Apply the new migrations `AddEmailTemplates` and `AddEmailTemplateConcurrencyToken`. The new Permissions `email-templates.read` and `email-templates.update` are given to the `admin` Role. Emails keep their built-in texts until an administrator changes them.
 
 ### Added
 
 - Self-registration: people can create their own account on the sign-in page, confirmed by a link to their email address, optionally waiting for approval by an administrator (`POST /api/users/{id}/approve`). Off by default; needs email delivery. The page does not reveal which addresses have an account. See [Allow self-registration](docs/how-to/allow-self-registration.md).
+- Customizable email templates ([#123](https://github.com/DuttonAlan/Authora/issues/123)): administrators change the subject and texts of each of the eleven emails, with placeholders such as `{{user.firstName}}` and `{{validFor}}`, on the new page **Settings › Emails** with a live preview, a test email to themselves and a reset to the built-in texts. Admin API `/api/email-templates`, audit events `email-template.updated` and `email-template.reset`. See [Customize the emails](docs/how-to/customize-the-emails.md).
 
 ### Changed
 
 - `POST /api/users/{id}/activate` and `/deactivate` return `409` for a User who waits for approval; approve them instead, or delete them to reject the registration.
 - New Authora logo in the admin interface and on the documentation website.
+- Emails show the logo, or the product name, of the Branding at the top, and their button has its accent color.
+- The sign-in code is shown on a line of its own in the email, below the text, instead of inside a sentence.
 
 ### Security
 

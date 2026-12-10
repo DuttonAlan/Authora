@@ -26,6 +26,7 @@ namespace Authora.Core.Application.Account.RequestPasswordReset;
 /// <param name="emailTokenRepository">The repository to count the links already sent.</param>
 /// <param name="emailTokenIssuer">Issues the one-time token of the link.</param>
 /// <param name="emailSender">Sends the email.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="options">The password reset settings.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
@@ -36,6 +37,7 @@ public sealed class ProcessPasswordResetRequestService(
     IEmailTokenRepository emailTokenRepository,
     EmailTokenIssuer emailTokenIssuer,
     IEmailSender emailSender,
+    EmailComposer emailComposer,
     TimeProvider timeProvider,
     IOptions<PasswordResetOptions> options,
     IOptions<OAuthOptions> oauthOptions,
@@ -98,7 +100,7 @@ public sealed class ProcessPasswordResetRequestService(
 
         try
         {
-            await emailSender.SendAsync(EmailTemplates.PasswordReset(user, link, settings.LinkLifetime), cancellationToken);
+            await emailSender.SendAsync(await emailComposer.ComposeAsync(EmailContents.PasswordReset(user, link, settings.LinkLifetime), cancellationToken), cancellationToken);
         }
         catch (EmailDeliveryException)
         {

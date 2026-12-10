@@ -31,6 +31,7 @@ namespace Authora.Core.Application.Account.ChangePassword;
 /// <param name="sessionRevoker">Revokes the other Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher to verify the current and hash the new password.</param>
 /// <param name="emailSender">Sends the notification about the change, if email delivery is configured.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
 /// <param name="options">The sign-in settings with the idle timeout.</param>
@@ -42,6 +43,7 @@ public sealed class ChangePasswordService(
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
     IEmailSender emailSender,
+    EmailComposer emailComposer,
     TimeProvider timeProvider,
     SignInLockout lockout,
     IOptions<SignInOptions> options,
@@ -124,7 +126,7 @@ public sealed class ChangePasswordService(
         {
             try
             {
-                await emailSender.SendAsync(EmailTemplates.PasswordChanged(user, now), cancellationToken);
+                await emailSender.SendAsync(await emailComposer.ComposeAsync(EmailContents.PasswordChanged(user, now), cancellationToken), cancellationToken);
             }
             catch (EmailDeliveryException exception)
             {

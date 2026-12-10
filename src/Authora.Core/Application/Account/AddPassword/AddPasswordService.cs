@@ -31,6 +31,7 @@ namespace Authora.Core.Application.Account.AddPassword;
 /// <param name="sessionRevoker">Revokes the other Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher for the new password.</param>
 /// <param name="emailSender">Sends the notification about the change, if email delivery is configured.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The TimeProvider for the Session checks.</param>
 /// <param name="options">The sign-in settings with the idle timeout and the recent authentication window.</param>
 /// <param name="auditLog">The audit log to record the change.</param>
@@ -41,6 +42,7 @@ public sealed class AddPasswordService(
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
     IEmailSender emailSender,
+    EmailComposer emailComposer,
     TimeProvider timeProvider,
     IOptions<SignInOptions> options,
     IAuditLog auditLog,
@@ -108,7 +110,7 @@ public sealed class AddPasswordService(
         {
             try
             {
-                await emailSender.SendAsync(EmailTemplates.PasswordChanged(user, now), cancellationToken);
+                await emailSender.SendAsync(await emailComposer.ComposeAsync(EmailContents.PasswordChanged(user, now), cancellationToken), cancellationToken);
             }
             catch (EmailDeliveryException exception)
             {

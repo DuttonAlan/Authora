@@ -757,7 +757,7 @@ public sealed partial class SignInPolicyTests(AuthoraApiFactory factory) : IClas
     [GeneratedRegex("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"(?<token>[^\"]+)\"")]
     private static partial Regex AntiforgeryPattern();
 
-    [GeneratedRegex(@" is (?<code>\d{6})\. ")]
+    [GeneratedRegex(@"^(?<code>\d{6})\r?$", RegexOptions.Multiline)]
     private static partial Regex CodePattern();
 
     [GeneratedRegex(@"https://\S+/account/invitation\?\S+")]

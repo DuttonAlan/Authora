@@ -21,6 +21,7 @@ namespace Authora.Core.Application.Users;
 /// <param name="emailTokenIssuer">Issues the one-time token of the link.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
 /// <param name="emailQueue">Sends the links that are sent by themselves in the background.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="options">The email verification settings.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
 /// <param name="auditLog">The audit log to record the links sent by themselves.</param>
@@ -29,6 +30,7 @@ public sealed class EmailVerificationSender(
     EmailTokenIssuer emailTokenIssuer,
     IEmailSender emailSender,
     IEmailQueue emailQueue,
+    EmailComposer emailComposer,
     IOptions<EmailVerificationOptions> options,
     IOptions<OAuthOptions> oauthOptions,
     IAuditLog auditLog,
@@ -71,7 +73,7 @@ public sealed class EmailVerificationSender(
         var lifetime = options.Value.LinkLifetime;
         var token = await emailTokenIssuer.IssueAsync(user, EmailTokenPurpose.EmailVerification, lifetime, cancellationToken);
 
-        return EmailTemplates.EmailVerification(user, EmailVerificationLink.Create(oauthOptions.Value.Issuer, token), lifetime);
+        return await emailComposer.ComposeAsync(EmailContents.EmailVerification(user, EmailVerificationLink.Create(oauthOptions.Value.Issuer, token), lifetime), cancellationToken);
     }
 
     /// <summary>

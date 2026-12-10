@@ -271,6 +271,16 @@ See [Customize the sign-in pages](../how-to/customize-the-sign-in-pages.md). Als
 | 23004 | Information | A background image (…, … bytes) was set for the Branding | `PUT /api/branding/background`. |
 | 23005 | Information | The background image of the Branding was removed | `DELETE /api/branding/background`. |
 
+## Email templates
+
+See [Customize the emails](../how-to/customize-the-emails.md). The texts themselves are only in the audit events `email-template.*`.
+
+| Event Id | Level | Message (shortened) | Meaning |
+|---|---|---|---|
+| 30001 | Information | The texts of the email … were changed | `PUT /api/email-templates/{type}`; also recorded as `email-template.updated`. |
+| 30002 | Information | The texts of the email … were reset to the built-in ones | `DELETE /api/email-templates/{type}`; also recorded as `email-template.reset`. |
+| 30003 | Information | A test of the email … was sent to User … | `POST /api/email-templates/{type}/test`. Not audited. A failure is logged by the mail delivery (14xxx). |
+
 ## Several instances
 
 See [Run several instances](../how-to/run-several-instances.md).

@@ -28,6 +28,7 @@ namespace Authora.Core.Application.Account.EmailCode;
 /// <param name="codeRepository">The repository of the codes.</param>
 /// <param name="lockout">The lockout of the User.</param>
 /// <param name="emailQueue">Sends the email in the background.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="secretGenerator">Generates the token for the browser.</param>
 /// <param name="secretHasher">Hashes the token and the code.</param>
 /// <param name="timeProvider">The current time.</param>
@@ -38,6 +39,7 @@ public sealed class EmailCodeIssuer(
     IEmailSignInCodeRepository codeRepository,
     SignInLockout lockout,
     IEmailQueue emailQueue,
+    EmailComposer emailComposer,
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     TimeProvider timeProvider,
@@ -116,7 +118,10 @@ public sealed class EmailCodeIssuer(
 
         await transaction.CommitAsync(cancellationToken);
 
-        if (refusal is null && !emailQueue.TryEnqueue(EmailTemplates.SignInCode(user!, code, lifetime)))
+        // Loaded whether or not a code is sent, so both take the same queries.
+        var email = await emailComposer.LoadAsync(EmailType.SignInCode, cancellationToken);
+
+        if (refusal is null && !emailQueue.TryEnqueue(email.Render(EmailContents.SignInCode(user!, code, lifetime))))
         {
             refusal = "The email queue is full";
         }

@@ -84,7 +84,7 @@ public sealed class RegisterModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>24 hours</c>.
     /// </summary>
-    public string LinkLifetime => EmailTemplates.FormatDuration(options.Value.LinkLifetime);
+    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime);
 
     /// <summary>
     ///     The sign-in page, with the way back to the <see cref="ReturnUrl"/>.

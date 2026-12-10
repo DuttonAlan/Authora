@@ -102,6 +102,7 @@ export default defineConfig({
           { text: 'Add an external identity provider', link: '/how-to/add-an-external-identity-provider' },
           { text: 'Call the admin API', link: '/how-to/call-the-admin-api' },
           { text: 'Customize the sign-in pages', link: '/how-to/customize-the-sign-in-pages' },
+          { text: 'Customize the emails', link: '/how-to/customize-the-emails' },
         ],
       },
       {

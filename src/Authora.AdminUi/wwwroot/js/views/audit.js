@@ -26,7 +26,7 @@ const outcomes = [
     { value: 'Failed', label: 'Failed' }
 ];
 
-const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy'];
+const targetTypes = ['', 'user', 'group', 'role', 'client', 'scope', 'signing-key', 'branding', 'sign-in-policy', 'registration-policy', 'email-template'];
 
 const filterNames = ['type', 'actorUserId', 'targetType', 'targetId', 'outcome', 'from', 'to'];
 const moreFilterNames = ['actorUserId', 'targetType', 'targetId', 'from', 'to'];
@@ -286,8 +286,8 @@ function actor(context, event) {
         parts.length > 0 ? parts : h('span', { class: 'muted', text: event.ipAddress ? 'Not signed in' : 'Authora' }));
 }
 
-const targetPages = { user: 'users', group: 'groups', role: 'roles', client: 'clients', scope: 'scopes' };
-const targetPermissions = { user: 'users.read', group: 'groups.read', role: 'roles.read', client: 'clients.read', scope: 'scopes.read' };
+const targetPages = { user: 'users', group: 'groups', role: 'roles', client: 'clients', scope: 'scopes', 'email-template': 'emails' };
+const targetPermissions = { user: 'users.read', group: 'groups.read', role: 'roles.read', client: 'clients.read', scope: 'scopes.read', 'email-template': 'email-templates.read' };
 
 function target(context, event) {
     if (!event.targetType) {

@@ -28,6 +28,7 @@ namespace Authora.Core.Application.Users.SendPasswordReset;
 /// <param name="userRepository">An Instance of a IUserRepository to load the User.</param>
 /// <param name="emailTokenIssuer">Issues the one-time token of the link.</param>
 /// <param name="emailSender">Sends the email.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="privilegeGuard">The guard that checks that the caller holds all Permissions of the User.</param>
 /// <param name="options">The password reset settings with the lifetime of the link.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
@@ -38,6 +39,7 @@ public sealed class SendPasswordResetService(
     IUserRepository userRepository,
     EmailTokenIssuer emailTokenIssuer,
     IEmailSender emailSender,
+    EmailComposer emailComposer,
     ISignInPolicyRepository policyRepository,
     PrivilegeGuard privilegeGuard,
     IOptions<PasswordResetOptions> options,
@@ -95,7 +97,7 @@ public sealed class SendPasswordResetService(
         try
         {
             await emailSender.SendAsync(
-                EmailTemplates.PasswordReset(user, PasswordResetLink.Create(oauthOptions.Value.Issuer, token), lifetime),
+                await emailComposer.ComposeAsync(EmailContents.PasswordReset(user, PasswordResetLink.Create(oauthOptions.Value.Issuer, token), lifetime), cancellationToken),
                 cancellationToken);
         }
         catch (EmailDeliveryException)

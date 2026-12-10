@@ -49,6 +49,7 @@ namespace Authora.Core.Application.Account.ChangeEmail;
 /// <param name="secondFactors">The second factors a User without a password must have completed.</param>
 /// <param name="emailVerificationSender">Sends the link to confirm the new address.</param>
 /// <param name="emailQueue">Sends the notice to the old address in the background.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="emailSender">Tells whether email delivery is configured.</param>
 /// <param name="timeProvider">The TimeProvider for the lockout and the Session checks.</param>
 /// <param name="lockout">Counts wrong attempts and locks the User out, separately for known browsers.</param>
@@ -65,6 +66,7 @@ public sealed class ChangeEmailService(
     SecondFactorRegistry secondFactors,
     EmailVerificationSender emailVerificationSender,
     IEmailQueue emailQueue,
+    EmailComposer emailComposer,
     IEmailSender emailSender,
     TimeProvider timeProvider,
     SignInLockout lockout,
@@ -210,7 +212,7 @@ public sealed class ChangeEmailService(
 
         // Only if the address really changed; a change of case reaches the same mailbox.
         if (!string.Equals(User.Normalize(oldEmail), user.NormalizedEmail, StringComparison.Ordinal)
-            && !emailQueue.TryEnqueue(EmailTemplates.EmailChanged(user, oldEmail, now)))
+            && !emailQueue.TryEnqueue(await emailComposer.ComposeAsync(EmailContents.EmailChanged(user, oldEmail, now), cancellationToken)))
         {
             logger.EmailChangeNotificationNotQueued(user.Id);
         }

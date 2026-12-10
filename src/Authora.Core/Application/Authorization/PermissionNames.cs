@@ -288,6 +288,23 @@ public static class PermissionNames
     }
 
     /// <summary>
+    ///     Permissions for the texts of the emails Authora sends.
+    /// </summary>
+    public static class EmailTemplates
+    {
+        /// <summary>
+        ///     Read the texts of the emails, built-in and changed.
+        /// </summary>
+        public const string Read = "email-templates.read";
+
+        /// <summary>
+        ///     Change the texts of the emails, reset them, and send test emails to oneself. Every User reads these emails,
+        ///     e.g. the links to reset a password.
+        /// </summary>
+        public const string Update = "email-templates.update";
+    }
+
+    /// <summary>
     ///     Permissions for the keys that sign ID Tokens, Logout Tokens and JWT Access Tokens.
     /// </summary>
     public static class SigningKeys
@@ -398,6 +415,8 @@ public static class PermissionNames
         SignInPolicy.Update,
         Registration.Read,
         Registration.Update,
+        EmailTemplates.Read,
+        EmailTemplates.Update,
         SigningKeys.Read,
         SigningKeys.Rotate,
         Health.Read,
