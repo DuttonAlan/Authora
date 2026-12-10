@@ -50,7 +50,14 @@ public sealed class BackgroundRegistrationService(
         // The timeout passed first: give up on the request in progress and the rest of the queue.
         if (ExecuteTask is { IsCompleted: false })
         {
-            await _abort.CancelAsync();
+            try
+            {
+                await _abort.CancelAsync();
+            }
+            catch (ObjectDisposedException)
+            {
+                // The host gave up waiting at the same timeout and disposed the service meanwhile; Dispose cancelled it.
+            }
         }
     }
 
