@@ -90,7 +90,7 @@ public sealed class RequestEmailVerificationModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>24 hours</c>.
     /// </summary>
-    public string LinkLifetime => EmailTemplates.FormatDuration(options.Value.LinkLifetime);
+    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime);
 
     /// <summary>
     ///     Shows the form, or that the address is already confirmed.

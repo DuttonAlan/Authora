@@ -12,7 +12,7 @@ namespace Authora.Infrastructure.Persistence;
 internal static class Schemas
 {
     /// <summary>
-    ///     Users, Groups, Clients, Roles, Permissions and Scopes.
+    ///     Users, Groups, Clients, Roles, Permissions and Scopes, and the settings: Branding, policies and email texts.
     /// </summary>
     public const string Identity = "identity";
 

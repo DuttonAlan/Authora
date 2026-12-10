@@ -114,6 +114,11 @@ public sealed class AuthoraContext(DbContextOptions<AuthoraContext> options) : D
     public DbSet<RegistrationPolicy> RegistrationPolicies => Set<RegistrationPolicy>();
 
     /// <summary>
+    ///     The texts administrators chose for the emails, per email type and language.
+    /// </summary>
+    public DbSet<EmailTemplate> EmailTemplates => Set<EmailTemplate>();
+
+    /// <summary>
     ///     The self-registrations that wait for the link to be opened, in the <c>auth</c> schema.
     /// </summary>
     public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();

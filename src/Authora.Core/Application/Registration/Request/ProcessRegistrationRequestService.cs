@@ -32,6 +32,7 @@ namespace Authora.Core.Application.Registration.Request;
 /// <param name="secretGenerator">Generates the token of the link.</param>
 /// <param name="secretHasher">Hashes the token.</param>
 /// <param name="emailSender">Sends the email.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="options">The registration settings.</param>
 /// <param name="oauthOptions">The Issuer the links are built from.</param>
@@ -45,6 +46,7 @@ public sealed class ProcessRegistrationRequestService(
     ISecretGenerator secretGenerator,
     ISecretHasher secretHasher,
     IEmailSender emailSender,
+    EmailComposer emailComposer,
     TimeProvider timeProvider,
     IOptions<RegistrationOptions> options,
     IOptions<OAuthOptions> oauthOptions,
@@ -117,15 +119,16 @@ public sealed class ProcessRegistrationRequestService(
             if (user is null)
             {
                 requestRepository.AddRequest(request);
-                message = EmailTemplates.Registration(request, issuer, RegistrationLink.Create(issuer, token), settings.LinkLifetime);
+                message = await emailComposer.ComposeAsync(EmailContents.Registration(request, RegistrationLink.Create(issuer, token), settings.LinkLifetime), cancellationToken);
             }
             else
             {
-                message = EmailTemplates.AlreadyRegistered(
-                    user,
-                    issuer,
-                    new Uri(issuer + RegistrationLink.SignInPath, UriKind.Absolute),
-                    await OffersPasswordResetAsync(cancellationToken) ? new Uri(issuer + RegistrationLink.ForgotPasswordPath, UriKind.Absolute) : null);
+                message = await emailComposer.ComposeAsync(
+                    EmailContents.AlreadyRegistered(
+                        user,
+                        new Uri(issuer + RegistrationLink.SignInPath, UriKind.Absolute),
+                        await OffersPasswordResetAsync(cancellationToken) ? new Uri(issuer + RegistrationLink.ForgotPasswordPath, UriKind.Absolute) : null),
+                    cancellationToken);
             }
 
             requestRepository.AddEmail(RegistrationEmail.Create(request.NormalizedEmail, now));

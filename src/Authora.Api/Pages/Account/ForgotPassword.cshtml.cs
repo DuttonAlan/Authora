@@ -65,7 +65,7 @@ public sealed class ForgotPasswordModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>30 minutes</c>.
     /// </summary>
-    public string LinkLifetime => EmailTemplates.FormatDuration(options.Value.LinkLifetime);
+    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime);
 
     /// <summary>
     ///     Shows the form.

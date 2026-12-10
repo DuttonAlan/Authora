@@ -3329,3 +3329,114 @@ button.accent-swatch[aria-pressed="true"] {
         border-top-color: var(--line-strong);
     }
 }
+
+/*
+ * Emails: the texts on the left, the email as a mail client shows it on the right. Emails are always light, whatever
+ * the appearance of the admin interface, like the layout the server sends (EmailRenderer). The accent color comes as
+ * the custom property --e-accent through the CSS object model, see views/emails.js.
+ */
+.email-preview-frame {
+    --e-accent: #3451b2;
+
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: #f5f5f7;
+    color: #1d1d1f;
+    color-scheme: light;
+}
+
+.email-preview-subject {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e3e3e8;
+    background: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.email-preview-label {
+    color: #6e6e73;
+}
+
+.email-preview {
+    padding: 18px 14px;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.email-preview-brand {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.email-preview-brand img {
+    max-width: 180px;
+    height: 32px;
+    object-fit: contain;
+}
+
+.email-preview-card {
+    padding: 20px;
+    border-radius: 8px;
+    background: #ffffff;
+    overflow-wrap: anywhere;
+}
+
+.email-preview-card p {
+    margin: 0 0 12px;
+}
+
+.email-preview-card p:last-child {
+    margin-bottom: 0;
+}
+
+.email-preview-button {
+    display: inline-block;
+    margin: 0 0 12px;
+    padding: 8px 16px;
+    border-radius: 6px;
+    background: var(--e-accent);
+    color: #ffffff;
+}
+
+.email-preview-url {
+    color: #6e6e73;
+    font-size: 12px;
+    word-break: break-all;
+}
+
+.email-preview-code {
+    font-family: var(--mono);
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: 5px;
+}
+
+.placeholder-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.placeholder-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+}
+
+.placeholder-description {
+    color: var(--text-2);
+}
+
+.placeholder-example {
+    color: var(--text-3);
+    font-size: 13px;
+}

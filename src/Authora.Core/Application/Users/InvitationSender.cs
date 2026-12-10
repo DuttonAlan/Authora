@@ -20,6 +20,7 @@ namespace Authora.Core.Application.Users;
 /// </summary>
 /// <param name="emailTokenIssuer">Issues the one-time token of the link.</param>
 /// <param name="emailSender">Sends the email.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="options">The settings with the lifetime of the link.</param>
 /// <param name="oauthOptions">The Issuer the link is built from.</param>
 /// <param name="auditLog">The audit log to record the invitation.</param>
@@ -28,6 +29,7 @@ namespace Authora.Core.Application.Users;
 public sealed class InvitationSender(
     EmailTokenIssuer emailTokenIssuer,
     IEmailSender emailSender,
+    EmailComposer emailComposer,
     ISignInPolicyRepository policyRepository,
     IOptions<InvitationOptions> options,
     IOptions<OAuthOptions> oauthOptions,
@@ -60,7 +62,7 @@ public sealed class InvitationSender(
         // A User who already used their account gets a link to set up another way to sign in, not to choose a password.
         var withPassword = user.IsInvitationPending && (await policyRepository.GetCurrent(cancellationToken)).PasswordEnabled;
 
-        return EmailTemplates.Invitation(user, issuer, InvitationLink.Create(issuer, token), lifetime, withPassword);
+        return await emailComposer.ComposeAsync(EmailContents.Invitation(user, InvitationLink.Create(issuer, token), lifetime, withPassword), cancellationToken);
     }
 
     /// <summary>

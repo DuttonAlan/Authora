@@ -71,7 +71,7 @@ public sealed class EmailCodeModel(
     /// <summary>
     ///     How long the code works.
     /// </summary>
-    public string Lifetime => EmailTemplates.FormatDuration(options.Value.EmailCodeLifetime);
+    public string Lifetime => EmailFormat.Duration(options.Value.EmailCodeLifetime);
 
     /// <summary>
     ///     The sign-in page with the same return URL.

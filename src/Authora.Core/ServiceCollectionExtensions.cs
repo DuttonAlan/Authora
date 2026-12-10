@@ -140,6 +140,11 @@ using Authora.Core.Application.Passkeys.SignIn;
 using Authora.Core.Application.Passkeys.StartAuthentication;
 using Authora.Core.Application.Passkeys.StartRegistration;
 using Authora.Core.Application.Permissions.GetAll;
+using Authora.Core.Application.EmailTemplates.Get;
+using Authora.Core.Application.EmailTemplates.GetAll;
+using Authora.Core.Application.EmailTemplates.Reset;
+using Authora.Core.Application.EmailTemplates.SendTest;
+using Authora.Core.Application.EmailTemplates.Update;
 using Authora.Core.Application.Registration;
 using Authora.Core.Application.Registration.Confirm;
 using Authora.Core.Application.Registration.Get;
@@ -338,6 +343,13 @@ public static class ServiceCollectionExtensions
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>());
         serviceCollection.AddTransient<EmailTokenIssuer>();
         serviceCollection.AddTransient<EmailTokenRedeemer>();
+        serviceCollection.AddTransient<EmailComposer>();
+
+        serviceCollection.AddTransient<GetEmailTemplatesService>();
+        serviceCollection.AddTransient<GetEmailTemplateService>();
+        serviceCollection.AddTransient<UpdateEmailTemplateService>();
+        serviceCollection.AddTransient<ResetEmailTemplateService>();
+        serviceCollection.AddTransient<SendTestEmailService>();
 
         serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OAuthOptions>, OAuthOptionsValidator>());
         serviceCollection.AddTransient<AccessTokenValidator>();

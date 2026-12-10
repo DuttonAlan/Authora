@@ -29,6 +29,7 @@ namespace Authora.Core.Application.Account.ResetPassword;
 /// <param name="sessionRevoker">Revokes the Sessions of the User and their Grants and notifies their Clients.</param>
 /// <param name="passwordHasher">The hasher for the new password.</param>
 /// <param name="emailQueue">Sends the notification about the change in the background.</param>
+/// <param name="emailComposer">Builds the email.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="auditLog">The audit log to record the reset.</param>
 /// <param name="logger">The Logger to record the reset.</param>
@@ -39,6 +40,7 @@ public sealed class ResetPasswordService(
     SessionRevoker sessionRevoker,
     IPasswordHasher passwordHasher,
     IEmailQueue emailQueue,
+    EmailComposer emailComposer,
     TimeProvider timeProvider,
     IAuditLog auditLog,
     ILogger<ResetPasswordService> logger)
@@ -117,7 +119,7 @@ public sealed class ResetPasswordService(
         logger.PasswordReset(user.Id);
 
         // The password is set either way; a lost notification is only logged by the queue.
-        _ = emailQueue.TryEnqueue(EmailTemplates.PasswordWasReset(user, timeProvider.GetUtcNow().UtcDateTime));
+        _ = emailQueue.TryEnqueue(await emailComposer.ComposeAsync(EmailContents.PasswordWasReset(user, timeProvider.GetUtcNow().UtcDateTime), cancellationToken));
 
         return ResetPasswordResult.Reset;
     }

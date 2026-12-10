@@ -80,3 +80,5 @@ curl -X PUT https://auth.example.com/api/clients/$CLIENT_ID/presentation \
 `/api/branding/background` and `/api/clients/{id}/logo` take an image like the logo above.
 
 Every change is recorded in the audit log: `branding.updated`, `branding.logo-changed`, `branding.logo-removed`, `branding.background-changed`, `branding.background-removed`, and `client.updated` for the links and logo of an application, see [Audit events](../reference/audit-events.md).
+
+The emails Authora sends show the logo or product name and the accent color too; to change their texts, see [Customize the emails](customize-the-emails.md).

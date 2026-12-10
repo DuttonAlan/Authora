@@ -45,6 +45,9 @@ public static class AuditTargetTypes
     /// <summary>The registration policy, by its fixed Id.</summary>
     public const string RegistrationPolicy = "registration-policy";
 
+    /// <summary>The texts of an email, by its type, e.g. <c>password-reset</c>.</summary>
+    public const string EmailTemplate = "email-template";
+
     /// <summary>A link of the hash chain of the audit log, by its Sequence.</summary>
     public const string AuditChainLink = "audit-chain-link";
     /// <summary>A webhook that receives audit events.</summary>

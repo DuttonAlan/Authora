@@ -185,6 +185,20 @@ Whether people can create their own account on the sign-in page, see [Allow self
 
 Self-registered Users who wait for approval have the state `PendingApproval`; list them with `GET /api/users?state=PendingApproval`, approve them with `POST /api/users/{id}/approve`, or delete them to reject the registration.
 
+## Email templates
+
+The texts of the emails Authora sends, see [Customize the emails](../how-to/customize-the-emails.md). `{type}` is one of `password-reset`, `invitation`, `invitation-without-password`, `email-verification`, `password-changed`, `password-was-reset`, `email-changed`, `sign-in-code`, `registration`, `already-registered` and `account-approved`; another is `404`. Only the default language `en` is used so far.
+
+| Endpoint | Permission | Description |
+|---|---|---|
+| `GET /api/email-templates` | `email-templates.read` | Every email: `type`, `name`, `description`, `customized` (an administrator changed one of its texts) and `modifiedAt`. |
+| `GET /api/email-templates/{type}` | `email-templates.read` | `texts` (`subject`, `intro`, `buttonText`, `outro`: the texts that apply), `defaults` (the built-in texts), `customized`, `language`, `action` (what Authora inserts between `intro` and `outro`: `Link`, a button and the plain link; `Code`; or `None`), `placeholders` (`name`, `description`, `optional`, `example`), `preview` (`productName`, `accentColor`, `logoUrl`, and the sample `link` or `code`) and `modifiedAt`. `buttonText` is `null` for an email without a link. |
+| `PUT /api/email-templates/{type}` | `email-templates.update` | Replace the four texts; one that is `null` or empty keeps the built-in text. Returns the email like `GET`. `400` for an unknown placeholder, a text that is too long (subject 200, button 60, intro and outro 2000 characters), a line break in the subject or button, or a `buttonText` for an email without a link. |
+| `DELETE /api/email-templates/{type}` | `email-templates.update` | Reset to the built-in texts. `204`, also if the email used them already. |
+| `POST /api/email-templates/{type}/test` | `email-templates.update` | Send the email with sample values to the caller's own address; the subject starts with `[Test]`, the link opens the sign-in page and the code is `123456`. Without a body it has the texts that apply; with a body like `PUT`, those texts, checked like for saving but not saved. `204` once the mail server accepted it; `400` for invalid texts; `409` if email delivery is not configured or the Access Token belongs to no User; `502` if the mail server could not be reached or rejected the email. |
+
+The texts are plain text: in the HTML version of an email, texts and values alike are HTML encoded. Changes are recorded as `email-template.updated` and `email-template.reset`, see [Audit events](audit-events.md#event-types).
+
 ## Signing keys
 
 The keys that sign ID Tokens, Logout Tokens and JWT Access Tokens, see [Rotate signing keys](../how-to/rotate-signing-keys.md). Private keys are never returned.
@@ -240,6 +254,7 @@ All Permissions, as returned by `GET /api/permissions`. The System Role `admin` 
 | Branding | `branding.read`, `branding.update` |
 | Sign-in policy | `sign-in-policy.read`, `sign-in-policy.update` |
 | Registration | `registration.read`, `registration.update` |
+| Email templates | `email-templates.read`, `email-templates.update` |
 | Signing keys | `signing-keys.read`, `signing-keys.rotate` |
 | Webhooks | `webhooks.read`, `webhooks.manage` |
 | Health | `health.read` |

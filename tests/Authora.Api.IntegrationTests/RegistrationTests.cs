@@ -843,6 +843,6 @@ public sealed partial class RegistrationTests(AuthoraApiFactory factory) : IClas
     [GeneratedRegex(@"https://\S+/account/register/confirm\?token=(?<token>[^\s""&<]+)")]
     private static partial Regex LinkPattern();
 
-    [GeneratedRegex(@" is (?<code>\d{6})\. ")]
+    [GeneratedRegex(@"^(?<code>\d{6})\r?$", RegexOptions.Multiline)]
     private static partial Regex CodePattern();
 }

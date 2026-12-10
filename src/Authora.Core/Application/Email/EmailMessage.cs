@@ -8,7 +8,7 @@ namespace Authora.Core.Application.Email;
 
 /// <summary>
 ///     An email to send, with a plain-text and an HTML version of the same content. Create it with
-///     <see cref="EmailTemplates"/>.
+///     <see cref="EmailComposer"/>.
 /// </summary>
 /// <param name="ToAddress">The address of the recipient.</param>
 /// <param name="ToName">The display name of the recipient, or null.</param>

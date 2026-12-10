@@ -55,7 +55,7 @@ Tag values:
 | `kind` | `authora.token.reuse_detected` | `authorization_code`, `refresh_token`, `dpop_proof` |
 | `policy` | `authora.rate_limit.rejections` | `sign-in`, `external-sign-in`, `token`, `introspection`, `password-reset`, `email-verification`, `registration`, `audit-export`, see [Rate limits](configuration.md#rate-limits) |
 | `result` | `authora.backchannel_logout.deliveries` | `delivered`, `failed` (retried later), `given_up` (the last attempt failed, or the notification was too old or its URI no longer allowed; recorded as `client.backchannel-logout-failed`), `dropped` (the Client no longer has a Back-Channel Logout URI) |
-| `purpose` | `authora.email.sent` | `password_reset`, `email_verification`, `invitation`, `password_changed`, `password_was_reset`, `email_changed`, `sign_in_code`, `registration`, `already_registered`, `account_approved` |
+| `purpose` | `authora.email.sent` | `password_reset`, `email_verification`, `invitation`, `password_changed`, `password_was_reset`, `email_changed`, `sign_in_code`, `registration`, `already_registered`, `account_approved`, `test` (a test email from the email templates) |
 
 ### Built-in meters
 

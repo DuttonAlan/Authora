@@ -41,6 +41,7 @@ Using Authora:
 - [Add an external identity provider](how-to/add-an-external-identity-provider.md)
 - [Call the admin API](how-to/call-the-admin-api.md)
 - [Customize the sign-in pages](how-to/customize-the-sign-in-pages.md)
+- [Customize the emails](how-to/customize-the-emails.md)
 
 Advanced, for special requirements. A typical installation needs none of these:
 

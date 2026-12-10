@@ -143,4 +143,14 @@ public sealed record AuditEntry(
     /// <returns>The entry.</returns>
     public static AuditEntry ForRegistrationPolicy(string type, string? details = null)
         => new(type, AuditTargetTypes.RegistrationPolicy, Domain.Entities.RegistrationPolicy.SingletonId.ToString(), details);
+
+    /// <summary>
+    ///     Creates an entry about the texts of an email.
+    /// </summary>
+    /// <param name="type">What happened.</param>
+    /// <param name="emailType">The email, by its name in the Admin API, e.g. <c>password-reset</c>.</param>
+    /// <param name="details">A short description, or null.</param>
+    /// <returns>The entry.</returns>
+    public static AuditEntry ForEmailTemplate(string type, string emailType, string? details = null)
+        => new(type, AuditTargetTypes.EmailTemplate, emailType, details);
 }
