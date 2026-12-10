@@ -38,122 +38,122 @@
     <value>Passwort zurücksetzen</value>
   </data>
   <data name="password-reset.Intro" xml:space="preserve">
-    <value>jemand hat angefragt, das Passwort Ihres Kontos {{user.email}} zurückzusetzen. Um ein neues Passwort zu wählen, öffnen Sie diesen Link. Er ist {{validFor}} gültig:</value>
+    <value>für Ihr Konto {{user.email}} wurde das Zurücksetzen des Passworts angefordert. Über den folgenden Link können Sie ein neues Passwort festlegen. Der Link ist {{validFor}} gültig:</value>
   </data>
   <data name="password-reset.ButtonText" xml:space="preserve">
-    <value>Neues Passwort wählen</value>
+    <value>Neues Passwort festlegen</value>
   </data>
   <data name="password-reset.Outro" xml:space="preserve">
-    <value>Falls Sie das nicht angefragt haben, ignorieren Sie diese E-Mail. Ihr Passwort bleibt unverändert.</value>
+    <value>Falls Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren. Ihr Passwort bleibt unverändert.</value>
   </data>
   <data name="invitation.Subject" xml:space="preserve">
     <value>Richten Sie Ihr Konto ein</value>
   </data>
   <data name="invitation.Intro" xml:space="preserve">
-    <value>für Sie wurde ein Konto bei {{issuer}} angelegt. Sie melden sich mit {{user.email}} an. Um Ihr Passwort zu wählen, öffnen Sie diesen Link. Er ist {{validFor}} gültig:</value>
+    <value>für Sie wurde ein Konto bei {{issuer}} erstellt. Sie melden sich mit {{user.email}} an. Über den folgenden Link legen Sie Ihr Passwort fest. Der Link ist {{validFor}} gültig:</value>
   </data>
   <data name="invitation.ButtonText" xml:space="preserve">
-    <value>Passwort wählen</value>
+    <value>Passwort festlegen</value>
   </data>
   <data name="invitation.Outro" xml:space="preserve">
-    <value>Falls Sie diese E-Mail nicht erwartet haben, ignorieren Sie sie.</value>
+    <value>Falls Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren.</value>
   </data>
   <data name="invitation-without-password.Subject" xml:space="preserve">
     <value>Richten Sie Ihr Konto ein</value>
   </data>
   <data name="invitation-without-password.Intro" xml:space="preserve">
-    <value>Sie haben ein Konto {{user.email}} bei {{issuer}}. Um einzurichten, wie Sie sich anmelden, öffnen Sie diesen Link. Er ist {{validFor}} gültig:</value>
+    <value>für Sie wurde bei {{issuer}} das Konto {{user.email}} erstellt. Über den folgenden Link legen Sie fest, wie Sie sich anmelden möchten. Der Link ist {{validFor}} gültig:</value>
   </data>
   <data name="invitation-without-password.ButtonText" xml:space="preserve">
     <value>Konto einrichten</value>
   </data>
   <data name="invitation-without-password.Outro" xml:space="preserve">
-    <value>Falls Sie diese E-Mail nicht erwartet haben, ignorieren Sie sie.</value>
+    <value>Falls Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren.</value>
   </data>
   <data name="email-verification.Subject" xml:space="preserve">
     <value>Bestätigen Sie Ihre E-Mail-Adresse</value>
   </data>
   <data name="email-verification.Intro" xml:space="preserve">
-    <value>bitte bestätigen Sie, dass {{user.email}} Ihre E-Mail-Adresse ist, indem Sie diesen Link öffnen. Er ist {{validFor}} gültig:</value>
+    <value>bitte bestätigen Sie über den folgenden Link, dass {{user.email}} Ihre E-Mail-Adresse ist. Der Link ist {{validFor}} gültig:</value>
   </data>
   <data name="email-verification.ButtonText" xml:space="preserve">
     <value>E-Mail-Adresse bestätigen</value>
   </data>
   <data name="email-verification.Outro" xml:space="preserve">
-    <value>Falls Sie kein Konto angelegt und die E-Mail-Adresse eines Kontos nicht geändert haben, ignorieren Sie diese E-Mail.</value>
+    <value>Falls Sie weder ein Konto erstellt noch die E-Mail-Adresse eines Kontos geändert haben, können Sie diese E-Mail ignorieren.</value>
   </data>
   <data name="password-changed.Subject" xml:space="preserve">
     <value>Ihr Passwort wurde geändert</value>
   </data>
   <data name="password-changed.Intro" xml:space="preserve">
-    <value>das Passwort Ihres Kontos {{user.email}} wurde am {{changedAt}} geändert. Sie wurden überall sonst abgemeldet, und Anwendungen fordern Sie auf, sich erneut anzumelden.</value>
+    <value>das Passwort Ihres Kontos {{user.email}} wurde am {{changedAt}} geändert. Sie wurden auf allen anderen Geräten abgemeldet, und Anwendungen fordern Sie zur erneuten Anmeldung auf.</value>
   </data>
   <data name="password-changed.Outro" xml:space="preserve">
-    <value>Falls Sie Ihr Passwort nicht geändert haben, wenden Sie sich sofort an Ihren Administrator.</value>
+    <value>Falls Sie Ihr Passwort nicht selbst geändert haben, wenden Sie sich bitte umgehend an Ihre Administration.</value>
   </data>
   <data name="password-was-reset.Subject" xml:space="preserve">
     <value>Ihr Passwort wurde zurückgesetzt</value>
   </data>
   <data name="password-was-reset.Intro" xml:space="preserve">
-    <value>das Passwort Ihres Kontos {{user.email}} wurde am {{resetAt}} mit einem Link zurückgesetzt, der an diese Adresse gesendet wurde. Sie wurden überall abgemeldet, und Anwendungen fordern Sie auf, sich erneut anzumelden.</value>
+    <value>das Passwort Ihres Kontos {{user.email}} wurde am {{resetAt}} über einen Link zurückgesetzt, der an diese Adresse gesendet wurde. Sie wurden auf allen Geräten abgemeldet, und Anwendungen fordern Sie zur erneuten Anmeldung auf.</value>
   </data>
   <data name="password-was-reset.Outro" xml:space="preserve">
-    <value>Falls Sie Ihr Passwort nicht zurückgesetzt haben, wenden Sie sich sofort an Ihren Administrator.</value>
+    <value>Falls Sie Ihr Passwort nicht selbst zurückgesetzt haben, wenden Sie sich bitte umgehend an Ihre Administration.</value>
   </data>
   <data name="email-changed.Subject" xml:space="preserve">
     <value>Ihre E-Mail-Adresse wurde geändert</value>
   </data>
   <data name="email-changed.Intro" xml:space="preserve">
-    <value>die E-Mail-Adresse Ihres Kontos wurde am {{changedAt}} von {{oldEmail}} in {{user.email}} geändert. Ab jetzt melden Sie sich mit der neuen Adresse an, und E-Mails zu Ihrem Konto gehen dorthin.</value>
+    <value>die E-Mail-Adresse Ihres Kontos wurde am {{changedAt}} von {{oldEmail}} zu {{user.email}} geändert. Ab sofort melden Sie sich mit der neuen Adresse an, und E-Mails zu Ihrem Konto werden dorthin gesendet.</value>
   </data>
   <data name="email-changed.Outro" xml:space="preserve">
-    <value>Falls Sie Ihre E-Mail-Adresse nicht geändert haben, wenden Sie sich sofort an Ihren Administrator.</value>
+    <value>Falls Sie Ihre E-Mail-Adresse nicht selbst geändert haben, wenden Sie sich bitte umgehend an Ihre Administration.</value>
   </data>
   <data name="sign-in-code.Subject" xml:space="preserve">
-    <value>Ihr Code zur Anmeldung</value>
+    <value>Ihr Anmeldecode</value>
   </data>
   <data name="sign-in-code.Intro" xml:space="preserve">
-    <value>Ihr Code zur Anmeldung als {{user.email}} lautet:</value>
+    <value>Ihr Code für die Anmeldung als {{user.email}} lautet:</value>
   </data>
   <data name="sign-in-code.Outro" xml:space="preserve">
-    <value>Er funktioniert einmal, {{validFor}} lang, in dem Browser, in dem Sie ihn angefordert haben. Geben Sie diesen Code niemals weiter. Falls Sie nicht versucht haben, sich anzumelden, ignorieren Sie diese E-Mail.</value>
+    <value>Der Code ist {{validFor}} gültig, kann nur einmal verwendet werden und funktioniert nur in dem Browser, in dem Sie ihn angefordert haben. Geben Sie ihn niemals an andere weiter. Falls Sie sich nicht anmelden wollten, können Sie diese E-Mail ignorieren.</value>
   </data>
   <data name="registration.Subject" xml:space="preserve">
-    <value>Bestätigen Sie Ihre E-Mail-Adresse, um Ihr Konto anzulegen</value>
+    <value>Bestätigen Sie Ihre E-Mail-Adresse, um Ihr Konto zu erstellen</value>
   </data>
   <data name="registration.Intro" xml:space="preserve">
-    <value>jemand hat angefragt, bei {{issuer}} ein Konto mit {{user.email}} anzulegen. Um zu bestätigen, dass dies Ihre E-Mail-Adresse ist, und das Konto anzulegen, öffnen Sie diesen Link. Er ist {{validFor}} gültig:</value>
+    <value>für {{user.email}} wurde ein Konto bei {{issuer}} angefordert. Über den folgenden Link bestätigen Sie, dass dies Ihre E-Mail-Adresse ist, und erstellen das Konto. Der Link ist {{validFor}} gültig:</value>
   </data>
   <data name="registration.ButtonText" xml:space="preserve">
-    <value>Mein Konto anlegen</value>
+    <value>Konto erstellen</value>
   </data>
   <data name="registration.Outro" xml:space="preserve">
-    <value>Falls Sie kein Konto angefragt haben, ignorieren Sie diese E-Mail. Es wird kein Konto angelegt.</value>
+    <value>Falls Sie kein Konto angefordert haben, können Sie diese E-Mail ignorieren. Es wird dann kein Konto erstellt.</value>
   </data>
   <data name="already-registered.Subject" xml:space="preserve">
     <value>Sie haben bereits ein Konto</value>
   </data>
   <data name="already-registered.Intro" xml:space="preserve">
-    <value>jemand hat angefragt, bei {{issuer}} ein Konto mit {{user.email}} anzulegen, aber Sie haben bereits eines. Melden Sie sich stattdessen mit dieser Adresse an.
+    <value>für {{user.email}} wurde ein Konto bei {{issuer}} angefordert, Sie haben dort jedoch bereits eines. Melden Sie sich einfach mit dieser Adresse an.
 
-Falls Sie Ihr Passwort vergessen haben, wählen Sie unter {{passwordResetLink}} ein neues.</value>
+Falls Sie Ihr Passwort vergessen haben, können Sie unter {{passwordResetLink}} ein neues festlegen.</value>
   </data>
   <data name="already-registered.ButtonText" xml:space="preserve">
     <value>Anmelden</value>
   </data>
   <data name="already-registered.Outro" xml:space="preserve">
-    <value>Falls Sie kein Konto angefragt haben, ignorieren Sie diese E-Mail. Es wurde nichts geändert.</value>
+    <value>Falls Sie kein Konto angefordert haben, können Sie diese E-Mail ignorieren. Es wurde nichts geändert.</value>
   </data>
   <data name="account-approved.Subject" xml:space="preserve">
-    <value>Ihr Konto wurde freigegeben</value>
+    <value>Ihr Konto wurde freigeschaltet</value>
   </data>
   <data name="account-approved.Intro" xml:space="preserve">
-    <value>ein Administrator hat Ihr Konto {{user.email}} bei {{issuer}} freigegeben. Sie können sich jetzt anmelden:</value>
+    <value>Ihr Konto {{user.email}} bei {{issuer}} wurde von der Administration freigeschaltet. Sie können sich jetzt anmelden:</value>
   </data>
   <data name="account-approved.ButtonText" xml:space="preserve">
     <value>Anmelden</value>
   </data>
   <data name="account-approved.Outro" xml:space="preserve">
-    <value>Falls Sie kein Konto angelegt haben, wenden Sie sich an den Administrator.</value>
+    <value>Falls Sie kein Konto erstellt haben, wenden Sie sich bitte an die Administration.</value>
   </data>
 </root>

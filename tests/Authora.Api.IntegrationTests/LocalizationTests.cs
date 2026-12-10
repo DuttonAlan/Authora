@@ -90,7 +90,7 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("<html lang=\"de\"", html, StringComparison.Ordinal);
-        Assert.Contains("Persönliche Angaben", html, StringComparison.Ordinal);
+        Assert.Contains("Persönliche Daten", html, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -338,7 +338,7 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
 
         var message = Assert.Single(await factory.EmailSender.WaitForAsync(email));
 
-        Assert.Equal("Bestätigen Sie Ihre E-Mail-Adresse, um Ihr Konto anzulegen", message.Subject);
+        Assert.Equal("Bestätigen Sie Ihre E-Mail-Adresse, um Ihr Konto zu erstellen", message.Subject);
         Assert.Contains("<html lang=\"de\">", message.HtmlBody, StringComparison.Ordinal);
 
         await using var scope = factory.Services.CreateAsyncScope();
@@ -376,7 +376,7 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
             Assert.Equal("Eigener Betreff", own.Subject);
             Assert.Contains("<html lang=\"de\">", own.HtmlBody, StringComparison.Ordinal);
             Assert.DoesNotMatch(EnglishDuration(), own.TextBody);
-            Assert.Contains("Neues Passwort wählen", WebUtility.HtmlDecode(own.HtmlBody), StringComparison.Ordinal);
+            Assert.Contains("Neues Passwort festlegen", WebUtility.HtmlDecode(own.HtmlBody), StringComparison.Ordinal);
 
             // An English recipient never gets the German template.
             var english = await ComposeAsync(content with { Language = null });
