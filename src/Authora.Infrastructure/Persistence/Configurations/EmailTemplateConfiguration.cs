@@ -57,5 +57,14 @@ public sealed class EmailTemplateConfiguration : IEntityTypeConfiguration<EmailT
 
         builder.HasIndex(x => new { x.Type, x.Language })
             .IsUnique();
+
+        // Two administrators saving the same email at once: EF writes only the changed texts, so without a token the
+        // result would mix both requests. With the PostgreSQL row version, the later save fails with a conflict (409)
+        // instead. Two first saves of the same email conflict through the unique index.
+        builder.Property<uint>("xmin")
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate()
+            .IsConcurrencyToken();
     }
 }

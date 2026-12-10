@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Apply the new migrations `AddSelfRegistration` and `AddUserSelfRegistered` (see [Upgrade Authora](docs/how-to/upgrade-authora.md)). Registration stays off until an administrator turns it on.
 - The new Permissions `registration.read` and `registration.update` are given to the `admin` Role.
 - Users can have the new state `PendingApproval`; clients of `GET /api/users` that switch on `state` should expect it.
-- Apply the new migration `AddEmailTemplates`. The new Permissions `email-templates.read` and `email-templates.update` are given to the `admin` Role. Emails keep their built-in texts until an administrator changes them.
+- Apply the new migrations `AddEmailTemplates` and `AddEmailTemplateConcurrencyToken`. The new Permissions `email-templates.read` and `email-templates.update` are given to the `admin` Role. Emails keep their built-in texts until an administrator changes them.
 
 ### Added
 

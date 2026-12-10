@@ -45,13 +45,13 @@ export async function detail(context, type) {
     const warning = h('p', { class: 'help warning', role: 'status' });
 
     const fields = [
-        { name: 'subject', label: 'Subject', value: email.texts.subject, maxLength: 200, placeholder: email.defaults.subject, disabled: !canUpdate },
-        { name: 'intro', label: 'Before the link', type: 'textarea', value: email.texts.intro, maxLength: 2000, placeholder: email.defaults.intro, disabled: !canUpdate,
+        { name: 'subject', label: 'Subject', value: changed(email, 'subject'), maxLength: 200, placeholder: email.defaults.subject, disabled: !canUpdate },
+        { name: 'intro', label: 'Before the link', type: 'textarea', value: changed(email, 'intro'), maxLength: 2000, placeholder: email.defaults.intro, disabled: !canUpdate,
             help: 'With the greeting. Separate paragraphs with an empty line.' },
         hasButton
-            ? { name: 'buttonText', label: 'Button', value: email.texts.buttonText, maxLength: 60, placeholder: email.defaults.buttonText, disabled: !canUpdate }
+            ? { name: 'buttonText', label: 'Button', value: changed(email, 'buttonText'), maxLength: 60, placeholder: email.defaults.buttonText, disabled: !canUpdate }
             : null,
-        { name: 'outro', label: 'After the link', type: 'textarea', value: email.texts.outro, maxLength: 2000, placeholder: email.defaults.outro, disabled: !canUpdate }
+        { name: 'outro', label: 'After the link', type: 'textarea', value: changed(email, 'outro'), maxLength: 2000, placeholder: email.defaults.outro, disabled: !canUpdate }
     ].filter(Boolean);
 
     if (email.action === 'Code') {
@@ -138,6 +138,14 @@ export async function detail(context, type) {
                     placeholders)),
             h('div', { class: 'appearance-preview' },
                 panel('Preview', hint('With sample values, as the email shows in a mail client. It follows every change.'), preview.element))));
+}
+
+// A field starts empty while its text is the built-in one, which it then shows greyed out. So saving after changing one
+// text sends the others as null, and they keep following the built-in texts, also when a later version improves them.
+function changed(email, name) {
+    const text = email.texts[name];
+
+    return text === email.defaults[name] ? '' : text;
 }
 
 // The texts for the API: an empty text keeps the built-in one, and only emails with a link have a button.

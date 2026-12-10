@@ -256,7 +256,8 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
     [Fact]
     public async Task UpdateAndReset_AreAudited_AndNoOpsAreNot()
     {
-        var token = await CreateAdministratorTokenAsync();
+        var adminId = await factory.CreateAdministratorAsync();
+        var token = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
         var path = $"{BasePath}/account-approved";
         var updated = await CountEventsAsync(AuditEventTypes.EmailTemplates.Updated);
         var reset = await CountEventsAsync(AuditEventTypes.EmailTemplates.Reset);
@@ -275,13 +276,48 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
 
         await using var scope = factory.Services.CreateAsyncScope();
         var events = await scope.ServiceProvider.GetRequiredService<AuthoraContext>().AuditEvents.AsNoTracking()
-            .Where(entry => entry.TargetType == AuditTargetTypes.EmailTemplate && entry.TargetId == "account-approved")
+            .Where(entry => entry.TargetType == AuditTargetTypes.EmailTemplate && entry.TargetId == "account-approved"
+                // Other tests of this class change the same email; only the events of this administrator count.
+                && entry.ActorUserId == adminId)
             .OrderBy(entry => entry.OccurredAt).ThenBy(entry => entry.Id)
             .ToListAsync(Cancellation);
 
         Assert.Equal([AuditEventTypes.EmailTemplates.Updated, AuditEventTypes.EmailTemplates.Reset], events.Select(entry => entry.Type));
         Assert.Equal("Subject 'Welcome aboard', button built-in, intro 'Hi {{user.firstName}}\\nline two', outro built-in", events[0].Details);
-        Assert.NotNull(events[0].ActorUserId);
+    }
+
+    [Fact]
+    public async Task ConcurrentSaves_DoNotMixTexts_TheLaterOneConflicts()
+    {
+        var token = await CreateAdministratorTokenAsync();
+
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, await SendForStatusAsync(token, HttpMethod.Put, $"{BasePath}/registration", new { subject = "Original" }));
+
+            // Two requests load the template before either saves, as concurrent requests would.
+            await using var first = factory.Services.CreateAsyncScope();
+            await using var second = factory.Services.CreateAsyncScope();
+            var firstRepository = first.ServiceProvider.GetRequiredService<Core.Abstractions.IEmailTemplateRepository>();
+            var secondRepository = second.ServiceProvider.GetRequiredService<Core.Abstractions.IEmailTemplateRepository>();
+            var firstTemplate = await firstRepository.GetForUpdate(EmailType.Registration, EmailTemplate.DefaultLanguage, Cancellation);
+            var secondTemplate = await secondRepository.GetForUpdate(EmailType.Registration, EmailTemplate.DefaultLanguage, Cancellation);
+
+            firstTemplate!.SetTexts("First", null, null, null);
+            secondTemplate!.SetTexts("Original", "Second intro", null, null);
+
+            await firstRepository.SaveChangesAsync(Cancellation);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => secondRepository.SaveChangesAsync(Cancellation));
+
+            var message = await ComposeAsync(EmailType.Registration);
+
+            Assert.Equal("First", message.Subject);
+            Assert.StartsWith("Hello Ada,", message.TextBody, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await ResetAsync(token, EmailType.Registration);
+        }
     }
 
     [Fact]
