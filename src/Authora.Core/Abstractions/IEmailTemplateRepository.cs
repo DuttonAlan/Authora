@@ -23,12 +23,20 @@ public interface IEmailTemplateRepository
     public Task<EmailTemplate?> GetAsNoTracking(EmailType type, string language, CancellationToken cancellationToken = default);
 
     /// <summary>
-    ///     Gets all templates of a language.
+    ///     Gets the templates of an email in several languages with one query, read from the database every time.
     /// </summary>
-    /// <param name="language">The language.</param>
+    /// <param name="type">The email.</param>
+    /// <param name="languages">The languages.</param>
+    /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
+    /// <returns>The untracked templates that exist, at most one per language.</returns>
+    public Task<IReadOnlyList<EmailTemplate>> GetAsNoTracking(EmailType type, IReadOnlyCollection<string> languages, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Gets all templates, in every language.
+    /// </summary>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The untracked templates.</returns>
-    public Task<IReadOnlyList<EmailTemplate>> GetAllAsNoTracking(string language, CancellationToken cancellationToken = default);
+    public Task<IReadOnlyList<EmailTemplate>> GetAllAsNoTracking(CancellationToken cancellationToken = default);
 
     /// <summary>
     ///     Gets the template of an email in a language to change or remove it.

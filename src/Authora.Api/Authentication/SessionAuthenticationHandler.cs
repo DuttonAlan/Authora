@@ -69,7 +69,8 @@ public sealed class SessionAuthenticationHandler(
                     SessionClaimTypes.AuthenticationTime,
                     new DateTimeOffset(session.AuthenticatedAt, TimeSpan.Zero).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
                     ClaimValueTypes.Integer64),
-                .. session.AuthenticationMethods.Select(method => new Claim(SessionClaimTypes.AuthenticationMethod, method))
+                .. session.AuthenticationMethods.Select(method => new Claim(SessionClaimTypes.AuthenticationMethod, method)),
+                .. (session.Locale is null ? [] : new[] { new Claim(SessionClaimTypes.Locale, session.Locale) })
             ],
             SchemeName,
             SessionClaimTypes.Name,

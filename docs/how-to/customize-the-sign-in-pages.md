@@ -52,9 +52,21 @@ All links must be HTTPS. They follow the Client metadata of RFC 7591 (`client_ur
 
 The pages only show what you configured: the Name, logo and links of an enabled Client and the origin of the Redirect URI the request uses, if it is registered for the Client. A link with an unknown Client or an unregistered Redirect URI shows no application, so nobody can make the page name another one.
 
-## 5. Check the result
+## 5. Choose the languages
 
-Select **Open sign-in page** on the Appearance page. To see an application, start a sign-in from it.
+The pages come in English and German. Each page takes the first offered language of: the `ui_locales` an application sends with its authorization or logout request, the language the User chose on their account page (**Account › Language**), the browser's language, and the default language. To offer only some languages or change the default, set `Authora:Localization:Languages` and `Authora:Localization:DefaultLanguage` (see [Configuration](../reference/configuration.md#languages)), e.g. in the environment:
+
+```sh
+Authora__Localization__Languages__0=de
+Authora__Localization__Languages__1=en
+Authora__Localization__DefaultLanguage=de
+```
+
+The product name, the footer links and the Names of applications and Scopes are shown as you entered them, in every language. The emails follow the same languages; their texts are changed per language, see [Customize the emails](customize-the-emails.md#languages).
+
+## 6. Check the result
+
+Select **Open sign-in page** on the Appearance page. To see an application, start a sign-in from it. To see another language, change the language of your browser, or add `?ui_locales=de` to the address of the end-session page `/oauth/logout`.
 
 ## Through the admin API
 

@@ -8,18 +8,18 @@
             <nav aria-label="@Model.ProductName">
                 @if (Model.PrivacyUrl is not null)
                 {
-                    <a href="@Model.PrivacyUrl" target="_blank" rel="noopener noreferrer">Privacy</a>
+                    <a href="@Model.PrivacyUrl" target="_blank" rel="noopener noreferrer">@T["Privacy"]</a>
                 }
                 @if (Model.TermsUrl is not null)
                 {
-                    <a href="@Model.TermsUrl" target="_blank" rel="noopener noreferrer">Terms</a>
+                    <a href="@Model.TermsUrl" target="_blank" rel="noopener noreferrer">@T["Terms"]</a>
                 }
                 @if (Model.SupportUrl is not null)
                 {
-                    <a href="@Model.SupportUrl" target="_blank" rel="noopener noreferrer">Help</a>
+                    <a href="@Model.SupportUrl" target="_blank" rel="noopener noreferrer">@T["Help"]</a>
                 }
             </nav>
         }
-        <p class="powered-by">Powered by <a href="https://authora.alandutton.de/" target="_blank" rel="noopener noreferrer">Authora</a></p>
+        <p class="powered-by">@T["Powered by"] <a href="https://authora.alandutton.de/" target="_blank" rel="noopener noreferrer">Authora</a></p>
     </div>
 </footer>

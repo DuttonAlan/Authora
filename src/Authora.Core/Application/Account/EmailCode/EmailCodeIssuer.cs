@@ -119,7 +119,7 @@ public sealed class EmailCodeIssuer(
         await transaction.CommitAsync(cancellationToken);
 
         // Loaded whether or not a code is sent, so both take the same queries.
-        var email = await emailComposer.LoadAsync(EmailType.SignInCode, cancellationToken);
+        var email = await emailComposer.LoadAsync(EmailType.SignInCode, user?.Locale, cancellationToken);
 
         if (refusal is null && !emailQueue.TryEnqueue(email.Render(EmailContents.SignInCode(user!, code, lifetime))))
         {

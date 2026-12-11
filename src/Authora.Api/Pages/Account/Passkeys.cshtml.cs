@@ -6,6 +6,7 @@ using System.ComponentModel.DataAnnotations;
 
 using Authora.Api.Authentication;
 using Authora.Api.Authorization;
+using Authora.Api.Localization;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Exceptions;
 using Authora.Core.Application.Mfa;
@@ -23,6 +24,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Localization;
 
 namespace Authora.Api.Pages.Account;
 
@@ -49,6 +51,7 @@ namespace Authora.Api.Pages.Account;
 /// <param name="renamePasskeyService">The Service to rename a passkey.</param>
 /// <param name="removePasskeyService">The Service to remove a passkey.</param>
 /// <param name="getSignInPolicyService">The Service to get which ways to sign in are on.</param>
+/// <param name="texts">The texts of the page, for the message with the name of the passkey.</param>
 [Authorize(Policy = AuthorizationPolicies.RecentAuthentication)]
 [EnableRateLimiting(RateLimitPolicies.SignIn)]
 [AllowScripts]
@@ -59,12 +62,23 @@ public sealed class PasskeysModel(
     StartPasskeyRegistrationService startPasskeyRegistrationService,
     RegisterPasskeyService registerPasskeyService,
     RenamePasskeyService renamePasskeyService,
-    RemovePasskeyService removePasskeyService) : PageModel
+    RemovePasskeyService removePasskeyService,
+    IStringLocalizer<PageTexts> texts) : PageModel
 {
     /// <summary>
     ///     Path of the page.
     /// </summary>
     public const string PagePath = "/account/security/passkeys";
+
+    /// <summary>
+    ///     Shown when a passkey was added while passkeys sign in alone; <c>{0}</c> is its name.
+    /// </summary>
+    public const string AddedForSignInMessage = "Passkey \"{0}\" added. You can sign in with it from now on.";
+
+    /// <summary>
+    ///     Shown when a passkey was added as a second factor; <c>{0}</c> is its name.
+    /// </summary>
+    public const string AddedMessage = "Passkey \"{0}\" added. You can use it after your password from now on.";
 
     /// <summary>
     ///     Shown when the User removes the passkey that is their only way to sign in.
@@ -227,7 +241,7 @@ public sealed class PasskeysModel(
         }
         catch (DomainValidationException exception)
         {
-            return await FailedAsync(exception.Message, cancellationToken);
+            return await FailedAsync(exception.Reason, cancellationToken);
         }
         catch (ConflictException)
         {
@@ -239,7 +253,7 @@ public sealed class PasskeysModel(
 
         return result.Status switch
         {
-            RegisterPasskeyStatus.Registered => await SucceededAsync($"Passkey \"{Name?.Trim()}\" added. {(PasskeySignIn ? "You can sign in with it from now on." : "You can use it after your password from now on.")}", cancellationToken),
+            RegisterPasskeyStatus.Registered => await SucceededAsync(texts[PasskeySignIn ? AddedForSignInMessage : AddedMessage, Name?.Trim() ?? string.Empty], cancellationToken),
             RegisterPasskeyStatus.AlreadyRegistered => await FailedAsync(AlreadyRegisteredMessage, cancellationToken),
             RegisterPasskeyStatus.LimitReached => await FailedAsync(LimitReachedMessage, cancellationToken),
             RegisterPasskeyStatus.StepUpRequired => LocalRedirect(StepUpUrl),
@@ -268,7 +282,7 @@ public sealed class PasskeysModel(
         }
         catch (DomainValidationException exception)
         {
-            return await FailedAsync(exception.Message, cancellationToken);
+            return await FailedAsync(exception.Reason, cancellationToken);
         }
 
         return result switch

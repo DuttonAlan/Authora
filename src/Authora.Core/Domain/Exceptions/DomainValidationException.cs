@@ -22,6 +22,7 @@ public sealed class DomainValidationException : ArgumentException
     /// </summary>
     public DomainValidationException()
     {
+        Reason = Message;
     }
 
     /// <summary>
@@ -31,6 +32,7 @@ public sealed class DomainValidationException : ArgumentException
     public DomainValidationException(string message)
         : base(message)
     {
+        Reason = message;
     }
 
     /// <summary>
@@ -41,6 +43,7 @@ public sealed class DomainValidationException : ArgumentException
     public DomainValidationException(string message, Exception innerException)
         : base(message, innerException)
     {
+        Reason = message;
     }
 
     /// <summary>
@@ -52,7 +55,14 @@ public sealed class DomainValidationException : ArgumentException
     public DomainValidationException(string message, string? paramName)
         : base(message, paramName)
     {
+        Reason = message;
     }
+
+    /// <summary>
+    ///     The message without the name of the parameter that <see cref="ArgumentException.Message"/> appends, e.g. to
+    ///     show it to a User on a page, where it is also the key of its translation.
+    /// </summary>
+    public string Reason { get; }
 
     /// <summary>
     ///     Throws when a value is <see langword="null"/>, empty or only whitespace.

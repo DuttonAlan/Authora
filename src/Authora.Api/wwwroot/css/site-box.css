@@ -242,11 +242,11 @@ html[data-design="box"] .choices label {
     text-transform: none;
 }
 
-html[data-design="box"] :is(input[type="email"], input[type="password"], input[type="text"]) {
+html[data-design="box"] :is(input[type="email"], input[type="password"], input[type="text"], select) {
     border-color: var(--border-strong);
 }
 
-html[data-design="box"] :is(input[type="email"], input[type="password"], input[type="text"]):focus {
+html[data-design="box"] :is(input[type="email"], input[type="password"], input[type="text"], select):focus {
     border-color: var(--ink);
     outline: none;
     box-shadow: 3px 3px 0 color-mix(in srgb, var(--accent) 35%, transparent);

@@ -2,18 +2,18 @@
 @model Authora.Api.Pages.Account.EmailCodeModel
 @inject Authora.Api.Appearance.SignInTargetReader SignInTargetReader
 @{
-    ViewData["Title"] = "Enter the code";
+    ViewData["Title"] = T["Enter the code"];
 }
 
 @if (Model.Open is null)
 {
-    <h1>Sign in again</h1>
-    <p class="error" role="alert">@Authora.Api.Pages.Account.EmailCodeModel.ExpiredMessage</p>
-    <p><a href="@Model.SignInUrl">Sign in</a></p>
+    <h1>@T["Sign in again"]</h1>
+    <p class="error" role="alert">@T[Authora.Api.Pages.Account.EmailCodeModel.ExpiredMessage]</p>
+    <p><a href="@Model.SignInUrl">@T["Sign in"]</a></p>
 }
 else
 {
-    <h1>Enter the code</h1>
+    <h1>@T["Enter the code"]</h1>
     @if (await SignInTargetReader.ReadAsync(Model.ReturnUrl, HttpContext.RequestAborted) is { } target)
     {
         <partial name="_SignInTarget" model="target" />
@@ -21,29 +21,29 @@ else
 
     @if (Model.Open.IsAfterPassword)
     {
-        <p>Your password was correct. We sent a code to your email address to make sure it is you.</p>
+        <p>@T["Your password was correct. We sent a code to your email address to make sure it is you."]</p>
     }
     else
     {
-        <p>If an account with this email address can sign in with a code, we sent one to it.</p>
+        <p>@T["If an account with this email address can sign in with a code, we sent one to it."]</p>
     }
 
     @if (Model.ErrorMessage is not null)
     {
-        <p class="error" role="alert">@Model.ErrorMessage</p>
+        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
     }
 
     <form method="post">
         <input type="hidden" asp-for="ReturnUrl" />
 
-        <label asp-for="Code">Code</label>
+        <label asp-for="Code">@T["Code"]</label>
         <input asp-for="Code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" required autofocus aria-describedby="code-hint" />
-        <p class="muted hint" id="code-hint">6 digits. The code works for @Model.Lifetime, only in this browser. If it does not arrive, check your spam folder.</p>
+        <p class="muted hint" id="code-hint">@T["6 digits. The code works for {0}, only in this browser. If it does not arrive, check your spam folder.", Model.Lifetime]</p>
 
         <div class="actions">
-            <button type="submit" class="primary">Sign in</button>
+            <button type="submit" class="primary">@T["Sign in"]</button>
         </div>
     </form>
 
-    <p class="muted"><a href="@Model.SignInUrl">Start over</a></p>
+    <p class="muted"><a href="@Model.SignInUrl">@T["Start over"]</a></p>
 }

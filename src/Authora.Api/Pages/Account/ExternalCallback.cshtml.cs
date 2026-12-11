@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Globalization;
+
 using Authora.Api.Authentication;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Account;
@@ -59,7 +61,13 @@ public sealed class ExternalCallbackModel(
     /// </summary>
     /// <param name="providerName">The Name of the provider, or null if it is unknown.</param>
     /// <returns>The message.</returns>
-    public static string GetNotPossibleMessage(string? providerName) => $"Sign-in with {providerName ?? "this provider"} is not possible for this account.";
+    public static string GetNotPossibleMessage(string? providerName)
+        => string.Format(CultureInfo.InvariantCulture, NotPossibleMessage, providerName ?? "this provider");
+
+    /// <summary>
+    ///     The text of <see cref="GetNotPossibleMessage"/>; <c>{0}</c> is the Name of the provider.
+    /// </summary>
+    public const string NotPossibleMessage = "Sign-in with {0} is not possible for this account.";
 
     /// <summary>
     ///     The message for an account at the provider that is linked to another User.

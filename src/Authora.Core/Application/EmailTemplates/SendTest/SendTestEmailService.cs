@@ -8,6 +8,7 @@ using Authora.Core.Application.Email;
 using Authora.Core.Application.EmailTemplates.Get;
 using Authora.Core.Application.EmailTemplates.Update;
 using Authora.Core.Application.Exceptions;
+using Authora.Core.Application.Localization;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Exceptions;
@@ -27,6 +28,7 @@ namespace Authora.Core.Application.EmailTemplates.SendTest;
 ///     changes nothing.
 /// </remarks>
 /// <param name="templateRepository">The repository of the texts administrators chose.</param>
+/// <param name="languages">The offered languages.</param>
 /// <param name="userRepository">Loads the caller, who receives the email.</param>
 /// <param name="actorAccessor">Provides the caller of the request.</param>
 /// <param name="emailSender">Sends the email.</param>
@@ -36,6 +38,7 @@ namespace Authora.Core.Application.EmailTemplates.SendTest;
 /// <param name="logger">The Logger to record the email.</param>
 public sealed class SendTestEmailService(
     IEmailTemplateRepository templateRepository,
+    SupportedLanguages languages,
     IUserRepository userRepository,
     IAuditActorAccessor actorAccessor,
     IEmailSender emailSender,
@@ -53,26 +56,35 @@ public sealed class SendTestEmailService(
     ///     Sends a test of an email to the caller.
     /// </summary>
     /// <param name="type">The email, e.g. <c>password-reset</c>.</param>
-    /// <param name="request">Texts to try before saving them, or null for the texts that apply now.</param>
+    /// <param name="request">Texts to try before saving them, or null for the texts a recipient with the language gets now, see <see cref="EmailComposer"/>.</param>
+    /// <param name="language">The language of the texts, e.g. <c>de</c>, or null for the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the mail server accepted the email.</returns>
     /// <exception cref="NotFoundException">Thrown when there is no such email.</exception>
-    /// <exception cref="DomainValidationException">Thrown when a text is not valid, see <see cref="UpdateEmailTemplateRequest"/>.</exception>
+    /// <exception cref="DomainValidationException">Thrown when a text is not valid, see <see cref="UpdateEmailTemplateRequest"/>, or the language is not offered.</exception>
     /// <exception cref="ConflictException">Thrown when email delivery is not configured, or the caller is not a User.</exception>
     /// <exception cref="EmailDeliveryException">Thrown when the mail server could not be reached or rejected the email.</exception>
-    public async Task ExecuteAsync(string type, UpdateEmailTemplateRequest? request, CancellationToken cancellationToken = default)
+    public async Task ExecuteAsync(
+        string type,
+        UpdateEmailTemplateRequest? request,
+        string? language = null,
+        CancellationToken cancellationToken = default)
     {
         var definition = GetEmailTemplateService.Find(type);
+        var resolved = EmailTemplateResponses.ResolveLanguage(languages, language);
 
         EmailTemplate? template;
+        var textLanguage = resolved;
 
         if (request is null)
         {
-            template = await templateRepository.GetAsNoTracking(definition.Type, EmailTemplate.DefaultLanguage, cancellationToken);
+            // The texts a recipient with this language gets, which can be the changed ones of the default language.
+            var templates = await templateRepository.GetAsNoTracking(definition.Type, [resolved, languages.Default], cancellationToken);
+            (template, textLanguage) = EmailComposer.Select(templates, resolved, languages.Default);
         }
         else
         {
-            template = EmailTemplate.Create(definition.Type);
+            template = EmailTemplate.Create(definition.Type, resolved);
             request.ApplyTo(definition, template);
         }
 
@@ -89,7 +101,7 @@ public sealed class SendTestEmailService(
 
         var branding = await brandingCache.GetAsync(cancellationToken);
         var issuer = oauthOptions.Value.Issuer;
-        var values = EmailTemplateResponses.SampleValues(definition, branding.ProductName, issuer, timeProvider.GetUtcNow().UtcDateTime);
+        var values = EmailTemplateResponses.SampleValues(definition, branding.ProductName, issuer, timeProvider.GetUtcNow().UtcDateTime, textLanguage);
 
         values[EmailPlaceholders.UserFirstName] = user.FirstName;
         values[EmailPlaceholders.UserLastName] = user.LastName;
@@ -100,16 +112,16 @@ public sealed class SendTestEmailService(
             user.Email,
             user.FirstName,
             user.LastName,
-            values,
+            values.ToDictionary(entry => entry.Key, entry => (object?)entry.Value, StringComparer.Ordinal),
             definition.Action == EmailAction.Link ? EmailTemplateResponses.SampleLink(issuer) : null,
             definition.Action == EmailAction.Code ? EmailTemplateResponses.SampleCode : null);
 
         var message = EmailRenderer.Render(
             definition,
-            definition.Defaults.With(template),
+            definition.DefaultsFor(textLanguage).With(template),
             content,
             EmailBranding.From(branding, issuer),
-            EmailTemplate.DefaultLanguage);
+            textLanguage);
 
         await emailSender.SendAsync(
             message with { Subject = SubjectPrefix + message.Subject, Purpose = AuthoraMetrics.EmailPurposes.Test },

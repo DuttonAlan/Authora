@@ -2,26 +2,26 @@
 @using Authora.Core.Application.Account
 @model Authora.Api.Pages.Account.VerifyEmailModel
 @{
-    ViewData["Title"] = "Confirm your email address";
+    ViewData["Title"] = T["Confirm your email address"];
 }
 
 @if (Model.Verified)
 {
-    <h1>Email address confirmed</h1>
-    <p class="success" role="status">@VerifyEmailModel.VerifiedMessage</p>
-    <p>Applications you sign in to can now rely on it.</p>
+    <h1>@T["Email address confirmed"]</h1>
+    <p class="success" role="status">@T[VerifyEmailModel.VerifiedMessage]</p>
+    <p>@T["Applications you sign in to can now rely on it."]</p>
 }
 else
 {
-    <h1>Confirm your email address</h1>
+    <h1>@T["Confirm your email address"]</h1>
 
     @if (Model.ErrorMessage is not null)
     {
-        <p class="error" role="alert">@Model.ErrorMessage</p>
+        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
 
         @if (!Model.IsValidLink)
         {
-            <p>Ask your administrator for a new link.</p>
+            <p>@T["Ask your administrator for a new link."]</p>
         }
     }
 
@@ -31,13 +31,13 @@ else
         <form method="post" action="@EmailVerificationLink.PagePath" asp-antiforgery="true">
             <input type="hidden" name="@EmailVerificationLink.TokenParameter" value="@Model.Token" />
 
-            <p>Confirm that you receive email at this address.</p>
+            <p>@T["Confirm that you receive email at this address."]</p>
 
             <div class="actions">
-                <button type="submit" class="primary">Confirm email address</button>
+                <button type="submit" class="primary">@T["Confirm email address"]</button>
             </div>
         </form>
     }
 }
 
-<p class="muted"><a href="/account/login">Go to sign-in</a></p>
+<p class="muted"><a href="/account/login">@T["Go to sign-in"]</a></p>

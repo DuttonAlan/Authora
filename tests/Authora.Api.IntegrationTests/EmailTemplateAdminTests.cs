@@ -283,7 +283,7 @@ public sealed class EmailTemplateAdminTests(AuthoraApiFactory factory) : IClassF
             .ToListAsync(Cancellation);
 
         Assert.Equal([AuditEventTypes.EmailTemplates.Updated, AuditEventTypes.EmailTemplates.Reset], events.Select(entry => entry.Type));
-        Assert.Equal("Subject 'Welcome aboard', button built-in, intro 'Hi {{user.firstName}}\\nline two', outro built-in", events[0].Details);
+        Assert.Equal("Language en, subject 'Welcome aboard', button built-in, intro 'Hi {{user.firstName}}\\nline two', outro built-in", events[0].Details);
     }
 
     [Fact]

@@ -640,7 +640,8 @@ label {
 
 input[type="email"],
 input[type="password"],
-input[type="text"] {
+input[type="text"],
+select {
     display: block;
     width: 100%;
     margin-bottom: 18px;
@@ -654,7 +655,8 @@ input[type="text"] {
 
 input[type="email"]:focus,
 input[type="password"]:focus,
-input[type="text"]:focus {
+input[type="text"]:focus,
+select:focus {
     border-color: var(--accent);
     outline: 2px solid var(--accent-soft);
     outline-offset: 0;

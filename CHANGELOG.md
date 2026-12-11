@@ -12,14 +12,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The new Permissions `registration.read` and `registration.update` are given to the `admin` Role.
 - Users can have the new state `PendingApproval`; clients of `GET /api/users` that switch on `state` should expect it.
 - Apply the new migrations `AddEmailTemplates` and `AddEmailTemplateConcurrencyToken`. The new Permissions `email-templates.read` and `email-templates.update` are given to the `admin` Role. Emails keep their built-in texts until an administrator changes them.
+- Apply the new migration `Localization`. The pages and emails now follow the browser's language: a German browser gets German pages, and Users who chose German get German emails. Set `Authora:Localization:Languages` to `["en"]` to keep everything English. Customized email texts are now per language; the existing ones are the English texts and are also used for other languages until those are customized.
 
 ### Added
 
+- Localization of the sign-in, consent, sign-out and account pages and of the emails, in English and German ([#124](https://github.com/DuttonAlan/Authora/issues/124)). The language is taken from `ui_locales` (authorization and end-session requests, also pushed ones), then the language a User chooses on their account page, then `Accept-Language`, then `Authora:Localization:DefaultLanguage`; `Authora:Localization:Languages` sets the offered ones, published as `ui_locales_supported`. The chosen language is released as the `locale` claim with `profile` and returned as `locale` by `GET /api/users/{id}`. Emails are written in the recipient's language (a registration in the language of its page); the email template endpoints take `?language=`, with a fallback to the customized texts of the default language, then to the built-in texts. `<html lang>`, dates and durations follow the language.
 - Self-registration: people can create their own account on the sign-in page, confirmed by a link to their email address, optionally waiting for approval by an administrator (`POST /api/users/{id}/approve`). Off by default; needs email delivery. The page does not reveal which addresses have an account. See [Allow self-registration](docs/how-to/allow-self-registration.md).
 - Customizable email templates ([#123](https://github.com/DuttonAlan/Authora/issues/123)): administrators change the subject and texts of each of the eleven emails, with placeholders such as `{{user.firstName}}` and `{{validFor}}`, on the new page **Settings › Emails** with a live preview, a test email to themselves and a reset to the built-in texts. Admin API `/api/email-templates`, audit events `email-template.updated` and `email-template.reset`. See [Customize the emails](docs/how-to/customize-the-emails.md).
 
 ### Changed
 
+- Audit details of `email-template.updated` and `email-template.reset` start with the language, e.g. `Language en, subject …`.
+- Error messages on the account pages no longer end with the name of the invalid parameter, e.g. `(Parameter 'firstName')`.
 - `POST /api/users/{id}/activate` and `/deactivate` return `409` for a User who waits for approval; approve them instead, or delete them to reject the registration.
 - New Authora logo in the admin interface and on the documentation website.
 - Emails show the logo, or the product name, of the Branding at the top, and their button has its accent color.

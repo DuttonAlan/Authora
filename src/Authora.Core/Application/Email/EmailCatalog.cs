@@ -2,6 +2,10 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Resources;
+
 using Authora.Core.Domain.Entities;
 using Authora.Core.Domain.Enums;
 using Authora.Core.Telemetry;
@@ -56,12 +60,11 @@ public sealed record EmailTexts(string Subject, string Intro, string? ButtonText
 ///     An email Authora sends: its name in the Admin API, its built-in texts and the placeholders it offers.
 /// </summary>
 /// <param name="Type">The email.</param>
-/// <param name="Slug">The name in the Admin API, e.g. <c>password-reset</c>.</param>
+/// <param name="Slug">The name in the Admin API, e.g. <c>password-reset</c>. Also the prefix of its texts in the resources.</param>
 /// <param name="Name">The name shown in the admin interface.</param>
 /// <param name="Description">When the email is sent.</param>
 /// <param name="Purpose">The purpose for the metric <c>authora.email.sent</c>, see <see cref="AuthoraMetrics.EmailPurposes"/>.</param>
 /// <param name="Action">What Authora inserts between the texts.</param>
-/// <param name="Defaults">The built-in texts.</param>
 /// <param name="Placeholders">The placeholders the texts can contain.</param>
 public sealed record EmailDefinition(
     EmailType Type,
@@ -70,13 +73,24 @@ public sealed record EmailDefinition(
     string Description,
     string Purpose,
     EmailAction Action,
-    EmailTexts Defaults,
     IReadOnlyList<EmailPlaceholder> Placeholders)
 {
     /// <summary>
     ///     Whether the email has a button, so a button text.
     /// </summary>
     public bool HasButton => Action == EmailAction.Link;
+
+    /// <summary>
+    ///     The built-in texts in the neutral language (<see cref="EmailTemplate.DefaultLanguage"/>).
+    /// </summary>
+    public EmailTexts Defaults => DefaultsFor(EmailTemplate.DefaultLanguage);
+
+    /// <summary>
+    ///     The built-in texts in a language. A text without a translation is the one of the neutral language.
+    /// </summary>
+    /// <param name="language">The language, e.g. <c>de</c>.</param>
+    /// <returns>The texts.</returns>
+    public EmailTexts DefaultsFor(string language) => EmailCatalog.GetDefaults(this, language);
 
     /// <summary>
     ///     Whether the email offers a placeholder.
@@ -87,15 +101,14 @@ public sealed record EmailDefinition(
 }
 
 /// <summary>
-///     The emails Authora sends, with their built-in English texts.
+///     The emails Authora sends. Their built-in texts are in the resources <c>Resources/EmailTexts.resx</c> (English)
+///     and its translations, e.g. <c>EmailTexts.de.resx</c>.
 /// </summary>
 /// <remarks>
 ///     The built-in texts use the same placeholders an administrator can, so they are rendered like any other template.
 /// </remarks>
 public static class EmailCatalog
 {
-    private const string Greeting = "Hello {{user.firstName}},\n\n";
-
     private static readonly EmailPlaceholder[] Common =
     [
         new(EmailPlaceholders.UserFirstName, "The first name of the recipient."),
@@ -107,6 +120,8 @@ public static class EmailCatalog
 
     private static readonly EmailPlaceholder ValidFor = new(EmailPlaceholders.ValidFor, "How long the link or code works, e.g. 30 minutes.");
 
+    private static readonly ConcurrentDictionary<(EmailType Type, string Language), EmailTexts> Texts = new();
+
     private static readonly IReadOnlyDictionary<EmailType, EmailDefinition> Definitions = new EmailDefinition[]
     {
         new(
@@ -116,11 +131,6 @@ public static class EmailCatalog
             "The link to choose a new password, asked for with \"Forgot password?\" or sent by an administrator.",
             AuthoraMetrics.EmailPurposes.PasswordReset,
             EmailAction.Link,
-            new EmailTexts(
-                "Reset your password",
-                Greeting + "someone asked to reset the password of your account {{user.email}}. To choose a new password, open this link within {{validFor}}:",
-                "Choose a new password",
-                "If you did not ask for this, ignore this email. Your password stays unchanged."),
             [.. Common, ValidFor]),
         new(
             EmailType.Invitation,
@@ -129,11 +139,6 @@ public static class EmailCatalog
             "The invitation of a new User to choose their password.",
             AuthoraMetrics.EmailPurposes.Invitation,
             EmailAction.Link,
-            new EmailTexts(
-                "Set up your account",
-                Greeting + "an account was created for you at {{issuer}}. You sign in with {{user.email}}. To choose your password, open this link within {{validFor}}:",
-                "Choose a password",
-                "If you did not expect this email, ignore it."),
             [.. Common, ValidFor]),
         new(
             EmailType.InvitationWithoutPassword,
@@ -142,11 +147,6 @@ public static class EmailCatalog
             "The invitation to set up a way to sign in, when passwords are off or the account was used before.",
             AuthoraMetrics.EmailPurposes.Invitation,
             EmailAction.Link,
-            new EmailTexts(
-                "Set up your account",
-                Greeting + "you have an account {{user.email}} at {{issuer}}. To set up how you sign in, open this link within {{validFor}}:",
-                "Set up your account",
-                "If you did not expect this email, ignore it."),
             [.. Common, ValidFor]),
         new(
             EmailType.EmailVerification,
@@ -155,11 +155,6 @@ public static class EmailCatalog
             "The link to confirm an email address.",
             AuthoraMetrics.EmailPurposes.EmailVerification,
             EmailAction.Link,
-            new EmailTexts(
-                "Confirm your email address",
-                Greeting + "please confirm that {{user.email}} is your email address by opening this link within {{validFor}}:",
-                "Confirm email address",
-                "If you did not create an account or change its email address, ignore this email."),
             [.. Common, ValidFor]),
         new(
             EmailType.PasswordChanged,
@@ -168,11 +163,6 @@ public static class EmailCatalog
             "The notice that a User changed or added their password.",
             AuthoraMetrics.EmailPurposes.PasswordChanged,
             EmailAction.None,
-            new EmailTexts(
-                "Your password was changed",
-                Greeting + "the password of your account {{user.email}} was changed on {{changedAt}}. You were signed out everywhere else, and applications will ask you to sign in again.",
-                null,
-                "If you did not change your password, contact your administrator right away."),
             [.. Common, new(EmailPlaceholders.ChangedAt, "When the password was changed, e.g. 2026-11-20 14:05 UTC.")]),
         new(
             EmailType.PasswordWasReset,
@@ -181,11 +171,6 @@ public static class EmailCatalog
             "The notice that the password was reset with a link.",
             AuthoraMetrics.EmailPurposes.PasswordWasReset,
             EmailAction.None,
-            new EmailTexts(
-                "Your password was reset",
-                Greeting + "the password of your account {{user.email}} was reset with a link sent to this address on {{resetAt}}. You were signed out everywhere, and applications will ask you to sign in again.",
-                null,
-                "If you did not reset your password, contact your administrator right away."),
             [.. Common, new(EmailPlaceholders.ResetAt, "When the password was reset, e.g. 2026-11-20 14:05 UTC.")]),
         new(
             EmailType.EmailChanged,
@@ -194,11 +179,6 @@ public static class EmailCatalog
             "The notice to the previous address that the email address of an account was changed.",
             AuthoraMetrics.EmailPurposes.EmailChanged,
             EmailAction.None,
-            new EmailTexts(
-                "Your email address was changed",
-                Greeting + "the email address of your account was changed from {{oldEmail}} to {{user.email}} on {{changedAt}}. From now on, you sign in with the new address, and emails about your account go there.",
-                null,
-                "If you did not change your email address, contact your administrator right away."),
             [
                 .. Common,
                 new(EmailPlaceholders.OldEmail, "The previous email address, which this email is sent to."),
@@ -211,11 +191,6 @@ public static class EmailCatalog
             "The code to sign in, instead of a password or after it.",
             AuthoraMetrics.EmailPurposes.SignInCode,
             EmailAction.Code,
-            new EmailTexts(
-                "Your code to sign in",
-                Greeting + "your code to sign in as {{user.email}} is:",
-                null,
-                "It works once, within {{validFor}}, in the browser where you asked for it. Never give this code to anyone. If you did not try to sign in, ignore this email."),
             [.. Common, ValidFor]),
         new(
             EmailType.Registration,
@@ -224,11 +199,6 @@ public static class EmailCatalog
             "The link to confirm a self-registration and create the account.",
             AuthoraMetrics.EmailPurposes.Registration,
             EmailAction.Link,
-            new EmailTexts(
-                "Confirm your email address to create your account",
-                Greeting + "someone asked to create an account at {{issuer}} with {{user.email}}. To confirm that this is your email address and create the account, open this link within {{validFor}}:",
-                "Create my account",
-                "If you did not ask for an account, ignore this email. No account is created."),
             [.. Common, ValidFor]),
         new(
             EmailType.AlreadyRegistered,
@@ -237,11 +207,6 @@ public static class EmailCatalog
             "Sent instead of the registration link when the address has an account already.",
             AuthoraMetrics.EmailPurposes.AlreadyRegistered,
             EmailAction.Link,
-            new EmailTexts(
-                "You already have an account",
-                Greeting + "someone asked to create an account at {{issuer}} with {{user.email}}, but you already have one. Sign in with this address instead.\n\nIf you forgot your password, choose a new one at {{passwordResetLink}}.",
-                "Sign in",
-                "If you did not ask for an account, ignore this email. Nothing was changed."),
             [
                 .. Common,
                 new(EmailPlaceholders.PasswordResetLink, "The link to the \"Forgot password?\" page. Empty when passwords are off; a paragraph with it is then left out.", Optional: true)
@@ -253,11 +218,6 @@ public static class EmailCatalog
             "The notice that an administrator approved a self-registered account.",
             AuthoraMetrics.EmailPurposes.AccountApproved,
             EmailAction.Link,
-            new EmailTexts(
-                "Your account was approved",
-                Greeting + "an administrator approved your account {{user.email}} at {{issuer}}. You can sign in now:",
-                "Sign in",
-                "If you did not create an account, contact the administrator."),
             [.. Common])
     }.ToDictionary(definition => definition.Type);
 
@@ -280,4 +240,60 @@ public static class EmailCatalog
     /// <returns>The definition, or null if there is no such email.</returns>
     public static EmailDefinition? Find(string? slug)
         => All.FirstOrDefault(definition => string.Equals(definition.Slug, slug, StringComparison.Ordinal));
+
+    /// <summary>
+    ///     The built-in texts of an email in a language, read from the resources once.
+    /// </summary>
+    internal static EmailTexts GetDefaults(EmailDefinition definition, string language)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentException.ThrowIfNullOrWhiteSpace(language);
+
+        return Texts.GetOrAdd((definition.Type, language), key => new EmailTexts(
+            EmailResources.Get($"{definition.Slug}.Subject", key.Language),
+            EmailResources.Get("Greeting", key.Language) + "\n\n" + EmailResources.Get($"{definition.Slug}.Intro", key.Language),
+            definition.HasButton ? EmailResources.Get($"{definition.Slug}.ButtonText", key.Language) : null,
+            EmailResources.Get($"{definition.Slug}.Outro", key.Language)));
+    }
+}
+
+/// <summary>
+///     Reads the built-in texts of the emails, see <see cref="EmailCatalog"/>.
+/// </summary>
+internal static class EmailResources
+{
+    private static readonly ResourceManager Manager = new("Authora.Core.Resources.EmailTexts", typeof(EmailResources).Assembly);
+
+    /// <summary>
+    ///     Gets a text in a language, or in the neutral language if it has no translation. Line breaks become
+    ///     <c>\n</c>, like in the texts administrators save.
+    /// </summary>
+    /// <param name="name">The name of the text, e.g. <c>password-reset.Subject</c>.</param>
+    /// <param name="language">The language, e.g. <c>de</c>.</param>
+    /// <returns>The text.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the neutral resources lack the text.</exception>
+    public static string Get(string name, string language)
+    {
+        var text = Manager.GetString(name, Culture(language))
+            ?? throw new InvalidOperationException($"The email text '{name}' is missing in the resources.");
+
+        return text.Replace("\r\n", "\n", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     The culture of a language, e.g. for formatting numbers and dates.
+    /// </summary>
+    /// <param name="language">The language, e.g. <c>de</c>.</param>
+    /// <returns>The culture, or the invariant culture for an unknown language.</returns>
+    public static CultureInfo Culture(string language)
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo(language);
+        }
+        catch (CultureNotFoundException)
+        {
+            return CultureInfo.InvariantCulture;
+        }
+    }
 }

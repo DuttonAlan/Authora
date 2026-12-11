@@ -40,7 +40,7 @@
     }
 }
 <!DOCTYPE html>
-<html lang="en"@Html.Raw(string.Concat(htmlAttributes))>
+<html lang="@System.Globalization.CultureInfo.CurrentUICulture.Name"@Html.Raw(string.Concat(htmlAttributes))>
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -91,11 +91,11 @@
             </div>
         </header>
         <div class="account-layout">
-            <nav class="account-nav" aria-label="Account">
-                <a href="/account" aria-current="@(onAccount ? "page" : null)"><partial name="_Icon" model="@("user")" /><span>Account</span></a>
-                <a href="/account/security" aria-current="@(onSecurity ? "page" : null)"><partial name="_Icon" model="@("shield")" /><span>Security</span></a>
-                <a href="/account/consents" aria-current="@(onConsents ? "page" : null)"><partial name="_Icon" model="@("apps")" /><span>Connected apps</span></a>
-                <a class="account-nav-out" href="/account/logout"><partial name="_Icon" model="@("logout")" /><span>Sign out</span></a>
+            <nav class="account-nav" aria-label="@T["Account"]">
+                <a href="/account" aria-current="@(onAccount ? "page" : null)"><partial name="_Icon" model="@("user")" /><span>@T["Account"]</span></a>
+                <a href="/account/security" aria-current="@(onSecurity ? "page" : null)"><partial name="_Icon" model="@("shield")" /><span>@T["Security"]</span></a>
+                <a href="/account/consents" aria-current="@(onConsents ? "page" : null)"><partial name="_Icon" model="@("apps")" /><span>@T["Connected apps"]</span></a>
+                <a class="account-nav-out" href="/account/logout"><partial name="_Icon" model="@("logout")" /><span>@T["Sign out"]</span></a>
             </nav>
             <main class="account-main">
                 @if (ownCards)

@@ -13,7 +13,7 @@ Authora is an OAuth 2.1 authorization server. This page lists its endpoints and 
 | `GET/POST /account/login` | Browser | Sign-in page. |
 | `GET/POST /account/second-factor` | Browser | Second step of the sign-in for Users with a second factor (a code of the authenticator app, a recovery code or a passkey), and of a step-up. See [Sign-in](#sign-in). |
 | `GET /account/step-up` | Browser | A signed-in User completes an additional factor for the current Session. See [Sign-in](#sign-in). |
-| `GET/POST /account` | Browser | *Account*: a signed-in User sees their name and Email, changes their First and Last Name, and gets a notice while the Email is not verified. See [Profile and email change](#profile-and-email-change). |
+| `GET/POST /account` | Browser | *Account*: a signed-in User sees their name and Email, changes their First and Last Name and their language, and gets a notice while the Email is not verified. See [Profile and email change](#profile-and-email-change). |
 | `GET/POST /account/email` | Browser | A signed-in User changes their own Email after entering their password. See [Profile and email change](#profile-and-email-change). |
 | `GET /account/security` | Browser | *Security*: overview of a signed-in User, with how they signed in, whether an authenticator app is set up, how many recovery codes are left and how many passkeys are registered, and links to the password change, the linked accounts and two-step verification. |
 | `GET/POST /account/security/authenticator` | Browser | A signed-in User sets up an authenticator app. Needs a recent authentication. See [Authenticator app and recovery codes](#authenticator-app-and-recovery-codes). |
@@ -66,7 +66,7 @@ A disabled Client cannot obtain tokens, but can still revoke its tokens.
 | `scope` | Required. Space-separated; every Scope must be allowed for the Client. |
 | `state` | Optional. Returned unchanged. |
 | `response_mode` | Optional. Only `query`. |
-| `nonce`, `prompt`, `max_age`, `acr_values` | OpenID Connect parameters, see [OpenID Connect](openid-connect.md#authorization-request). |
+| `nonce`, `prompt`, `max_age`, `acr_values`, `ui_locales` | OpenID Connect parameters, see [OpenID Connect](openid-connect.md#authorization-request). `ui_locales` chooses the language of the pages, see [Languages](openid-connect.md#languages). |
 | `resource` | Optional, repeatable (at most 10). The APIs the tokens are meant for, see [Resources](#resources). |
 | `dpop_jkt` | Optional. The JWK Thumbprint (43 Base64url characters) of the key the Authorization Code is bound to ([RFC 9449, Section 10](https://www.rfc-editor.org/rfc/rfc9449#section-10)): the code is then only exchanged with a DPoP proof of that key. Another value is rejected with `invalid_request`. See [DPoP](#dpop). |
 | `request_uri` | Only a reference from `POST /oauth/par`, sent with `client_id`; all other parameters are then ignored. See [Pushed authorization requests](#pushed-authorization-requests). Any other value is rejected with `request_uri_not_supported`. |
@@ -74,6 +74,7 @@ A disabled Client cannot obtain tokens, but can still revoke its tokens.
 - Unknown parameters are ignored; parameters without a value count as omitted; a parameter sent twice is rejected, except `resource`.
 - Until `client_id` and `redirect_uri` are valid, errors are shown to the User. After that, they are sent to the Redirect URI with `error`, `error_description`, `state` and `iss`.
 - The request is validated before the User signs in, and again when the consent form is submitted.
+- The pages of the request, from the sign-in to the consent screen, are shown in the language chosen as described in [Languages](openid-connect.md#languages): `ui_locales`, the User's chosen language, `Accept-Language`, the default language.
 
 ### Consent
 
@@ -378,6 +379,7 @@ While self-registration is on (see [Allow self-registration](../how-to/allow-sel
 - No User exists until the link is used: the registration is kept in `auth.registration_requests`, with only the hash of the token, and deleted by the cleanup once it expired. An unfinished registration does not take the Email.
 - At most `Authora:Registration:MaxEmailsPerHour` (3) registration emails per address and hour. Submissions of both pages share a rate limit per IP address (`Authora:RateLimiting:RegistrationPermitsPerMinute`, 5).
 - The link works for `Authora:Registration:LinkLifetime` (24 hours) and only once. Opening it does not use it up, so mail scanners that follow links do not create the account; the form does. Several links for one address can exist; the first one used creates the User and the others stop working. If an account with the address was created meanwhile, nothing is created.
+- The email is written in the language of the registration page, and the new User keeps that language as their own (`locale`), so later emails, e.g. the approval, use it too. The notice to an address that has an account uses the language its User chose, otherwise the one of the page.
 - With passwords on in the [sign-in policy](admin-api.md#sign-in-policy), the person chooses one (the usual policy: 12 to 128 characters, not a common one; an invalid one does not use up the link). With passwords off, they confirm without one and sign in later with a code by email or a passkey.
 - The Email of the new User is verified. Without approval, they are signed in like after a code by email: a second factor is asked for or set up as the sign-in policy requires, then the browser continues to the stored `returnUrl` (e.g. the authorization request it came from) or to `/account`.
 - With approval, the User is created in the state `PendingApproval` and nobody is signed in. Every way to sign in refuses them like a deactivated User, with the same message. An administrator approves them (`POST /api/users/{id}/approve`), which sends them an email, or deletes them.
@@ -388,6 +390,7 @@ While self-registration is on (see [Allow self-registration](../how-to/allow-sel
 A signed-in User manages their own name and Email at `/account`.
 
 - **Name**: the First and Last Name (each 1 to 50 characters, trimmed) are saved with the Session alone, because they are not used to sign in. Applications get the new name with the next ID Token or UserInfo request. Recorded as audit event `account.profile-updated` with the changed fields; a save without a change records nothing.
+- **Language**: the language of the pages and emails, one of the offered ones (`Authora:Localization:Languages`), or *Same as the browser* to follow `Accept-Language`. Saved with the Session alone and released as the `locale` claim with the Scope `profile`. The page is shown again in the new language. Recorded as `account.profile-updated` with `Fields: Language (de)`.
 - **Email**: changed at `/account/email` with the current password, because whoever controls the address can reset the password. A wrong password counts as a failed sign-in towards the lockout, and the page shares the rate limit of the sign-in page (`Authora:RateLimiting:SignInPermitsPerMinute`). Users without a password (signed up through an identity provider) set one first.
 - The new address must not belong to another User, and is not verified until the User opens the link sent to it (sent with email delivery configured, even if `Authora:EmailVerification:SendAutomatically` is `false`; but only up to `Authora:EmailVerification:MaxEmailsPerHour` links per hour, counting all verification links of the User; beyond it, the Email is changed without a link, the page says so, and the User requests one later). A change of upper and lower case only keeps the verification. The old address gets a notice of the change, so its owner notices if someone else made it.
 - The User signs in with the new address right away. Sessions and tokens stay valid; open password reset and verification links stop working, because they are bound to the address.

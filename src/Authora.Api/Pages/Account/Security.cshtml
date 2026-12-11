@@ -1,20 +1,24 @@
 @page "/account/security"
 @model Authora.Api.Pages.Account.SecurityModel
 @{
-    ViewData["Title"] = "Security";
+    ViewData["Title"] = T["Security"];
     ViewData["Shell"] = "account";
     ViewData["AccountCards"] = true;
     var otherFactors = Model.SecondFactors.Where(factor => factor.Method != Authora.Core.Domain.AuthenticationMethods.OneTimeCode
         && factor.Method != Authora.Core.Domain.AuthenticationMethods.HardwareKey).ToList();
     var twoStepOn = Model.Mfa.AuthenticatorApp is not null || Model.Mfa.Passkeys.Count > 0 || otherFactors.Any(factor => factor.IsEnrolled);
     var showLinked = Model.ExternalAccounts.Linked.Count > 0 || Model.ExternalAccounts.Available.Count > 0;
+    var methods = Model.AuthenticationMethods.Select(method => T[method].Value).ToList();
+    var methodList = methods.Count > 1
+        ? T["{0} and {1}", string.Join(", ", methods.Take(methods.Count - 1)), methods[^1]].Value
+        : string.Join(string.Empty, methods);
 }
 
 @* How the User signs in and keeps the account safe, one card per area with a row per setting and its actions. The
    name and Email are on the account page (/account). *@
 <div class="page-head">
-    <h1>Security</h1>
-    <p class="lede">How you sign in and keep your account safe. Signed in as <strong>@Model.SignedInEmail</strong>.</p>
+    <h1>@T["Security"]</h1>
+    <p class="lede">@H["How you sign in and keep your account safe. Signed in as <strong>{0}</strong>.", Model.SignedInEmail ?? string.Empty]</p>
 </div>
 
 <section class="card" aria-labelledby="session">
@@ -22,11 +26,11 @@
         <li class="row">
             <span class="row-icon"><partial name="_Icon" model="@("monitor")" /></span>
             <div class="row-text">
-                <strong id="session">This session</strong>
-                <span class="description session-text">Signed in on @Model.AuthenticatedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC with @string.Join(" and ", Model.AuthenticationMethods).</span>
+                <strong id="session">@T["This session"]</strong>
+                <span class="description session-text">@T["Signed in on {0} with {1}.", Model.AuthenticatedAt.ToString(T["yyyy-MM-dd HH:mm 'UTC'"], System.Globalization.CultureInfo.InvariantCulture), methodList]</span>
             </div>
             <div class="row-aside">
-                <span class="state on">Active</span>
+                <span class="state on">@T["Active"]</span>
             </div>
         </li>
     </ul>
@@ -35,54 +39,54 @@
 <section class="card" aria-labelledby="two-step">
     <div class="card-head">
         <div>
-            <h2 id="two-step">Two-step verification</h2>
-            <p>A second step after your password keeps your account safe even if someone learns the password.</p>
+            <h2 id="two-step">@T["Two-step verification"]</h2>
+            <p>@T["A second step after your password keeps your account safe even if someone learns the password."]</p>
         </div>
-        <span class="state @(twoStepOn ? "on" : "off")">@(twoStepOn ? "Protected" : "Not set up")</span>
+        <span class="state @(twoStepOn ? "on" : "off")">@(twoStepOn ? T["Protected"] : T["Not set up"])</span>
     </div>
 
     <ul class="rows">
         <li class="row">
             <span class="row-icon"><partial name="_Icon" model="@("phone")" /></span>
             <div class="row-text">
-                <strong>Authenticator app</strong>
+                <strong>@T["Authenticator app"]</strong>
                 @if (Model.Mfa.AuthenticatorApp is { } authenticatorApp)
                 {
-                    <span class="description">On since @authenticatorApp.EnrolledAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture). You enter a code of the app after your password.</span>
+                    <span class="description">@T["On since {0}. You enter a code of the app after your password.", authenticatorApp.EnrolledAt.ToString(T["yyyy-MM-dd"], System.Globalization.CultureInfo.InvariantCulture)]</span>
                 }
                 else
                 {
-                    <span class="description">Protect your account with a code from your phone in addition to your password.</span>
+                    <span class="description">@T["Protect your account with a code from your phone in addition to your password."]</span>
                 }
             </div>
             <div class="row-aside">
-                <span class="state @(Model.Mfa.AuthenticatorApp is not null ? "on" : null)">@(Model.Mfa.AuthenticatorApp is not null ? "On" : "Off")</span>
+                <span class="state @(Model.Mfa.AuthenticatorApp is not null ? "on" : null)">@(Model.Mfa.AuthenticatorApp is not null ? T["On"] : T["Off"])</span>
                 @if (Model.Mfa.AuthenticatorApp is not null)
                 {
-                    <a class="button small subtle" href="/account/security/authenticator/remove">Remove authenticator app</a>
+                    <a class="button small subtle" href="/account/security/authenticator/remove">@T["Remove authenticator app"]</a>
                 }
                 else
                 {
-                    <a class="button small" href="/account/security/authenticator">Set up an authenticator app</a>
+                    <a class="button small" href="/account/security/authenticator">@T["Set up an authenticator app"]</a>
                 }
             </div>
         </li>
         <li class="row">
             <span class="row-icon"><partial name="_Icon" model="@("passkey")" /></span>
             <div class="row-text">
-                <strong>Passkeys</strong>
+                <strong>@T["Passkeys"]</strong>
                 @if (Model.Mfa.Passkeys.Count > 0)
                 {
-                    <span class="description">You can use one instead of a code after your password.</span>
+                    <span class="description">@T["You can use one instead of a code after your password."]</span>
                 }
                 else
                 {
-                    <span class="description">A passkey on your phone, computer or a security key cannot be phished.</span>
+                    <span class="description">@T["A passkey on your phone, computer or a security key cannot be phished."]</span>
                 }
             </div>
             <div class="row-aside">
-                <span class="state @(Model.Mfa.Passkeys.Count > 0 ? "on" : null)">@(Model.Mfa.Passkeys.Count > 0 ? $"{Model.Mfa.Passkeys.Count} registered" : "None")</span>
-                <a class="button small" href="/account/security/passkeys">@(Model.Mfa.Passkeys.Count > 0 ? "Manage passkeys" : "Add a passkey")</a>
+                <span class="state @(Model.Mfa.Passkeys.Count > 0 ? "on" : null)">@(Model.Mfa.Passkeys.Count > 0 ? T["{0} registered", Model.Mfa.Passkeys.Count] : T["None"])</span>
+                <a class="button small" href="/account/security/passkeys">@(Model.Mfa.Passkeys.Count > 0 ? T["Manage passkeys"] : T["Add a passkey"])</a>
             </div>
         </li>
         @if (Model.Mfa.Enabled)
@@ -90,12 +94,12 @@
             <li class="row">
                 <span class="row-icon"><partial name="_Icon" model="@("lock")" /></span>
                 <div class="row-text">
-                    <strong>Recovery codes</strong>
-                    <span class="description">Sign in with one if you lose your phone or passkey.</span>
+                    <strong>@T["Recovery codes"]</strong>
+                    <span class="description">@T["Sign in with one if you lose your phone or passkey."]</span>
                 </div>
                 <div class="row-aside">
-                    <span class="state @(Model.Mfa.RecoveryCodes?.Remaining > 0 ? "on" : null)">@(Model.Mfa.RecoveryCodes?.Remaining ?? 0) of @(Model.Mfa.RecoveryCodes?.Total ?? 0) left</span>
-                    <a class="button small" href="/account/security/recovery-codes">Recovery codes</a>
+                    <span class="state @(Model.Mfa.RecoveryCodes?.Remaining > 0 ? "on" : null)">@T["{0} of {1} left", Model.Mfa.RecoveryCodes?.Remaining ?? 0, Model.Mfa.RecoveryCodes?.Total ?? 0]</span>
+                    <a class="button small" href="/account/security/recovery-codes">@T["Recovery codes"]</a>
                 </div>
             </li>
         }
@@ -104,10 +108,10 @@
             <li class="row">
                 <span class="row-icon"><partial name="_Icon" model="@("lock")" /></span>
                 <div class="row-text">
-                    <strong>@factor.DisplayName</strong>
+                    <strong>@T[factor.DisplayName]</strong>
                 </div>
                 <div class="row-aside">
-                    <span class="state @(factor.IsEnrolled ? "on" : null)">@(factor.IsEnrolled ? "On" : "Off")</span>
+                    <span class="state @(factor.IsEnrolled ? "on" : null)">@(factor.IsEnrolled ? T["On"] : T["Off"])</span>
                 </div>
             </li>
         }
@@ -117,8 +121,8 @@
 <section class="card" aria-labelledby="sign-in">
     <div class="card-head">
         <div>
-            <h2 id="sign-in">Signing in</h2>
-            <p>How you prove it is you before the second step.</p>
+            <h2 id="sign-in">@T["Signing in"]</h2>
+            <p>@T["How you prove it is you before the second step."]</p>
         </div>
     </div>
 
@@ -128,11 +132,11 @@
             <li class="row">
                 <span class="row-icon"><partial name="_Icon" model="@("mail")" /></span>
                 <div class="row-text">
-                    <strong>Code by email</strong>
-                    <span class="description">Sign in with a code sent to your confirmed email address.</span>
+                    <strong>@T["Code by email"]</strong>
+                    <span class="description">@T["Sign in with a code sent to your confirmed email address."]</span>
                 </div>
                 <div class="row-aside">
-                    <a class="button small" href="@Authora.Api.Pages.Account.AccountModel.PagePath">Email address</a>
+                    <a class="button small" href="@Authora.Api.Pages.Account.AccountModel.PagePath">@T["Email address"]</a>
                 </div>
             </li>
         }
@@ -141,11 +145,11 @@
             <li class="row">
                 <span class="row-icon"><partial name="_Icon" model="@("passkey")" /></span>
                 <div class="row-text">
-                    <strong>Passkey</strong>
-                    <span class="description">Sign in with a passkey alone. It counts as both steps.</span>
+                    <strong>@T["Passkey"]</strong>
+                    <span class="description">@T["Sign in with a passkey alone. It counts as both steps."]</span>
                 </div>
                 <div class="row-aside">
-                    <a class="button small" href="@Authora.Api.Pages.Account.PasskeysModel.PagePath">Passkeys</a>
+                    <a class="button small" href="@Authora.Api.Pages.Account.PasskeysModel.PagePath">@T["Passkeys"]</a>
                 </div>
             </li>
         }
@@ -154,16 +158,16 @@
             <li class="row">
                 <span class="row-icon"><partial name="_Icon" model="@("key")" /></span>
                 <div class="row-text">
-                    <strong id="password">Password</strong>
+                    <strong id="password">@T["Password"]</strong>
                     <span class="description">
                         @(Model.SignInMethods.HasPassword
-                            ? "Changing it signs you out everywhere else."
-                            : "You have no password. With one, you have another way to sign in.")
+                            ? T["Changing it signs you out everywhere else."]
+                            : T["You have no password. With one, you have another way to sign in."])
                     </span>
                 </div>
                 <div class="row-aside">
-                    <span class="state @(Model.SignInMethods.HasPassword ? "on" : null)">@(Model.SignInMethods.HasPassword ? "Set" : "None")</span>
-                    <a class="button small" href="/account/password">@(Model.SignInMethods.HasPassword ? "Change password" : "Set a password")</a>
+                    <span class="state @(Model.SignInMethods.HasPassword ? "on" : null)">@(Model.SignInMethods.HasPassword ? T["Set"] : T["None"])</span>
+                    <a class="button small" href="/account/password">@(Model.SignInMethods.HasPassword ? T["Change password"] : T["Set a password"])</a>
                 </div>
             </li>
         }
@@ -172,16 +176,16 @@
             <li class="row">
                 <span class="row-icon"><partial name="_Icon" model="@("link")" /></span>
                 <div class="row-text">
-                    <strong id="linked">Linked accounts</strong>
+                    <strong id="linked">@T["Linked accounts"]</strong>
                     <span class="description">
                         @(Model.ExternalAccounts.Linked.Count > 0
-                            ? $"Sign in with {string.Join(", ", Model.ExternalAccounts.Linked.Select(account => account.ProviderName))}."
-                            : "Sign in with an account at another provider.")
+                            ? T["Sign in with {0}.", string.Join(", ", Model.ExternalAccounts.Linked.Select(account => account.ProviderName))]
+                            : T["Sign in with an account at another provider."])
                     </span>
                 </div>
                 <div class="row-aside">
-                    <span class="state @(Model.ExternalAccounts.Linked.Count > 0 ? "on" : null)">@(Model.ExternalAccounts.Linked.Count > 0 ? $"{Model.ExternalAccounts.Linked.Count} linked" : "None")</span>
-                    <a class="button small" href="@Authora.Api.Pages.Account.ExternalAccountsModel.PagePath">Manage linked accounts</a>
+                    <span class="state @(Model.ExternalAccounts.Linked.Count > 0 ? "on" : null)">@(Model.ExternalAccounts.Linked.Count > 0 ? T["{0} linked", Model.ExternalAccounts.Linked.Count] : T["None"])</span>
+                    <a class="button small" href="@Authora.Api.Pages.Account.ExternalAccountsModel.PagePath">@T["Manage linked accounts"]</a>
                 </div>
             </li>
         }
@@ -193,11 +197,11 @@
         <li class="row">
             <span class="row-icon"><partial name="_Icon" model="@("apps")" /></span>
             <div class="row-text">
-                <strong id="applications">Connected applications</strong>
-                <span class="description">Applications you allowed to access your account.</span>
+                <strong id="applications">@T["Connected applications"]</strong>
+                <span class="description">@T["Applications you allowed to access your account."]</span>
             </div>
             <div class="row-aside">
-                <a class="button small" href="/account/consents">Review access</a>
+                <a class="button small" href="/account/consents">@T["Review access"]</a>
             </div>
         </li>
     </ul>

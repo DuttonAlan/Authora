@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Email;
@@ -84,7 +85,7 @@ public sealed class RegisterModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>24 hours</c>.
     /// </summary>
-    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime);
+    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     The sign-in page, with the way back to the <see cref="ReturnUrl"/>.
@@ -131,12 +132,13 @@ public sealed class RegisterModel(
 
         try
         {
-            await requestRegistrationService.ExecuteAsync(Email, FirstName, LastName, SafeReturnUrl, cancellationToken);
+            // In the language of this page; the account keeps it.
+            await requestRegistrationService.ExecuteAsync(Email, FirstName, LastName, SafeReturnUrl, CultureInfo.CurrentUICulture.Name, cancellationToken);
         }
         catch (DomainValidationException exception)
         {
             // Only about the input, never about accounts.
-            ErrorMessage = exception.Message;
+            ErrorMessage = exception.Reason;
 
             return Page();
         }

@@ -6,7 +6,7 @@ You need the Permission `email-templates.update` (to look only: `email-templates
 
 ## 1. Choose an email
 
-In the admin interface, open **Settings › Emails**. The list shows every email Authora sends, when it is sent, and whether its texts were changed.
+In the admin interface, open **Settings › Emails**. The list shows every email Authora sends, when it is sent, and in which languages its texts were changed.
 
 | Email | When it is sent |
 |---|---|
@@ -57,12 +57,18 @@ Select **Send test email** to receive the email with the texts in the editor, sa
 
 Select **Reset to default** on the page of an email. Your texts are removed, and the email uses the built-in texts again, including improvements in later versions of Authora. This is recorded as `email-template.reset`.
 
+## Languages
+
+Authora writes each email in the language of its recipient: the language the User chose on their account page, for a registration the language of the registration page (the new account keeps it), otherwise the default language `Authora:Localization:DefaultLanguage` (see [Configuration](../reference/configuration.md#languages)). It does not matter in which language the page was shown that caused the email.
+
+The texts are changed per language: choose the language at the top of an email's page. A language whose texts you did not change uses, for the whole email, the changed texts of the default language if there are any, otherwise the built-in texts in its own language. So an email never mixes languages; to keep German emails German after changing the English ones, change the German ones too. `{{validFor}}`, `{{changedAt}}` and `{{resetAt}}` are written in the language of the texts, e.g. `30 Minuten` and `20.11.2026, 14:05 UTC` in German.
+
 ## Through the admin API
 
 The same is available through the [admin API](../reference/admin-api.md#email-templates):
 
 ```sh
-curl https://auth.example.com/api/email-templates/password-reset \
+curl "https://auth.example.com/api/email-templates/password-reset?language=de" \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 
 curl -X PUT https://auth.example.com/api/email-templates/password-reset \
@@ -77,6 +83,6 @@ curl -X DELETE https://auth.example.com/api/email-templates/password-reset \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
-`"outro": null` keeps the built-in text after the link. The texts are stored per email and language; only English (`en`) is used so far.
+`"outro": null` keeps the built-in text after the link. Every endpoint takes `?language=`, e.g. `de`, for the texts of that language; without it, the default language.
 
 :::

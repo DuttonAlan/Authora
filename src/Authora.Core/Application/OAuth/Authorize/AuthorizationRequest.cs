@@ -9,7 +9,7 @@ namespace Authora.Core.Application.OAuth.Authorize;
 /// <summary>
 ///     The parameters of a request to the /authorize endpoint (RFC 6749, Section 4.1.1, RFC 7636, and OpenID Connect
 ///     Core 1.0, Section 3.1.2.1). Parameters sent without a value are treated as omitted. Unknown parameters are
-///     ignored, e.g. <c>display</c>, <c>ui_locales</c> or <c>login_hint</c>.
+///     ignored, e.g. <c>display</c> or <c>login_hint</c>.
 /// </summary>
 /// <param name="ClientId">The <c>client_id</c>.</param>
 /// <param name="RedirectUri">The <c>redirect_uri</c>.</param>
@@ -40,6 +40,10 @@ namespace Authora.Core.Application.OAuth.Authorize;
 ///     The <c>dpop_jkt</c> (RFC 9449, Section 10): the JWK Thumbprint of the key the Authorization Code is bound to,
 ///     or null.
 /// </param>
+/// <param name="UiLocales">
+///     The OpenID Connect <c>ui_locales</c>: the languages the pages should be shown in, space-delimited, in order of
+///     preference, or null. Only chooses the language of the pages; an unsupported value is ignored.
+/// </param>
 public sealed record AuthorizationRequest(
     string? ClientId,
     string? RedirectUri,
@@ -57,7 +61,8 @@ public sealed record AuthorizationRequest(
     IReadOnlyCollection<string> DuplicateParameters,
     IReadOnlyList<string> Resources,
     string? RequestUri = null,
-    string? DpopJkt = null)
+    string? DpopJkt = null,
+    string? UiLocales = null)
 {
     /// <summary>
     ///     Name of the <c>dpop_jkt</c> parameter (RFC 9449, Section 10).
@@ -73,6 +78,11 @@ public sealed record AuthorizationRequest(
     ///     Name of the repeatable <c>resource</c> parameter (RFC 8707).
     /// </summary>
     public const string ResourceParameter = "resource";
+
+    /// <summary>
+    ///     Name of the <c>ui_locales</c> parameter (OpenID Connect Core 1.0, Section 3.1.2.1).
+    /// </summary>
+    public const string UiLocalesParameter = "ui_locales";
 
     /// <summary>
     ///     Names of all parameters of an authorization request that Authora reads.
@@ -92,6 +102,7 @@ public sealed record AuthorizationRequest(
         "max_age",
         "acr_values",
         DpopJktParameter,
+        UiLocalesParameter,
         ResourceParameter
     ];
 
@@ -142,7 +153,8 @@ public sealed record AuthorizationRequest(
             duplicates,
             getValues(ResourceParameter).Where(value => !string.IsNullOrEmpty(value)).Select(value => value!).ToList(),
             Get(RequestUriParameter),
-            Get(DpopJktParameter));
+            Get(DpopJktParameter),
+            Get(UiLocalesParameter));
     }
 
     /// <summary>
@@ -171,7 +183,8 @@ public sealed record AuthorizationRequest(
             new("prompt", Prompt),
             new("max_age", MaxAge),
             new("acr_values", AcrValues),
-            new(DpopJktParameter, DpopJkt)
+            new(DpopJktParameter, DpopJkt),
+            new(UiLocalesParameter, UiLocales)
         };
 
         return parameters

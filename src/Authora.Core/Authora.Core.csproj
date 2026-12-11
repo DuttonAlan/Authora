@@ -9,6 +9,7 @@
 	<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
 	<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 	<GenerateDocumentationFile>true</GenerateDocumentationFile>
+	<NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>
 
   <ItemGroup>

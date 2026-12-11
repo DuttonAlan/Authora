@@ -31,7 +31,8 @@ public sealed class GetProfileService(IUserRepository userRepository)
             user.Email,
             user.EmailVerifiedAt,
             user.HasPassword,
-            user.CreatedAt);
+            user.CreatedAt,
+            user.Locale);
     }
 }
 
@@ -44,10 +45,12 @@ public sealed class GetProfileService(IUserRepository userRepository)
 /// <param name="EmailVerifiedAt">When the User confirmed the Email (UTC), or null if not yet.</param>
 /// <param name="HasPassword">Whether the User has a password, which a change of the Email needs.</param>
 /// <param name="CreatedAt">When the User was created (UTC).</param>
+/// <param name="Locale">The language the User chose, e.g. <c>de</c>, or null.</param>
 public sealed record ProfileResponse(
     string FirstName,
     string LastName,
     string Email,
     DateTime? EmailVerifiedAt,
     bool HasPassword,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? Locale);

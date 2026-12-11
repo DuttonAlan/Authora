@@ -2,7 +2,9 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Text.Encodings.Web;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 
 using Authora.Api.AdminUi;
 using Authora.Api.Appearance;
@@ -12,6 +14,7 @@ using Authora.Api.Authorization;
 using Authora.Api.Commands;
 using Authora.Api.ExceptionHandling;
 using Authora.Api.HealthChecks;
+using Authora.Api.Localization;
 using Authora.Api.OAuth;
 using Authora.Api.OpenApi;
 using Authora.Api.Pages;
@@ -27,6 +30,7 @@ using Authora.Core.Application.Authorization;
 using Authora.Core.Application.BackchannelLogout;
 using Authora.Core.Application.Email;
 using Authora.Core.Application.ExternalSignIn;
+using Authora.Core.Application.Localization;
 using Authora.Core.Application.Mfa;
 using Authora.Core.Application.OAuth;
 using Authora.Core.Application.OAuth.Dpop;
@@ -46,6 +50,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.WebEncoders;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -80,7 +85,21 @@ builder.Services.AddExceptionHandler<ProblemDetailsExceptionHandler>();
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
-builder.Services.AddRazorPages(options => options.Conventions.ConfigureFilter(new SecurityHeadersPageFilter()));
+builder.Services.AddRazorPages(options => options.Conventions.ConfigureFilter(new SecurityHeadersPageFilter()))
+    .AddViewLocalization()
+    // The messages of the forms are keys of the PageTexts, like every other text of the pages. Only the pages: the
+    // validation messages of the Admin API stay as they are.
+    .AddDataAnnotationsLocalization(options => options.DataAnnotationLocalizerProvider = (type, factory) =>
+        type.Namespace?.StartsWith(typeof(AllowScriptsAttribute).Namespace!, StringComparison.Ordinal) == true
+            ? factory.Create(typeof(PageTexts))
+            : null!);
+
+// The language of the pages, see PageLanguage.
+builder.Services.AddPageLocalization();
+
+// The pages are written in languages with letters beyond ASCII, e.g. German, which Razor would otherwise write as
+// character references. Markup characters are encoded all the same.
+builder.Services.Configure<WebEncoderOptions>(options => options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
 
 // The antiforgery cookie of the sign-in and consent forms gets the same protection as the Session cookie: the
 // __Host- prefix keeps subdomains from setting it, and Strict keeps it out of cross-site requests.
@@ -189,6 +208,9 @@ builder.Services.AddOptions<AdminUiOptions>()
     .ValidateOnStart();
 builder.Services.AddOptions<EmailOptions>()
     .Bind(builder.Configuration.GetSection(EmailOptions.SectionName))
+    .ValidateOnStart();
+builder.Services.AddOptions<LocalizationOptions>()
+    .Bind(builder.Configuration.GetSection(LocalizationOptions.SectionName))
     .ValidateOnStart();
 builder.Services.AddOptions<RateLimitOptions>()
     .Bind(builder.Configuration.GetSection(RateLimitOptions.SectionName))
@@ -306,6 +328,10 @@ if (adminUiEnabled)
 
 app.UseAuthentication();
 app.UseRateLimiter();
+
+// After the authentication, which tells the language the signed-in User chose, and after the rate limits: choosing the
+// language can read the form and a pushed request, which a rejected request must not cause.
+app.UsePageLocalization();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())

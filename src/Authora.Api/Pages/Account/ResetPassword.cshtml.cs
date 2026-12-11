@@ -132,7 +132,7 @@ public sealed class ResetPasswordModel(
         {
             IsValidLink = true;
 
-            return Failed(exception.Message);
+            return Failed(exception.Reason);
         }
         catch (ConflictException)
         {

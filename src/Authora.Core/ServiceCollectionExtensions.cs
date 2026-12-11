@@ -123,6 +123,7 @@ using Authora.Core.Application.IdentityProviders.GetAll;
 using Authora.Core.Application.IdentityProviders.SetEnabled;
 using Authora.Core.Application.IdentityProviders.SetSecret;
 using Authora.Core.Application.IdentityProviders.Update;
+using Authora.Core.Application.Localization;
 using Authora.Core.Application.Mfa;
 using Authora.Core.Application.Mfa.ConfirmEnrollment;
 using Authora.Core.Application.Mfa.GetStatus;
@@ -229,6 +230,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<ChangePasswordService>();
         serviceCollection.AddTransient<GetProfileService>();
         serviceCollection.AddTransient<UpdateProfileService>();
+        serviceCollection.AddTransient<UpdateLanguageService>();
         serviceCollection.AddTransient<CompleteSignInService>();
         serviceCollection.AddTransient<GetAccountSecurityService>();
         serviceCollection.AddTransient<GetSignInMethodsService>();
@@ -345,6 +347,9 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<EmailTokenRedeemer>();
         serviceCollection.AddTransient<EmailComposer>();
 
+        serviceCollection.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<LocalizationOptions>, LocalizationOptionsValidator>());
+        serviceCollection.AddSingleton<SupportedLanguages>();
+
         serviceCollection.AddTransient<GetEmailTemplatesService>();
         serviceCollection.AddTransient<GetEmailTemplateService>();
         serviceCollection.AddTransient<UpdateEmailTemplateService>();
@@ -363,6 +368,7 @@ public static class ServiceCollectionExtensions
         serviceCollection.AddTransient<TokenIssuer>();
         serviceCollection.AddTransient<ApplicationClaimsReader>();
         serviceCollection.AddTransient<ValidateAuthorizationRequestService>();
+        serviceCollection.AddTransient<GetUiLocalesService>();
         serviceCollection.AddTransient<PushAuthorizationRequestService>();
         serviceCollection.AddTransient<ConsumePushedAuthorizationRequestService>();
 

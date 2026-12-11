@@ -2,6 +2,8 @@
 // Licensed under the MIT License.
 // See the LICENSE file in the project root for license information.
 
+using System.Globalization;
+
 using Authora.Api.Authentication;
 using Authora.Api.RateLimiting;
 using Authora.Core.Application.Account;
@@ -90,7 +92,7 @@ public sealed class RequestEmailVerificationModel(
     /// <summary>
     ///     How long a link works, for the page, e.g. <c>24 hours</c>.
     /// </summary>
-    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime);
+    public string LinkLifetime => EmailFormat.Duration(options.Value.LinkLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     Shows the form, or that the address is already confirmed.

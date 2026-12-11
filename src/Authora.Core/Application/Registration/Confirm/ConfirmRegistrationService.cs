@@ -129,6 +129,9 @@ public sealed class ConfirmRegistrationService(
 
         var user = User.Register(request.Email, request.FirstName, request.LastName, passwordHash);
 
+        // The language of the registration page, so later emails, e.g. the approval, are written in it too.
+        user.SetLocale(request.Locale);
+
         user.MarkEmailVerified(now);
 
         if (requireApproval)

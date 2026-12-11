@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for license information.
 
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 using Authora.Api.Authentication;
 using Authora.Api.RateLimiting;
@@ -71,7 +72,7 @@ public sealed class EmailCodeModel(
     /// <summary>
     ///     How long the code works.
     /// </summary>
-    public string Lifetime => EmailFormat.Duration(options.Value.EmailCodeLifetime);
+    public string Lifetime => EmailFormat.Duration(options.Value.EmailCodeLifetime, CultureInfo.CurrentUICulture.Name);
 
     /// <summary>
     ///     The sign-in page with the same return URL.

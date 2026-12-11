@@ -41,48 +41,55 @@ public sealed class EmailTemplatesController(
     /// <summary>
     ///     List the emails Authora sends, and whether their texts were changed.
     /// </summary>
+    /// <param name="language">The language whose changes <c>customized</c> and <c>modifiedAt</c> show, e.g. <c>de</c>. Default: the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The emails.</returns>
     /// <response code="200">Every email.</response>
+    /// <response code="400">The language is not offered.</response>
     /// <response code="500">An unexpected error occurred.</response>
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<EmailTemplateSummaryResponse>>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     [Authorize(PermissionNames.EmailTemplates.Read)]
-    public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAll([FromQuery] string? language, CancellationToken cancellationToken)
     {
-        return Ok(await getEmailTemplatesService.ExecuteAsync(cancellationToken));
+        return Ok(await getEmailTemplatesService.ExecuteAsync(language, cancellationToken));
     }
 
     /// <summary>
-    ///     Get the texts of an email, with the built-in ones and its placeholders.
+    ///     Get the texts of an email in a language, with the built-in ones and its placeholders.
     /// </summary>
     /// <param name="type">The email, e.g. <c>password-reset</c>.</param>
+    /// <param name="language">The language, e.g. <c>de</c>. Default: the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The texts.</returns>
     /// <response code="200">The texts that apply now.</response>
+    /// <response code="400">The language is not offered.</response>
     /// <response code="404">There is no such email.</response>
     /// <response code="500">An unexpected error occurred.</response>
     [HttpGet("{type}")]
     [ProducesResponseType<EmailTemplateResponse>(StatusCodes.Status200OK, "application/json")]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     [Authorize(PermissionNames.EmailTemplates.Read)]
-    public async Task<IActionResult> Get(string type, CancellationToken cancellationToken)
+    public async Task<IActionResult> Get(string type, [FromQuery] string? language, CancellationToken cancellationToken)
     {
-        return Ok(await getEmailTemplateService.ExecuteAsync(type, cancellationToken));
+        return Ok(await getEmailTemplateService.ExecuteAsync(type, language, cancellationToken));
     }
 
     /// <summary>
-    ///     Change the texts of an email. All four texts are replaced; one that is null or empty keeps the built-in text.
+    ///     Change the texts of an email in a language. All four texts are replaced; one that is null or empty keeps the built-in text.
     ///     It applies to the next email sent.
     /// </summary>
     /// <param name="type">The email, e.g. <c>password-reset</c>.</param>
     /// <param name="request">The texts.</param>
+    /// <param name="language">The language, e.g. <c>de</c>. Default: the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>The texts that apply now.</returns>
     /// <response code="200">The texts were saved.</response>
-    /// <response code="400">A text has an unknown placeholder, is too long or has a line break where none is allowed, or a button text is given for an email without a button.</response>
+    /// <response code="400">A text has an unknown placeholder, is too long or has a line break where none is allowed, or a button text is given for an email without a button, or the language is not offered.</response>
     /// <response code="404">There is no such email.</response>
     /// <response code="409">Another administrator saved the texts of the same email at the same moment.</response>
     /// <response code="500">An unexpected error occurred.</response>
@@ -94,28 +101,31 @@ public sealed class EmailTemplatesController(
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     [Authorize(PermissionNames.EmailTemplates.Update)]
-    public async Task<IActionResult> Update(string type, UpdateEmailTemplateRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Update(string type, UpdateEmailTemplateRequest request, [FromQuery] string? language, CancellationToken cancellationToken)
     {
-        return Ok(await updateEmailTemplateService.ExecuteAsync(type, request, cancellationToken));
+        return Ok(await updateEmailTemplateService.ExecuteAsync(type, request, language, cancellationToken));
     }
 
     /// <summary>
-    ///     Reset the texts of an email to the built-in ones.
+    ///     Reset the texts of an email in a language to the built-in ones.
     /// </summary>
     /// <param name="type">The email, e.g. <c>password-reset</c>.</param>
+    /// <param name="language">The language, e.g. <c>de</c>. Default: the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>No content.</returns>
     /// <response code="204">The email uses the built-in texts, also if it did already.</response>
+    /// <response code="400">The language is not offered.</response>
     /// <response code="404">There is no such email.</response>
     /// <response code="500">An unexpected error occurred.</response>
     [HttpDelete("{type}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     [Authorize(PermissionNames.EmailTemplates.Update)]
-    public async Task<IActionResult> Reset(string type, CancellationToken cancellationToken)
+    public async Task<IActionResult> Reset(string type, [FromQuery] string? language, CancellationToken cancellationToken)
     {
-        await resetEmailTemplateService.ExecuteAsync(type, cancellationToken);
+        await resetEmailTemplateService.ExecuteAsync(type, language, cancellationToken);
 
         return NoContent();
     }
@@ -125,15 +135,17 @@ public sealed class EmailTemplatesController(
     ///     the link opens the sign-in page, the code is <c>123456</c>.
     /// </summary>
     /// <remarks>
-    ///     Without a body, the email has the texts that apply now. With one, it has those texts, to try them before
-    ///     saving; they are checked like for saving.
+    ///     Without a body, the email has the texts a recipient with the language gets now: if those of the language
+    ///     were not changed, the changed ones of the default language, if any. With a body, it has those texts, to try
+    ///     them before saving; they are checked like for saving.
     /// </remarks>
     /// <param name="type">The email, e.g. <c>password-reset</c>.</param>
     /// <param name="request">Texts to try, or no body.</param>
+    /// <param name="language">The language, e.g. <c>de</c>. Default: the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>No content.</returns>
     /// <response code="204">The mail server accepted the email.</response>
-    /// <response code="400">A text is not valid, as for saving.</response>
+    /// <response code="400">A text is not valid, as for saving, or the language is not offered.</response>
     /// <response code="404">There is no such email.</response>
     /// <response code="409">Email delivery is not configured, or the Access Token belongs to no User.</response>
     /// <response code="500">An unexpected error occurred.</response>
@@ -149,9 +161,10 @@ public sealed class EmailTemplatesController(
     public async Task<IActionResult> SendTest(
         string type,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] UpdateEmailTemplateRequest? request,
+        [FromQuery] string? language,
         CancellationToken cancellationToken)
     {
-        await sendTestEmailService.ExecuteAsync(type, request, cancellationToken);
+        await sendTestEmailService.ExecuteAsync(type, request, language, cancellationToken);
 
         return NoContent();
     }

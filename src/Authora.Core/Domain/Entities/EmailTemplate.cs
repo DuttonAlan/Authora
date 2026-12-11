@@ -19,7 +19,7 @@ namespace Authora.Core.Domain.Entities;
 public sealed class EmailTemplate
 {
     /// <summary>
-    ///     The language of the built-in texts, the only one used so far.
+    ///     The language of the neutral built-in texts, which a missing translation falls back to.
     /// </summary>
     public const string DefaultLanguage = "en";
 
@@ -92,6 +92,11 @@ public sealed class EmailTemplate
     ///     Date and time of the last change in UTC.
     /// </summary>
     public DateTime? ModifiedAt { get; set; }
+
+    /// <summary>
+    ///     Whether an administrator changed at least one of the texts.
+    /// </summary>
+    public bool IsCustomized => (Subject ?? Intro ?? ButtonText ?? Outro) is not null;
 
     /// <summary>
     ///     Creates a template without texts, so every text is still the built-in one.

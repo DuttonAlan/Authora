@@ -206,6 +206,8 @@ export async function detail(context, id) {
                         : badge('Not verified', 'warn')],
                     ['Password', passwordBadge(user, 'ok', 'neutral')],
                     ['Way to sign in', deleted || user.invitationPending ? '–' : user.hasSignInMethod ? badge('Available', 'ok') : badge('None', 'bad')],
+                    // Chosen by the User on their account page; without one, their browser decides.
+                    ['Language', user.locale ?? 'Browser'],
                     ['Last sign-in', relativeTime(user.lastLoginAt)],
                     ['Failed sign-ins', String(user.failedLoginCount)],
                     ['Locked out until', formatDate(user.lockoutEndAt)],

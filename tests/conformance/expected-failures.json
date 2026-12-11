@@ -15,7 +15,7 @@
         "current-block": "",
         "condition": "VerifyScopesReturnedInUserInfoClaims",
         "expected-result": "warning",
-        "comment": "Users only have first and last names, so the profile Scope returns name, given_name and family_name, none of the other profile claims."
+        "comment": "Users only have first and last names and, once they chose one, a language, so the profile Scope returns name, given_name, family_name and locale, none of the other profile claims."
     },
     {
         "test-name": "oidcc-scope-email",

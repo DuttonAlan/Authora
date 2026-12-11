@@ -17,6 +17,7 @@ namespace Authora.Core.Application.Users.Get;
 /// <param name="InvitationPending" example="false">Whether the User was invited by email and has not chosen a password yet.</param>
 /// <param name="FirstName" example="Jane">First Name of the User.</param>
 /// <param name="LastName" example="Doe">Last Name of the User.</param>
+/// <param name="Locale" example="de">The language the User chose for the pages and emails, released as the <c>locale</c> claim, or null if they chose none.</param>
 /// <param name="State" example="Active">State of the User.</param>
 /// <param name="FailedLoginCount" example="0">Number of failed login attempts in a row.</param>
 /// <param name="LockoutEndAt">Point in time (UTC) until which the User is locked out, or null if the User is not locked out.</param>
@@ -35,6 +36,7 @@ public sealed record GetUserResponse(
     bool HasSignInMethod,
     string FirstName,
     string LastName,
+    string? Locale,
     UserState State,
     int FailedLoginCount,
     DateTime? LockoutEndAt,

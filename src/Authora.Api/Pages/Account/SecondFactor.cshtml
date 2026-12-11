@@ -2,7 +2,7 @@
 @model Authora.Api.Pages.Account.SecondFactorModel
 @inject Authora.Api.Appearance.SignInTargetReader SignInTargetReader
 @{
-    ViewData["Title"] = "Two-step verification";
+    ViewData["Title"] = T["Two-step verification"];
 }
 
 @section Scripts {
@@ -14,13 +14,13 @@
 
 @if (Model.Pending is null)
 {
-    <h1>Sign in again</h1>
-    <p class="error" role="alert">@(Model.ErrorMessage ?? Authora.Api.Pages.Account.SecondFactorModel.ExpiredMessage)</p>
-    <p><a href="@Model.SignInUrl">Sign in</a></p>
+    <h1>@T["Sign in again"]</h1>
+    <p class="error" role="alert">@T[Model.ErrorMessage ?? Authora.Api.Pages.Account.SecondFactorModel.ExpiredMessage]</p>
+    <p><a href="@Model.SignInUrl">@T["Sign in"]</a></p>
 }
 else
 {
-    <h1>Two-step verification</h1>
+    <h1>@T["Two-step verification"]</h1>
 
     @if (await SignInTargetReader.ReadAsync(Model.ReturnUrl, HttpContext.RequestAborted) is { } target)
     {
@@ -29,16 +29,16 @@ else
 
     @if (Model.Pending.IsStepUp)
     {
-        <p>Confirm it is you with another factor. You are signed in as <strong>@Model.Pending.Email</strong>.</p>
+        <p>@H["Confirm it is you with another factor. You are signed in as <strong>{0}</strong>.", Model.Pending.Email]</p>
     }
     else
     {
-        <p>The first step is done. Complete the second step to sign in as <strong>@Model.Pending.Email</strong>.</p>
+        <p>@H["The first step is done. Complete the second step to sign in as <strong>{0}</strong>.", Model.Pending.Email]</p>
     }
 
     @if (Model.ErrorMessage is not null)
     {
-        <p class="error" role="alert">@Model.ErrorMessage</p>
+        <p class="error" role="alert">@T[Model.ErrorMessage]</p>
     }
 
     @if (Model.OffersPasskey)
@@ -49,12 +49,12 @@ else
             <input type="hidden" name="Method" value="@Authora.Api.Pages.Account.SecondFactorModel.PasskeyMethod" />
             <input type="hidden" name="Code" value="" data-passkey-response />
 
-            <p>Use a <strong>passkey</strong> you registered for this account, e.g. on your phone or a security key.</p>
-            <p class="error" role="alert" data-passkey-error hidden></p>
-            <p class="muted" data-passkey-unsupported hidden>This browser does not support passkeys.@(Model.CodeFactors.Count > 0 ? " Enter a code instead." : string.Empty)</p>
+            <p>@H["Use a <strong>passkey</strong> you registered for this account, e.g. on your phone or a security key."]</p>
+            <partial name="_PasskeyError" />
+            <p class="muted" data-passkey-unsupported hidden>@T["This browser does not support passkeys."]@(Model.CodeFactors.Count > 0 ? " " + T["Enter a code instead."] : string.Empty)</p>
 
             <div class="actions">
-                <button type="submit" class="primary" data-passkey-start disabled>Use a passkey</button>
+                <button type="submit" class="primary" data-passkey-start disabled>@T["Use a passkey"]</button>
             </div>
         </form>
     }
@@ -69,39 +69,39 @@ else
                 <input type="hidden" asp-for="Method" />
                 @if (Model.OnlyRecoveryCodes)
                 {
-                    <p>Lost your passkey? Enter one of your <strong>recovery codes</strong> instead.</p>
+                    <p>@H["Lost your passkey? Enter one of your <strong>recovery codes</strong> instead."]</p>
                 }
                 else
                 {
-                    <p>@(Model.OffersPasskey ? "Or enter" : "Enter") the code of your <strong>@Model.CodeFactors[0].DisplayName</strong>.</p>
+                    <p>@H[Model.OffersPasskey ? "Or enter the code of your <strong>{0}</strong>." : "Enter the code of your <strong>{0}</strong>.", T[Model.CodeFactors[0].DisplayName].Value]</p>
                 }
             }
             else
             {
                 <fieldset class="choices">
-                    <legend>@(Model.OffersPasskey ? "Or verify with" : "Verify with")</legend>
+                    <legend>@(Model.OffersPasskey ? T["Or verify with"] : T["Verify with"])</legend>
                     @foreach (var factor in Model.CodeFactors)
                     {
-                        <label><input type="radio" name="Method" value="@factor.Method" checked="@(factor.Method == Model.Method)" /> @factor.DisplayName</label>
+                        <label><input type="radio" name="Method" value="@factor.Method" checked="@(factor.Method == Model.Method)" /> @T[factor.DisplayName]</label>
                     }
                 </fieldset>
             }
 
-            <label asp-for="Code">Code</label>
+            <label asp-for="Code">@T["Code"]</label>
             @* Not inputmode="numeric": a recovery code has letters. Not autofocus next to a passkey, which comes first. *@
             <input asp-for="Code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required autofocus="@(!Model.OffersPasskey)"
                    aria-describedby="@(Model.AcceptsRecoveryCodes ? "code-hint" : null)" />
 
             @if (Model.AcceptsRecoveryCodes)
             {
-                <p class="muted hint" id="code-hint">Lost your phone? Enter one of your recovery codes instead.</p>
+                <p class="muted hint" id="code-hint">@T["Lost your phone? Enter one of your recovery codes instead."]</p>
             }
 
             <div class="actions">
-                <button type="submit" class="@(Model.OffersPasskey ? null : "primary")">Verify</button>
+                <button type="submit" class="@(Model.OffersPasskey ? null : "primary")">@T["Verify"]</button>
             </div>
         </form>
     }
 
-    <p class="muted"><a href="@Model.CancelUrl">Cancel</a></p>
+    <p class="muted"><a href="@Model.CancelUrl">@T["Cancel"]</a></p>
 }

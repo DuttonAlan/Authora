@@ -45,6 +45,12 @@ public static class IdentityClaims
     public const string FamilyName = "family_name";
 
     /// <summary>
+    ///     The language the User chose (<see cref="User.Locale"/>), a BCP 47 tag such as <c>de</c>. Released with
+    ///     <see cref="OidcScopes.Profile"/>, and omitted when the User chose none.
+    /// </summary>
+    public const string Locale = "locale";
+
+    /// <summary>
     ///     Email of the User. Released with <see cref="OidcScopes.Email"/>.
     /// </summary>
     public const string Email = "email";
@@ -65,7 +71,7 @@ public static class IdentityClaims
     /// <summary>
     ///     All identity claims Authora can release, for the discovery document.
     /// </summary>
-    public static readonly IReadOnlyList<string> All = [Subject, Name, GivenName, FamilyName, Email, EmailVerified, Groups];
+    public static readonly IReadOnlyList<string> All = [Subject, Name, GivenName, FamilyName, Locale, Email, EmailVerified, Groups];
 
     /// <summary>
     ///     Returns the claims of a User that the Scopes release. <see cref="Subject"/> is always included.
@@ -88,6 +94,11 @@ public static class IdentityClaims
             claims[Name] = $"{user.FirstName} {user.LastName}";
             claims[GivenName] = user.FirstName;
             claims[FamilyName] = user.LastName;
+
+            if (user.Locale is not null)
+            {
+                claims[Locale] = user.Locale;
+            }
         }
 
         if (scopes.Contains(OidcScopes.Email))

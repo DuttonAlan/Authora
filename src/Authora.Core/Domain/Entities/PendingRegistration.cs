@@ -66,6 +66,12 @@ public sealed class PendingRegistration
     public string? ReturnUrl { get; private set; }
 
     /// <summary>
+    ///     The language of the registration page, e.g. <c>de</c>: the confirmation email is written in it, and the User
+    ///     created from the request keeps it as their <see cref="User.Locale"/>. Null for the default language.
+    /// </summary>
+    public string? Locale { get; private set; }
+
+    /// <summary>
     ///     When the request was made, in UTC.
     /// </summary>
     public DateTime CreatedAt { get; private set; }
@@ -85,8 +91,9 @@ public sealed class PendingRegistration
     /// <param name="returnUrl">A local URL to continue at afterwards, already checked by the caller, or null.</param>
     /// <param name="now">The current point in time (UTC).</param>
     /// <param name="lifetime">How long the link works.</param>
+    /// <param name="locale">The language of the registration page, or null.</param>
     /// <returns>The request.</returns>
-    /// <exception cref="Exceptions.DomainValidationException">Thrown when the Email or a Name is not valid.</exception>
+    /// <exception cref="Exceptions.DomainValidationException">Thrown when the Email, a Name or the language is not valid.</exception>
     /// <exception cref="ArgumentException">Thrown when <paramref name="now"/> is not in UTC or the lifetime is out of range.</exception>
     public static PendingRegistration Create(
         SecretHash tokenHash,
@@ -95,7 +102,8 @@ public sealed class PendingRegistration
         string lastName,
         string? returnUrl,
         DateTime now,
-        TimeSpan lifetime)
+        TimeSpan lifetime,
+        string? locale = null)
     {
         ArgumentNullException.ThrowIfNull(tokenHash);
         UtcGuard.EnsureUtc(now);
@@ -113,6 +121,7 @@ public sealed class PendingRegistration
             FirstName = user.FirstName,
             LastName = user.LastName,
             ReturnUrl = returnUrl is { Length: > 0 and <= ReturnUrlMaxLength } ? returnUrl : null,
+            Locale = User.NormalizeLocale(locale),
             CreatedAt = now,
             ExpiresAt = now + lifetime
         };

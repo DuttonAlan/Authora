@@ -1,61 +1,61 @@
 @page "/account/security/recovery-codes"
 @model Authora.Api.Pages.Account.RecoveryCodesModel
 @{
-    ViewData["Title"] = "Recovery codes";
+    ViewData["Title"] = T["Recovery codes"];
     ViewData["Shell"] = "account";
 }
 
-<h1>Recovery codes</h1>
+<h1>@T["Recovery codes"]</h1>
 
 @if (Model.ErrorMessage is not null)
 {
-    <p class="error" role="alert">@Model.ErrorMessage</p>
+    <p class="error" role="alert">@T[Model.ErrorMessage]</p>
 }
 
 @if (Model.NewCodes.Count > 0)
 {
-    <p class="success" role="status">Your new recovery codes are ready. The previous ones no longer work.</p>
-    <p>Each code works once instead of your authenticator app or passkey. Save them somewhere safe, e.g. in your password manager: they are not shown again.</p>
+    <p class="success" role="status">@T["Your new recovery codes are ready. The previous ones no longer work."]</p>
+    <p>@T["Each code works once instead of your authenticator app or passkey. Save them somewhere safe, e.g. in your password manager: they are not shown again."]</p>
 
-    <ul class="codes" aria-label="Recovery codes">
+    <ul class="codes" aria-label="@T["Recovery codes"]">
         @foreach (var code in Model.NewCodes)
         {
             <li>@code</li>
         }
     </ul>
 
-    <p><a href="/account/security">Done</a></p>
+    <p><a href="/account/security">@T["Done"]</a></p>
 }
 else if (Model.Status is not { Enabled: true })
 {
-    <p>Recovery codes stand in for an authenticator app or a passkey. Set one up first; you then get your recovery codes.</p>
-    <p class="links"><a href="/account/security/authenticator">Set up an authenticator app</a> <a href="/account/security">Back</a></p>
+    <p>@T["Recovery codes stand in for an authenticator app or a passkey. Set one up first; you then get your recovery codes."]</p>
+    <p class="links"><a href="/account/security/authenticator">@T["Set up an authenticator app"]</a> <a href="/account/security">@T["Back"]</a></p>
 }
 else
 {
     <p>
-        You have <strong>@(Model.Status.RecoveryCodes?.Remaining ?? 0) of @(Model.Status.RecoveryCodes?.Total ?? 0)</strong> recovery codes left.
+        @H["You have <strong>{0} of {1}</strong> recovery codes left.", Model.Status.RecoveryCodes?.Remaining ?? 0, Model.Status.RecoveryCodes?.Total ?? 0]
         @if (Model.Status.RecoveryCodes?.LastUsedAt is { } lastUsedAt)
         {
-            <text>The last one was used on @lastUsedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) UTC.</text>
+            @T["The last one was used on {0}.", lastUsedAt.ToString(T["yyyy-MM-dd HH:mm 'UTC'"], System.Globalization.CultureInfo.InvariantCulture)]
         }
     </p>
-    <p>Generate new codes when only a few are left or someone may have seen them. The previous codes then stop working.</p>
+    <p>@T["Generate new codes when only a few are left or someone may have seen them. The previous codes then stop working."]</p>
 
     @if (Model.NeedsStepUp)
     {
         @* New codes sign in like a second factor, so a Session signed in with the password alone confirms with one first. *@
-        <p class="muted">You signed in without your second factor. Confirm it is you first.</p>
-        <p><a href="@Authora.Api.Pages.Account.RecoveryCodesModel.StepUpUrl">Confirm with second factor</a></p>
+        <p class="muted">@T["You signed in without your second factor. Confirm it is you first."]</p>
+        <p><a href="@Authora.Api.Pages.Account.RecoveryCodesModel.StepUpUrl">@T["Confirm with second factor"]</a></p>
     }
     else
     {
         <form method="post">
             <div class="actions">
-                <button type="submit" class="primary">Generate new codes</button>
+                <button type="submit" class="primary">@T["Generate new codes"]</button>
             </div>
         </form>
     }
 
-    <p class="muted"><a href="/account/security">Back</a></p>
+    <p class="muted"><a href="/account/security">@T["Back"]</a></p>
 }
