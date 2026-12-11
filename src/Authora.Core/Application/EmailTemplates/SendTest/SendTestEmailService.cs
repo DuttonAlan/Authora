@@ -56,7 +56,7 @@ public sealed class SendTestEmailService(
     ///     Sends a test of an email to the caller.
     /// </summary>
     /// <param name="type">The email, e.g. <c>password-reset</c>.</param>
-    /// <param name="request">Texts to try before saving them, or null for the texts that apply now.</param>
+    /// <param name="request">Texts to try before saving them, or null for the texts a recipient with the language gets now, see <see cref="EmailComposer"/>.</param>
     /// <param name="language">The language of the texts, e.g. <c>de</c>, or null for the default language.</param>
     /// <param name="cancellationToken">CancellationToken to cancel the request.</param>
     /// <returns>A Task that completes once the mail server accepted the email.</returns>
@@ -74,10 +74,13 @@ public sealed class SendTestEmailService(
         var resolved = EmailTemplateResponses.ResolveLanguage(languages, language);
 
         EmailTemplate? template;
+        var textLanguage = resolved;
 
         if (request is null)
         {
-            template = await templateRepository.GetAsNoTracking(definition.Type, resolved, cancellationToken);
+            // The texts a recipient with this language gets, which can be the changed ones of the default language.
+            var templates = await templateRepository.GetAsNoTracking(definition.Type, [resolved, languages.Default], cancellationToken);
+            (template, textLanguage) = EmailComposer.Select(templates, resolved, languages.Default);
         }
         else
         {
@@ -98,7 +101,7 @@ public sealed class SendTestEmailService(
 
         var branding = await brandingCache.GetAsync(cancellationToken);
         var issuer = oauthOptions.Value.Issuer;
-        var values = EmailTemplateResponses.SampleValues(definition, branding.ProductName, issuer, timeProvider.GetUtcNow().UtcDateTime, resolved);
+        var values = EmailTemplateResponses.SampleValues(definition, branding.ProductName, issuer, timeProvider.GetUtcNow().UtcDateTime, textLanguage);
 
         values[EmailPlaceholders.UserFirstName] = user.FirstName;
         values[EmailPlaceholders.UserLastName] = user.LastName;
@@ -115,10 +118,10 @@ public sealed class SendTestEmailService(
 
         var message = EmailRenderer.Render(
             definition,
-            definition.DefaultsFor(resolved).With(template),
+            definition.DefaultsFor(textLanguage).With(template),
             content,
             EmailBranding.From(branding, issuer),
-            resolved);
+            textLanguage);
 
         await emailSender.SendAsync(
             message with { Subject = SubjectPrefix + message.Subject, Purpose = AuthoraMetrics.EmailPurposes.Test },

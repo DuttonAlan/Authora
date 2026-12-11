@@ -164,6 +164,27 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
         Assert.Contains("<html lang=\"de\"", await ReadAsync(page), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task RateLimitedRequest_IsRejectedBeforeTheLanguageIsChosen()
+    {
+        await using var limited = factory.WithWebHostBuilder(builder => builder.UseSetting("Authora:RateLimiting:SignInPermitsPerMinute", "1"));
+        using var client = limited.CreateClient(
+            new WebApplicationFactoryClientOptions { BaseAddress = AuthoraApiFactory.BaseAddress, AllowAutoRedirect = false, HandleCookies = false });
+
+        using var firstForm = new FormUrlEncodedContent([new("returnUrl", "/oauth/authorize?ui_locales=de")]);
+        using var first = await client.PostAsync(SessionAuthenticationHandler.SignInPath, firstForm, Cancellation);
+
+        Assert.NotEqual(HttpStatusCode.TooManyRequests, first.StatusCode);
+        Assert.Equal(["de"], first.Content.Headers.ContentLanguage);
+
+        using var secondForm = new FormUrlEncodedContent([new("returnUrl", "/oauth/authorize?ui_locales=de")]);
+        using var second = await client.PostAsync(SessionAuthenticationHandler.SignInPath, secondForm, Cancellation);
+
+        // Choosing the language sets the header, and reads the form and a pushed request before.
+        Assert.Equal(HttpStatusCode.TooManyRequests, second.StatusCode);
+        Assert.Empty(second.Content.Headers.ContentLanguage);
+    }
+
     [Theory]
     [InlineData(null, "en")]
     [InlineData("de", "de")]
@@ -385,6 +406,47 @@ public sealed partial class LocalizationTests(AuthoraApiFactory factory) : IClas
         finally
         {
             await ResetTemplateAsync(token, "de");
+            await ResetTemplateAsync(token, "en");
+        }
+    }
+
+    [Fact]
+    public async Task TestEmail_WithoutABody_HasTheTextsARecipientGets()
+    {
+        var adminId = await factory.CreateAdministratorAsync();
+        var token = await factory.IssueAccessTokenAsync(adminId, [AdminApiScope.Name]);
+        var admin = await GetUserAsync(adminId);
+        const string TestPath = $"{TemplatesPath}/password-reset/test?language=de";
+
+        try
+        {
+            // Nothing is changed: the built-in German texts.
+            Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(token, HttpMethod.Post, TestPath));
+
+            // Only the default language is changed: its texts, also with its values.
+            await PutTemplateAsync(token, "en", "Custom subject", "Hi {{user.firstName}}, valid for {{validFor}}:");
+            Assert.Equal(HttpStatusCode.NoContent, await SendForStatusAsync(token, HttpMethod.Post, TestPath));
+
+            // A draft is tried in its own language, without the fallback.
+            using (var draft = await SendAsync(token, HttpMethod.Post, TestPath, new { subject = "Entwurf" }))
+            {
+                Assert.Equal(HttpStatusCode.NoContent, draft.StatusCode);
+            }
+
+            var sent = await factory.EmailSender.WaitForAsync(admin.Email, 3);
+
+            Assert.Equal("[Test] Passwort zurücksetzen", sent[0].Subject);
+            Assert.Contains("<html lang=\"de\">", sent[0].HtmlBody, StringComparison.Ordinal);
+
+            Assert.Equal("[Test] Custom subject", sent[1].Subject);
+            Assert.Contains("<html lang=\"en\">", sent[1].HtmlBody, StringComparison.Ordinal);
+            Assert.Contains("valid for 1 hour:", sent[1].TextBody, StringComparison.Ordinal);
+
+            Assert.Equal("[Test] Entwurf", sent[2].Subject);
+            Assert.Contains("<html lang=\"de\">", sent[2].HtmlBody, StringComparison.Ordinal);
+        }
+        finally
+        {
             await ResetTemplateAsync(token, "en");
         }
     }

@@ -135,8 +135,9 @@ public sealed class EmailTemplatesController(
     ///     the link opens the sign-in page, the code is <c>123456</c>.
     /// </summary>
     /// <remarks>
-    ///     Without a body, the email has the texts that apply now. With one, it has those texts, to try them before
-    ///     saving; they are checked like for saving.
+    ///     Without a body, the email has the texts a recipient with the language gets now: if those of the language
+    ///     were not changed, the changed ones of the default language, if any. With a body, it has those texts, to try
+    ///     them before saving; they are checked like for saving.
     /// </remarks>
     /// <param name="type">The email, e.g. <c>password-reset</c>.</param>
     /// <param name="request">Texts to try, or no body.</param>

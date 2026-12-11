@@ -327,10 +327,11 @@ if (adminUiEnabled)
 }
 
 app.UseAuthentication();
-
-// After the authentication, which tells the language the signed-in User chose.
-app.UsePageLocalization();
 app.UseRateLimiter();
+
+// After the authentication, which tells the language the signed-in User chose, and after the rate limits: choosing the
+// language can read the form and a pushed request, which a rejected request must not cause.
+app.UsePageLocalization();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
